@@ -343,3 +343,32 @@ test("combined registration rolls back invalid profile and denies non-admin", as
   await login(page, "teacher");
   expect((await page.request.post("/api/data/santri?register=1", { headers, data: payload })).status()).toBe(403);
 });
+
+test("row actions allow safe archiving and protect student permissions", async ({ page }) => {
+  await login(page, "admin");
+  await page.goto("/dashboard/program");
+  const row = page.getByRole("row").filter({ hasText: "Program dari browser" });
+  await expect(row.getByRole("button", { name: "Lihat detail" })).toBeVisible();
+  await expect(row.getByRole("button", { name: "Edit data" })).toBeEnabled();
+  await row.getByRole("button", { name: "Hapus data" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Arsipkan data?" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Konfirmasi" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row.getByRole("button", { name: "Hapus data" })).toBeDisabled();
+  const programs = await (await page.request.get("/api/data/program?q=Program%20dari%20browser")).json();
+  expect(programs.rows[0].active).toBe(false);
+  await page.goto("/dashboard/rapor");
+  const published = page.getByRole("row").filter({ hasText: "PUBLISHED" }).first();
+  await expect(published.getByRole("button", { name: "Edit data" })).toBeDisabled();
+  await expect(published.getByRole("button", { name: "Hapus data" })).toBeDisabled();
+  const headers = { Origin: "http://localhost:3100" };
+  expect((await page.request.delete("/api/data/rapor", { headers, data: { id: ids.report } })).status()).toBe(409);
+  await page.context().clearCookies();
+  await login(page, "student");
+  await page.goto("/dashboard/rapor");
+  const own = page.getByRole("row").filter({ hasText: "PUBLISHED" }).first();
+  await expect(own.getByRole("button", { name: "Lihat detail" })).toBeEnabled();
+  await expect(own.getByRole("button", { name: "Hapus data" })).toBeDisabled();
+  expect((await page.request.delete("/api/data/rapor", { headers, data: { id: ids.report } })).status()).toBe(403);
+});
