@@ -1,11 +1,22 @@
 # Deployment Vercel dan Neon
 
+## Deployment aktif — 1 Desember 2026
+
+- URL production: https://ngajiconnect.vercel.app
+- Project Vercel: `ngajiconnect`, scope `ican017s-projects`, Node.js 22.
+- Repository: `ikhsanudin017/Ngaji_Connect`, branch production `main`; push memicu deployment otomatis.
+- Neon production sudah dimigrasikan: 33 tabel aplikasi dan tabel riwayat migration. Tidak ada fixture santri/pembayaran yang dimasukkan.
+- Environment production: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `AUTH_SECRET`, `CRON_SECRET`, `NEXT_PUBLIC_APP_URL`, `WHATSAPP_ENABLED=false`. Secret database/auth/cron ditandai sensitive di Vercel dan tidak disimpan di Git.
+- Akun awal: `admin`; password sementara disimpan hanya pada `.local/admin-bootstrap.json` di mesin setup. Wajib mengganti password ketika masuk. Sesi pengujian sudah dicabut.
+- Smoke test production lulus: landing HTTPS, login/ganti password, dashboard, 13 API modul, CSRF, ekspor CSV, PWA assets, cron dengan secret, dan tampilan mobile.
+- WhatsApp riil belum diaktifkan. Lengkapi profil lembaga, program/paket, rekening, dan akun pengguna melalui dashboard sebelum mengisi aktivitas lembaga.
+
 ## Persiapan
 
 1. Buat repository GitHub dan push source, lockfile, serta migration. Jangan commit `.env`, `.local`, atau hasil uji berisi fixture.
 2. Import repository melalui Vercel, framework Next.js, Node.js 22. Build command `npm run build`. Build tidak menjalankan seed/migration.
 3. Buat Neon project melalui Vercel Marketplace atau Neon Console. Pisahkan development, preview, dan production menggunakan database/branch berbeda. Jangan menghubungkan preview ke data pribadi production.
-4. Isi environment menurut `.env.example`. Gunakan connection string pooled Neon untuk `DATABASE_URL` dan direct/unpooled untuk `DIRECT_DATABASE_URL`. Pertahankan parameter TLS dari Neon.
+4. Isi environment menurut `.env.example`. Gunakan connection string pooled Neon untuk `DATABASE_URL` dan direct/unpooled untuk `DATABASE_URL_UNPOOLED` (`DIRECT_DATABASE_URL` tetap didukung sebagai alias). Pertahankan parameter TLS dari Neon.
 5. Tetapkan `NEXT_PUBLIC_APP_URL` ke origin deployment yang benar, misalnya `https://ngaji.lembaga.id`. Login dan mutasi akan ditolak apabila origin browser berbeda. Preview membutuhkan origin preview sendiri.
 6. Dari lingkungan tepercaya dengan environment production, jalankan `npm ci` dan `npm run db:migrate`. Buat backup sebelum perubahan schema pada database berisi data.
 7. Jalankan `npm run db:admin` sekali dengan ADMIN_NAME/USERNAME/PASSWORD dari secret manager. Hapus ADMIN_PASSWORD sesudahnya. Jangan menjalankan seed dummy/reset pada production.
@@ -41,4 +52,4 @@ Endpoint mengharapkan `Authorization: Bearer <CRON_SECRET>`. Vercel mengirim hea
 - Uji PWA Android/iOS, kondisi offline, dan tidak adanya respons pribadi di Cache Storage.
 - Uji backup dan restore pada Neon branch terpisah sebelum menerima data nyata.
 
-Koneksi Neon production, deploy Vercel, custom domain, email/SMS pemulihan, serta pengiriman Meta riil belum dapat dinyatakan berhasil hanya dari build lokal.
+Neon dan Vercel pada URL di atas telah diuji langsung. Custom domain, email/SMS pemulihan, restore drill, serta pengiriman Meta riil belum diverifikasi.

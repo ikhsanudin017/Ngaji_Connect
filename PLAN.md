@@ -14,6 +14,8 @@ Target: Next.js App Router, PostgreSQL/Neon, Drizzle, Vercel. Data riil, tanpa f
 - [x] 7. Kualitas lokal: PWA safe-list, test unit/integrasi/browser, lint, TypeScript, production build, dokumentasi deployment.
 - [ ] 7b. Operasional production: Neon/Vercel, smoke test deployment, restore drill, perangkat fisik, load test dan audit independen.
 
+Pembaruan deployment 1 Desember 2026: Neon sudah dimigrasikan, Vercel production **Ready** di https://ngajiconnect.vercel.app, GitHub terhubung, admin awal dibuat, dan smoke test production lulus. Item 7b tetap terbuka untuk restore drill, perangkat fisik, load test, dan audit independen. Bootstrap CLI telah diperbaiki untuk parameter UUID/text pada audit; regresi integrasi kini **29 lulus**.
+
 Checkbox fase inti mencatat alur yang sudah diimplementasikan, bukan klaim seluruh butir master prompt selesai. Fitur lanjutan yang tersisa tercantum di [docs/STATUS.md](docs/STATUS.md).
 
 ## Prinsip implementasi
@@ -31,18 +33,18 @@ Pembaruan final 1 Desember 2026:
 | Pemeriksaan                                 | Hasil                                                                                                                                   |
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm test`                                  | **26 lulus**, termasuk parsing CSV/XLSX, arsip dengan ukuran palsu, tanggal/waktu, uang, dan signature webhook                          |
-| PostgreSQL integration harness              | **28 lulus**, dijalankan kembali melalui `npm run test:e2e`                                                                             |
+| PostgreSQL integration harness              | **29 lulus**, termasuk bootstrap admin dan perlindungan bootstrap ulang                                                                 |
 | Playwright Chromium production server       | **16 lulus**, termasuk lima role, ownership, CSRF, CRUD, edit jurnal/pola, import Excel atomik, PDF, PWA assets, mobile, reset password |
 | `npm run lint`                              | Lulus tanpa error/warning ESLint                                                                                                        |
 | `npm run typecheck` / TypeScript saat build | Lulus                                                                                                                                   |
 | `npm run build`                             | Lulus, termasuk route agenda mingguan dan API pola jadwal                                                                               |
 | `npm audit --omit=dev`                      | 0 vulnerabilities yang dilaporkan                                                                                                       |
 
-Screenshot dashboard, landing, jadwal mobile, dan agenda mingguan berada di `test-results/` (diabaikan Git); dashboard dan agenda mobile telah ditinjau visual. Server pengujian dan PostgreSQL telah dihentikan dengan normal. CI workflow sudah disiapkan tetapi belum dijalankan di GitHub. Unit runner mengeluarkan peringatan kompatibilitas loader konfigurasi Vitest untuk versi Vite mendatang; hasil test tetap lulus.
+Screenshot pengujian lokal berada di `test-results/`; screenshot dan ringkasan verifikasi production berada di `.local/` (semuanya diabaikan Git). Dashboard dan agenda mobile telah ditinjau visual. Server pengujian dan PostgreSQL telah dihentikan dengan normal. CI remote tersedia di GitHub Actions; status run terbaru menjadi acuan untuk commit berikutnya. Lockfile telah diselaraskan dengan npm 10 bawaan Node.js 22 di runner Linux tanpa mengubah versi dependency. Unit runner mengeluarkan peringatan kompatibilitas loader konfigurasi Vitest untuk versi Vite mendatang; hasil test tetap lulus.
 
 ## Kelanjutan sesi
 
 - Sumber utama: `src/app`, `src/components`, `src/services`, `src/lib`, `src/db/schema.ts`.
 - Migration: `drizzle/0000_classy_black_crow.sql`; harness: `scripts/integration.ts`; unit/browser: `tests/`.
-- Tidak ada `.env` production, kredensial provider, deployment, atau pesan WhatsApp riil. Fixture hanya database PostgreSQL uji terisolasi di `.local/` (diabaikan Git).
+- `.env` lokal dan environment production Vercel sudah dikonfigurasi; keduanya tidak masuk Git. Password admin awal hanya ada di `.local/admin-bootstrap.json`. Tidak ada pesan WhatsApp riil. Fixture pengujian tetap terisolasi di `.local/`.
 - Jangan mengulang inisialisasi. Gunakan README untuk setup; backlog terperinci di STATUS; ERD dan panduan deployment tersedia di `docs/`.

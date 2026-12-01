@@ -1,6 +1,6 @@
 # Status implementasi dan keterbatasan
 
-Pengerjaan lokal sampai 1 Desember 2026. Implementasi inti fungsional tersedia; **belum seluruh butir master prompt terpenuhi** dan belum dilakukan deployment atau smoke test provider production.
+Pembaruan 1 Desember 2026. Implementasi inti sudah terhubung ke Neon dan live di https://ngajiconnect.vercel.app. Smoke test production telah lulus. **Belum seluruh butir master prompt terpenuhi**; WhatsApp riil dan pemeriksaan operasional lanjutan belum selesai.
 
 ## Sudah diimplementasikan
 
@@ -30,14 +30,14 @@ Penambahan sesi lanjutan: import XLSX dengan pemeriksaan arsip, edit akun tanpa 
 Hasil final 1 Desember 2026, disinkronkan dengan [PLAN.md](../PLAN.md).
 
 - Unit: **26 lulus** untuk aturan kalender, uang, tanggal, E.164, URL meeting, export sanitization, webhook signature, serta parsing CSV/XLSX dan penolakan ukuran arsip palsu.
-- Integrasi: **28 lulus** pada PostgreSQL sungguhan terisolasi, termasuk migration, ownership, transaksi akademik/keuangan, concurrent schedules/payments/queue, revisi pola, edit skor, filter, dan pencabutan hubungan wali.
+- Integrasi: **29 lulus** pada PostgreSQL sungguhan terisolasi, termasuk bootstrap admin CLI, migration, ownership, transaksi akademik/keuangan, concurrent schedules/payments/queue, revisi pola, edit skor, filter, dan pencabutan hubungan wali.
 - Browser: **16 lulus** di Playwright Chromium untuk landing/PWA, login/logout lima role, IDOR export, PDF/Excel nyata, batas role, CSRF/CRUD, mobile, screenshot, reset/first-login/password change, editor jurnal/pola, import Excel transaksional, dan agenda mingguan.
-- Typecheck, lint, dan production build lulus. Audit dependensi production melaporkan 0 vulnerabilities. CI remote belum dijalankan.
+- Typecheck, lint, dan production build lulus. Audit dependensi production melaporkan 0 vulnerabilities. CI remote tersedia di GitHub Actions; gunakan status run terbaru untuk perubahan berikutnya.
 - Fixture hanya hidup pada database pengujian dan tidak digunakan oleh aplikasi production.
 
 ## Belum lengkap dibanding master prompt
 
-1. **Deployment/provider riil:** Neon production, Vercel deployment/cron terjadwal, Meta template approval dan delivery riil belum diuji. Dibutuhkan konfigurasi akun lembaga.
+1. **Provider dan operasional riil:** Neon production, deployment Vercel, serta pemanggilan cron terautentikasi telah diuji. Eksekusi jadwal cron pada hari berikutnya, Meta template approval, dan delivery WhatsApp riil masih perlu verifikasi.
 2. **Berkas pribadi:** Foto profil dan upload bukti transfer belum tersedia. Konfirmasi pembayaran memakai nominal, waktu, metode, referensi, dan catatan. Tambahkan private object storage, pemeriksaan MIME/ukuran, signed access, dan audit sebelum mengaktifkan upload.
 3. **Import lanjutan:** CSV dan XLSX berfungsi dengan header tetap. Mapping kolom interaktif dan import profil/relasi dari banyak worksheet belum tersedia.
 4. **Kalender lanjutan:** Agenda mingguan berbentuk kolom hari, kalender bulanan, revisi recurring rule mendatang, dan reschedule individual tersedia. Belum ada time-grid per jam, drag-and-drop, atau reminder tepat 30/60 menit sebelum pelajaran.
@@ -52,7 +52,7 @@ Hasil final 1 Desember 2026, disinkronkan dengan [PLAN.md](../PLAN.md).
 
 ## Urutan lanjutan yang disarankan
 
-1. Konfigurasi Neon development dan uji dengan alur lembaga nyata; jangan gunakan data anak sungguhan sebelum kontrol operasional disepakati.
+1. Isi pengaturan lembaga di deployment aktif; siapkan database/branch development terpisah untuk pengembangan berikutnya dan sepakati kontrol operasional lembaga.
 2. Prioritaskan widget statistik lanjutan, timeline akademik, rapor berlogo/font Arab, dan reminder sebelum pelajaran.
 3. Tambahkan private storage jika bukti transfer/foto memang diperlukan.
 4. Uji template Meta, naikkan throughput cron, tambah monitoring dan rekonsiliasi job UNKNOWN.
