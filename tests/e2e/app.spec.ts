@@ -305,6 +305,41 @@ test("brand blue and white surfaces remain consistent", async ({ page }) => {
         surface: style.getPropertyValue("--surface").trim().toLowerCase(),
       };
     });
-    expect(palette).toEqual({ brand: "#00a6fb", surface: "#ffffff" });
+    expect(palette.brand).toBe("#00a6fb");
+    expect(["#fff", "#ffffff"]).toContain(palette.surface);
   }
+});
+
+test("admin registers a student with login and profile in one form", async ({ page }) => {
+  await login(page, "admin");
+  await page.goto("/dashboard/santri?add=1");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Nama lengkap")).toBeVisible();
+  await expect(dialog.getByLabel("Akun santri", { exact: true })).toHaveCount(0);
+  await dialog.getByLabel("Nama lengkap").fill("Santri Pendaftaran Terpadu");
+  await dialog.getByLabel("Username untuk login").fill("test.pendaftaran");
+  await dialog.getByLabel("Password sementara").fill(password);
+  await dialog.getByLabel("Jenis kelamin").selectOption("PEREMPUAN");
+  await dialog.getByLabel("Level mengaji").fill("Iqra 1");
+  await dialog.getByRole("button", { name: "Daftarkan & buat akun" }).click();
+  await expect(page.getByRole("heading", { name: "Santri Pendaftaran Terpadu" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Daftarkan wali baru" })).toBeVisible();
+  const accounts = await (await page.request.get("/api/data/pengguna?q=test.pendaftaran")).json();
+  expect(accounts.total).toBe(1);
+  expect(accounts.rows[0].role).toBe("SANTRI");
+  expect(accounts.rows[0].must_change_password).toBe(true);
+});
+test("combined registration rolls back invalid profile and denies non-admin", async ({ page }) => {
+  await login(page, "admin");
+  const payload = {
+    account: { name: "Uji rollback", username: "test.rollback-profile", password },
+    profile: { gender: "PEREMPUAN", start_date: "2026-12-01", end_date: "2026-11-01", level: "Iqra 1", monthly_fee: 100000, status: "AKTIF" },
+  };
+  const headers = { Origin: "http://localhost:3100" };
+  const invalid = await page.request.post("/api/data/santri?register=1", { headers, data: payload });
+  expect(invalid.status()).toBe(400);
+  expect((await (await page.request.get("/api/data/pengguna?q=test.rollback-profile")).json()).total).toBe(0);
+  await page.context().clearCookies();
+  await login(page, "teacher");
+  expect((await page.request.post("/api/data/santri?register=1", { headers, data: payload })).status()).toBe(403);
 });

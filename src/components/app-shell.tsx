@@ -68,6 +68,11 @@ const groups = [
       ["program", "Program belajar", BookOpen],
       ["paket", "Paket mengaji", Layers],
       ["kelas", "Kelas", School],
+    ],
+  },
+  {
+    label: "Hubungan & penugasan",
+    items: [
       ["relasi-wali", "Hubungan wali", Link2],
       ["relasi-pengajar", "Santri binaan", Link2],
       ["anggota-kelas", "Anggota kelas", Users],
@@ -213,10 +218,8 @@ export function AppShell({
             const items = group.items.filter(
               ([key]) => !key || modules[key]?.read.includes(actor.role),
             );
-            return items.length ? (
-              <div key={group.label}>
-                <p className="nav-heading">{group.label}</p>
-                {items.map(([key, label, Icon]) => (
+            if (!items.length) return null;
+            const links = items.map(([key, label, Icon]) => (
                   <Link
                     className={`nav-link ${moduleKey === key ? "active" : ""}`}
                     key={key}
@@ -227,9 +230,14 @@ export function AppShell({
                     <Icon />
                     <span>{label}</span>
                   </Link>
-                ))}
-              </div>
-            ) : null;
+                ));
+            const advanced = ["Hubungan & penugasan", "Pengelolaan"].includes(group.label);
+            return advanced ? (
+              <details className="nav-advanced" key={group.label} open={items.some(([key]) => moduleKey === key) || undefined}>
+                <summary className="nav-heading">{group.label}</summary>
+                {links}
+              </details>
+            ) : <div key={group.label}><p className="nav-heading">{group.label}</p>{links}</div>;
           })}
         </nav>
         <div className="sidebar-bottom">

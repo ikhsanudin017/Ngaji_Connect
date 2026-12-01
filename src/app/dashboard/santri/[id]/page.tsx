@@ -27,7 +27,19 @@ export default async function StudentDetail({
           Data santri
         </Link>
       </div>
-      <nav className="detail-tabs">
+      {actor.role === "SUPER_ADMIN" && (
+        <section className="workflow-guide">
+          <div><strong>Langkah berikutnya</strong><p>Hubungkan wali dan pengajar bila belum ada, buat jadwal, lalu siapkan SPP. Anda dapat kembali ke profil ini kapan saja.</p></div>
+          <div className="workflow-links">
+            <Link className="button button-outline" href={`/dashboard/wali?add=1&student_id=${id}`}>Daftarkan wali baru</Link>
+            <Link className="button button-outline" href={`/dashboard/relasi-wali?add=1&student_id=${id}`}>Hubungkan wali lama</Link>
+            <Link className="button button-outline" href={`/dashboard/relasi-pengajar?add=1&student_id=${id}`}>Tentukan pengajar</Link>
+            <Link className="button button-primary" href={`/dashboard/jadwal?add=1&student_id=${id}`}>Buat jadwal</Link>
+            <Link className="button button-outline" href={`/dashboard/tagihan?add=1&student_id=${id}`}>Buat tagihan SPP</Link>
+          </div>
+        </section>
+      )}
+      <nav className="detail-tabs" aria-label="Riwayat santri">
         {[
           "jadwal",
           "absensi",

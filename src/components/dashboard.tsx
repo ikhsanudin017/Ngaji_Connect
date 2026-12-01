@@ -259,6 +259,22 @@ export function Dashboard({ actor }: { actor: Actor }) {
         </>
       ) : (
         <>
+          <section className="workflow-guide workflow-home" aria-label="Mulai pekerjaan">
+            <div>
+              <strong>{actor.role === "SUPER_ADMIN" ? "Mulai dari sini" : "Apa yang ingin Anda lakukan?"}</strong>
+              <p>{actor.role === "SUPER_ADMIN" ? "Siapkan lembaga, daftarkan pengguna, atur pembelajaran, lalu kelola pembayaran." : "Pilih tindakan yang sesuai dengan kebutuhan Anda hari ini."}</p>
+            </div>
+            <div className="workflow-links">
+              {(actor.role === "SUPER_ADMIN"
+                ? [["/dashboard/pengaturan", "1. Pengaturan lembaga"], ["/dashboard/program", "2. Program & paket"], ["/dashboard/pengajar?add=1", "3. Daftarkan pengajar"], ["/dashboard/santri?add=1", "4. Daftarkan santri"], ["/dashboard/jadwal?add=1", "5. Buat jadwal"], ["/dashboard/tagihan", "6. Kelola SPP"]]
+                : actor.role === "PENGAJAR"
+                  ? [["/dashboard/jadwal", "Jadwal mengajar"], ["/dashboard/jurnal?add=1", "Isi jurnal & absensi"], ["/dashboard/evaluasi", "Evaluasi & rapor"]]
+                  : actor.role === "BENDAHARA"
+                    ? [["/dashboard/rekening", "Atur rekening"], ["/dashboard/tagihan", "Kelola tagihan"], ["/dashboard/pembayaran", "Verifikasi pembayaran"]]
+                    : [["/dashboard/jadwal", "Jadwal mengaji"], ["/dashboard/jurnal", "Catatan belajar"], ["/dashboard/rapor", "Lihat rapor"], ["/dashboard/tagihan", "Bayar SPP"]]
+              ).map(([href, label]) => <Link key={href} className="button button-outline" href={href}>{label}</Link>)}
+            </div>
+          </section>
           <div className="workspace-actions">
             <span className="section-label">
               {progressView ? "Ruang belajar Anda" : "Ikhtisar periode"}
@@ -359,6 +375,7 @@ export function Dashboard({ actor }: { actor: Actor }) {
                                 Gabung mengaji
                               </a>
                             </Button>
+                            {managing && <Button asChild size="sm" variant="outline"><Link href={`/dashboard/jurnal?add=1&session_id=${l.id}`}>Isi jurnal</Link></Button>}
                           </div>
                         </div>
                       ))}
@@ -493,13 +510,13 @@ export function Dashboard({ actor }: { actor: Actor }) {
                 </header>
                 <div className="card-body quick-actions">
                   {actor.role === "SUPER_ADMIN" && (
-                    <Link href="/dashboard/santri">
+                    <Link href="/dashboard/santri?add=1">
                       <Plus size={18} />
                       Tambah santri
                     </Link>
                   )}
                   {managing && (
-                    <Link href="/dashboard/jurnal">
+                    <Link href="/dashboard/jurnal?add=1">
                       <NotebookPen size={18} />
                       Isi jurnal
                     </Link>

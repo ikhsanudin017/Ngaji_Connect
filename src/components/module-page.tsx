@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   useReactTable,
@@ -119,24 +120,50 @@ function FormEditor({
   moduleKey,
   initial,
   ruleId,
+  defaults,
+  createAccount = false,
   onSaved,
   onCancel,
 }: {
   moduleKey: string;
   initial: Row | null;
   ruleId?: string;
-  onSaved: () => void;
+  defaults?: Row;
+  createAccount?: boolean;
+  onSaved: (id?: string) => void;
   onCancel: () => void;
 }) {
   const meta = modules[moduleKey];
+  const fields = useMemo<Field[]>(() => {
+    if (!createAccount) return meta.fields;
+    const account: Field[] = [
+      { key: "account_name", label: "Nama lengkap", required: true },
+      { key: "account_username", label: "Username untuk login", required: true, hint: "3–50 karakter: huruf, angka, titik, garis bawah atau strip." },
+      { key: "account_password", label: "Password sementara", type: "password", required: true, hint: "Minimal 12 karakter. Wajib diganti pada login pertama." },
+      { key: "account_email", label: "Email (opsional)", type: "email" },
+    ];
+    const relations: Field[] = moduleKey === "santri"
+      ? [
+          { key: "teacher_id", label: "Pengajar pembimbing (opsional)", type: "select", source: "pengajar" },
+          { key: "parent_id", label: "Akun wali yang sudah terdaftar (opsional)", type: "select", source: "wali", hint: "Boleh dikosongkan. Akun wali bisa dibuat sesudahnya." },
+        ]
+      : [{ key: "student_id", label: "Hubungkan ke santri (opsional)", type: "select", source: "santri" }];
+    if (moduleKey !== "santri") account.push({ key: "account_whatsapp", label: "Nomor WhatsApp" });
+    return [...account, ...meta.fields.filter((f) => f.key !== "user_id"), ...relations];
+  }, [createAccount, meta, moduleKey]);
   const [paymentRequestId] = useState(() => crypto.randomUUID());
   const [options, setOptions] = useState<Record<string, Row[]>>({}),
     [loading, setLoading] = useState(true),
     [error, setError] = useState("");
   const initialValues: Row = Object.fromEntries(
-    meta.fields.map((f) => [
+    fields.map((f) => [
       f.key,
-      initial?.[f.key] ??
+      initial?.[f.key] ?? defaults?.[f.key] ??
+        (!initial && f.key === "start_date" ? jakartaDate() : undefined) ??
+        (!initial && moduleKey === "santri" && f.key === "status" ? "AKTIF" : undefined) ??
+        (!initial && moduleKey === "jurnal" && f.key === "status" ? "DRAFT" : undefined) ??
+        (!initial && moduleKey === "tagihan" && f.key === "period" ? jakartaDate().slice(0, 7) : undefined) ??
+        (!initial && moduleKey === "pembayaran" && f.key === "paid_at" ? new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 16) : undefined) ??
         f.default ??
         (f.type === "checkbox"
           ? false
@@ -156,13 +183,27 @@ function FormEditor({
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { isSubmitting },
   } = useForm<Row>({ defaultValues: initialValues });
   const reading = watch("reading_type");
+  const sessionId = watch("session_id");
+  const [participantSearch, setParticipantSearch] = useState("");
+  const [roster, setRoster] = useState<{ session: string; rows: Row[]; error?: string } | null>(null);
+  useEffect(() => {
+    if (moduleKey !== "jurnal" || initial || !sessionId) return;
+    let live = true;
+    api(`/api/lessons/${sessionId}`).then((result) => {
+      if (live) setRoster({ session: String(sessionId), rows: result.rows as Row[] });
+    }).catch(() => {
+      if (live) setRoster({ session: String(sessionId), rows: [], error: "Peserta belum dapat dimuat. Pilih ulang pertemuan." });
+    });
+    return () => { live = false; };
+  }, [moduleKey, initial, sessionId]);
   useEffect(() => {
     let alive = true;
     const sources = [
-      ...new Set(meta.fields.map((f) => f.source).filter(Boolean)),
+      ...new Set(fields.map((f) => f.source).filter(Boolean)),
     ] as string[];
     Promise.all(
       sources.map(
@@ -173,6 +214,10 @@ function FormEditor({
       .then((entries) => {
         if (alive) {
           setOptions(Object.fromEntries(entries));
+          if (!initial && moduleKey === "pembayaran" && defaults?.invoice_id) {
+            const invoice = Object.fromEntries(entries).tagihan?.find((row: Row) => String(row.id) === String(defaults.invoice_id));
+            if (invoice && Number(invoice.remaining) > 0) setValue("amount", Number(invoice.remaining));
+          }
           setLoading(false);
         }
       })
@@ -185,7 +230,7 @@ function FormEditor({
     return () => {
       alive = false;
     };
-  }, [meta]);
+  }, [fields, initial, moduleKey, defaults, setValue]);
   function renderField(field: Field) {
     if (
       moduleKey === "pengguna" &&
@@ -205,6 +250,49 @@ function FormEditor({
       )
         return null;
     }
+    if (field.key === "student_ids") {
+      const selected = ((watch(field.key) as unknown[] | undefined) ?? []).map(String);
+      const candidates = (options.santri ?? []).filter((row) => row.status === "AKTIF" || selected.includes(String(row.id)));
+      const visible = candidates.filter((row) => selected.includes(String(row.id)) || String(row.name ?? "").toLowerCase().includes(participantSearch.toLowerCase())).sort((a,b) => Number(selected.includes(String(b.id))) - Number(selected.includes(String(a.id)))).slice(0, Math.max(40, selected.length));
+      return (
+        <fieldset key={field.key} className="field full">
+          <legend>Peserta mengaji *</legend>
+          <input aria-label="Cari peserta mengaji" value={participantSearch} onChange={(e) => setParticipantSearch(e.target.value)} placeholder="Cari nama santri" />
+          <p className="text-sm">{selected.length} peserta dipilih. Centang nama santri yang mengikuti jadwal ini.</p>
+          <div className="participant-options">
+            {visible.map((row) => {
+              const id = String(row.id);
+              const checked = selected.includes(id);
+              return <label key={id} className="check-field">
+                <input type="checkbox" checked={checked} onChange={() => setValue(field.key, checked ? selected.filter((v) => v !== id) : [...selected, id])} />
+                <span>{String(row.name ?? row.id)}</span>
+              </label>;
+            })}
+            {!visible.length && <p>Tidak ada santri yang sesuai.</p>}
+          </div>
+          {candidates.length > visible.length && <small>Gunakan pencarian untuk menemukan santri lainnya.</small>}
+        </fieldset>
+      );
+    }
+    if (field.key === "weekdays") {
+      const selected = (watch(field.key) as (string | number)[] | undefined) ?? [];
+      return (
+        <fieldset key={field.key} className="field full">
+          <legend>Hari mengaji (pilih satu atau lebih) *</legend>
+          <div className="weekday-options">
+            {field.options?.map((option) => {
+              const [value, label] = option.split("|");
+              const checked = selected.map(String).includes(value);
+              return <label key={value} className="check-field">
+                <input type="checkbox" checked={checked} onChange={() => setValue(field.key, checked ? selected.filter((v) => String(v) !== value) : [...selected, value])} />
+                <span>{label}</span>
+              </label>;
+            })}
+          </div>
+        </fieldset>
+      );
+    }
+    const journalStudent = moduleKey === "jurnal" && !initial && field.key === "student_id";
     const full = ["textarea", "multiselect", "json"].includes(field.type ?? "");
     if (field.type === "checkbox")
       return (
@@ -259,7 +347,18 @@ function FormEditor({
           <select
             multiple={field.type === "multiselect"}
             required={field.required}
-            {...register(field.key)}
+            disabled={journalStudent && (!sessionId || roster?.session !== String(sessionId) || Boolean(roster?.error))}
+            {...register(field.key, { onChange: (event) => {
+              if (moduleKey === "jurnal" && !initial && field.key === "session_id") setValue("student_id", "");
+              if (!initial && moduleKey === "pembayaran" && field.key === "invoice_id") {
+                const invoice = options.tagihan?.find((row) => String(row.id) === event.target.value);
+                if (invoice && Number(invoice.remaining) > 0) setValue("amount", Number(invoice.remaining));
+              }
+              if (!initial && moduleKey === "santri" && field.key === "package_id") {
+                const pack = options.paket?.find((row) => String(row.id) === event.target.value);
+                if (pack) setValue("monthly_fee", Number(pack.monthly_fee));
+              }
+            } })}
           >
             {field.type !== "multiselect" && (
               <option value="">Pilih {field.label.toLowerCase()}</option>
@@ -273,7 +372,7 @@ function FormEditor({
               );
             })}
             {field.source &&
-              options[field.source]?.map((row) => (
+              (journalStudent ? (roster && roster.session === String(sessionId) ? roster.rows.map((row): Row => ({ ...row, id: row.student_id })) : []) : options[field.source])?.map((row) => (
                 <option value={String(row.id)} key={String(row.id)}>
                   {String(
                     row.name ??
@@ -307,6 +406,7 @@ function FormEditor({
             }
           />
         )}
+        {journalStudent && <small>{!sessionId ? "Pilih pertemuan terlebih dahulu." : !roster || roster.session !== String(sessionId) ? "Memuat peserta…" : roster.error ?? "Hanya peserta pertemuan ini yang ditampilkan."}</small>}
         {field.hint && <small>{field.hint}</small>}
         {field.type === "multiselect" && (
           <small>
@@ -322,7 +422,7 @@ function FormEditor({
       onSubmit={handleSubmit(async (values) => {
         setError("");
         const data: Row = { ...values };
-        for (const field of meta.fields) {
+        for (const field of fields) {
           const v = data[field.key];
           if (field.type === "number")
             data[field.key] = v === "" ? null : Number(v);
@@ -337,8 +437,13 @@ function FormEditor({
             );
           else if (v === "" && !field.required) data[field.key] = null;
         }
-        if (moduleKey === "jadwal")
+        if (moduleKey === "jadwal") {
           data.weekdays = (data.weekdays as string[]).map(Number);
+          if (!(data.weekdays as number[]).length || !(data.student_ids as string[]).length) {
+            setError("Pilih minimal satu hari mengaji dan satu peserta.");
+            return;
+          }
+        }
         if (moduleKey === "template")
           data.parameter_keys = String(data.parameter_keys ?? "")
             .split(",")
@@ -346,13 +451,21 @@ function FormEditor({
             .filter(Boolean);
         if (moduleKey === "pembayaran") data.idempotency_key = paymentRequestId;
         try {
-          await api(
+          let savedId: string | undefined;
+          if (createAccount) {
+            const result = await api(`/api/data/${moduleKey}?register=1`, "POST", {
+              account: { name: data.account_name, username: data.account_username, password: data.account_password, email: data.account_email, whatsapp: data.account_whatsapp },
+              profile: Object.fromEntries(meta.fields.filter((f) => f.key !== "user_id").map((f) => [f.key, data[f.key]])),
+              teacher_id: data.teacher_id, parent_id: data.parent_id, student_id: data.student_id,
+            });
+            savedId = String(result.id);
+          } else await api(
             ruleId ? `/api/schedule-rules/${ruleId}` : `/api/data/${moduleKey}`,
             initial ? "PATCH" : "POST",
             initial && !ruleId ? { id: initial.id, data } : data,
           );
           toast.success("Data berhasil disimpan");
-          onSaved();
+          onSaved(savedId);
         } catch (e) {
           setError(e instanceof Error ? e.message : "Gagal menyimpan");
         }
@@ -361,7 +474,30 @@ function FormEditor({
       {loading ? (
         <div className="skeleton mt-6" />
       ) : (
-        <div className="form-grid">{meta.fields.map(renderField)}</div>
+        createAccount ? (
+          <>
+            <h3 className="form-section-title">1. Identitas & akun login</h3>
+            <div className="form-grid">{fields.filter((f) => f.key.startsWith("account_")).map(renderField)}</div>
+            <h3 className="form-section-title">2. Profil {moduleKey === "wali" ? "orang tua / wali" : moduleKey}</h3>
+            <div className="form-grid">{fields.filter((f) => !f.key.startsWith("account_") && !["teacher_id", "parent_id", "student_id"].includes(f.key)).map(renderField)}</div>
+            <h3 className="form-section-title">3. Hubungkan pengguna (opsional)</h3>
+            <div className="form-grid">{fields.filter((f) => ["teacher_id", "parent_id", "student_id"].includes(f.key)).map(renderField)}</div>
+          </>
+        ) : moduleKey === "jurnal" ? (
+          <>
+            <h3 className="form-section-title">1. Pertemuan & kehadiran</h3>
+            <div className="form-grid">{fields.filter((f) => ["session_id", "student_id", "attendance", "attendance_notes"].includes(f.key)).map(renderField)}</div>
+            <h3 className="form-section-title">2. Bacaan & perkembangan</h3>
+            <div className="form-grid">{fields.filter((f) => ["material", "reading_type", "iqra_volume", "page_start", "page_end", "surah", "juz", "ayah_start", "ayah_end", "last_reading", "category"].includes(f.key)).map(renderField)}</div>
+            <details className="workflow-extra" open={initial ? true : undefined}>
+              <summary>Catatan tambahan & penilaian (opsional)</summary>
+              <div className="form-grid">{fields.filter((f) => ["memorization", "tajwid", "mistakes", "improvement", "homework", "next_target", "scores"].includes(f.key)).map(renderField)}</div>
+            </details>
+            <h3 className="form-section-title">3. Simpan catatan</h3>
+            <p className="text-sm">Draft hanya terlihat oleh pengelola dan pengajar. Published dapat dilihat santri dan wali.</p>
+            <div className="form-grid">{fields.filter((f) => f.key === "status").map(renderField)}</div>
+          </>
+        ) : <div className="form-grid">{fields.map(renderField)}</div>
       )}
       {error && (
         <p role="alert" className="form-error mt-5">
@@ -372,13 +508,13 @@ function FormEditor({
         <Button variant="outline" type="button" onClick={onCancel}>
           Batal
         </Button>
-        <Button type="submit" disabled={loading || isSubmitting}>
+        <Button type="submit" disabled={loading || isSubmitting || (moduleKey === "jurnal" && !initial && (!sessionId || roster?.session !== String(sessionId) || Boolean(roster?.error)))}>
           {isSubmitting ? (
             <LoaderCircle size={17} className="animate-spin" />
           ) : (
             <Check size={17} />
           )}
-          Simpan {moduleKey === "jurnal" ? "catatan" : "data"}
+          {createAccount ? "Daftarkan & buat akun" : `Simpan ${moduleKey === "jurnal" ? "catatan" : "data"}`}
         </Button>
       </div>
     </form>
@@ -388,12 +524,17 @@ export function ModulePage({
   moduleKey,
   actor,
   studentId,
+  openCreate = false,
+  preset,
 }: {
   moduleKey: string;
   actor: Actor;
   studentId?: string;
+  openCreate?: boolean;
+  preset?: Row;
 }) {
   const meta = modules[moduleKey];
+  const router = useRouter();
   const [result, setResult] = useState<{
       rows: Row[];
       total: number;
@@ -409,7 +550,7 @@ export function ModulePage({
     [toDate, setToDate] = useState(""),
     [refresh, setRefresh] = useState(0),
     [form, setForm] = useState<{ initial: Row | null; ruleId?: string } | null>(
-      null,
+      openCreate && meta.write.includes(actor.role) ? { initial: null } : null,
     ),
     [detail, setDetail] = useState<Row | null>(null),
     [confirmation, setConfirmation] = useState<Confirmation | null>(null),
@@ -424,7 +565,25 @@ export function ModulePage({
     {},
   );
   const [filterOptions, setFilterOptions] = useState<Record<string, Row[]>>({});
+  const [existingAccount, setExistingAccount] = useState(false);
   const canWrite = meta.write.includes(actor.role);
+  const combinedProfile = ["santri", "pengajar", "wali"].includes(moduleKey);
+  const workflow: Record<string, { hint: string; links: [string, string][] }> = {
+    santri: { hint: "Daftarkan santri, tentukan pengajar, lalu buat jadwal dan tagihan.", links: [["pengajar", "Siapkan pengajar"], ["wali", "Daftarkan wali"], ["jadwal", "Buat jadwal"]] },
+    pengajar: { hint: "Buat akun dan profil sekaligus. Hubungkan santri binaan untuk memberikan akses belajar.", links: [["relasi-pengajar", "Atur santri binaan"], ["jadwal", "Atur jadwal"]] },
+    wali: { hint: "Buat akun wali, lalu hubungkan anak agar wali dapat melihat perkembangannya.", links: [["relasi-wali", "Hubungkan anak"], ["santri", "Data santri"]] },
+    program: { hint: "Siapkan jenis pembelajaran sebelum membuat paket dan jadwal.", links: [["paket", "Atur paket"], ["jadwal", "Buat jadwal"]] },
+    paket: { hint: "Tetapkan frekuensi belajar dan biaya paket sebelum mendaftarkan santri.", links: [["program", "Program belajar"], ["santri", "Daftarkan santri"]] },
+    kelas: { hint: "Buat kelas, kemudian tentukan peserta dan pengajarnya.", links: [["anggota-kelas", "Atur peserta"], ["pengajar-kelas", "Atur pengajar"], ["jadwal", "Buat jadwal"]] },
+    jadwal: { hint: "Buat jadwal berulang, gabung mengaji, isi jurnal dan tandai pertemuan selesai.", links: [["jurnal", "Jurnal mengaji"], ["absensi", "Riwayat kehadiran"]] },
+    absensi: { hint: "Kehadiran dicatat dari jadwal pertemuan atau sekaligus saat mengisi jurnal.", links: [["jadwal", "Buka jadwal"], ["jurnal", "Jurnal mengaji"]] },
+    jurnal: { hint: "Isi kehadiran, materi dan batas bacaan dalam satu catatan. Terbitkan agar santri dan wali dapat membacanya.", links: [["jadwal", "Pilih pertemuan"], ["evaluasi", "Evaluasi belajar"]] },
+    evaluasi: { hint: "Buat evaluasi berkala dari catatan belajar, lalu gunakan evaluasi terbit untuk membuat rapor.", links: [["jurnal", "Lihat jurnal"], ["rapor", "Rapor digital"]] },
+    rapor: { hint: "Buat rapor dari evaluasi, periksa PDF, kemudian terbitkan untuk santri dan wali.", links: [["evaluasi", "Evaluasi belajar"]] },
+    tagihan: { hint: "Buat tagihan bulanan atau individual. Konfirmasi pembayaran harus diperiksa bendahara sebelum saldo berubah.", links: [["rekening", "Rekening pembayaran"], ["pembayaran", "Periksa pembayaran"]] },
+    pembayaran: { hint: "Konfirmasi pembayaran dari tagihan. Bendahara memeriksa dana sebelum verifikasi.", links: [["tagihan", "Lihat tagihan"], ["rekening", "Rekening pembayaran"]] },
+  };
+  const guidance = workflow[moduleKey];
   const finance = ["SUPER_ADMIN", "BENDAHARA"].includes(actor.role);
   const teaching = ["SUPER_ADMIN", "PENGAJAR"].includes(actor.role);
   const filterSources = useMemo(
@@ -575,6 +734,23 @@ export function ModulePage({
                 onClick={() => setAttendanceLesson(String(r.id))}
               >
                 Absensi
+              </Button>
+            )}
+          {moduleKey === "jadwal" && teaching &&
+            !["DIBATALKAN", "DIJADWALKAN_ULANG"].includes(String(r.status)) && (
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/dashboard/jurnal?add=1&session_id=${r.id}`}>Isi jurnal</Link>
+              </Button>
+            )}
+          {moduleKey === "evaluasi" && teaching && r.status === "PUBLISHED" && (
+            <Button asChild size="sm" variant="outline">
+              <Link href={`/dashboard/rapor?add=1&evaluation_id=${r.id}`}>Buat rapor</Link>
+            </Button>
+          )}
+          {moduleKey === "tagihan" && modules.pembayaran.write.includes(actor.role) &&
+            !["LUNAS", "DIBEBASKAN", "DIBATALKAN"].includes(String(r.status)) && (
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/dashboard/pembayaran?add=1&invoice_id=${r.id}`}>Konfirmasi bayar</Link>
               </Button>
             )}
           {moduleKey === "jadwal" && r.status === "TERJADWAL" && (
@@ -879,17 +1055,28 @@ export function ModulePage({
             </Button>
           )}
           {canWrite && (
-            <Button onClick={() => setForm({ initial: null })}>
+            <Button onClick={() => { setExistingAccount(false); setForm({ initial: null }); }}>
               <Plus size={17} />
               {moduleKey === "jurnal"
                 ? "Isi jurnal"
+                : combinedProfile ? (moduleKey === "santri" ? "Daftarkan santri" : moduleKey === "pengajar" ? "Daftarkan pengajar" : "Daftarkan wali")
                 : moduleKey === "pembayaran"
                   ? "Konfirmasi pembayaran"
-                  : `Tambah ${moduleKey === "relasi-wali" || moduleKey === "relasi-pengajar" ? "hubungan" : "data"}`}
+                  : moduleKey === "jadwal" ? "Buat jadwal" : moduleKey === "tagihan" ? "Buat tagihan" : moduleKey === "evaluasi" ? "Buat evaluasi" : moduleKey === "rapor" ? "Buat rapor" : `Tambah ${moduleKey === "relasi-wali" || moduleKey === "relasi-pengajar" ? "hubungan" : "data"}`}
             </Button>
           )}
         </div>
       </div>
+      {guidance && (
+        <section className="workflow-guide" aria-label="Langkah penggunaan">
+          <div><strong>Alur penggunaan</strong><p>{!canWrite && !teaching && moduleKey !== "tagihan" && moduleKey !== "pembayaran" ? "Lihat informasi yang tersedia dan buka menu terkait untuk mengikuti perkembangan belajar." : guidance.hint}</p></div>
+          <div className="workflow-links">
+            {guidance.links.filter(([key]) => modules[key]?.read.includes(actor.role)).map(([key, label]) => (
+              <Link key={key} href={`/dashboard/${key}${studentId ? `?student_id=${encodeURIComponent(studentId)}` : ""}`} className="button button-outline button-sm">{label}</Link>
+            ))}
+          </div>
+        </section>
+      )}
       {moduleKey === "notifikasi" && (
         <div className="info-banner">
           <Info size={20} />
@@ -1288,16 +1475,25 @@ export function ModulePage({
             : meta.description
         }
       >
+        {form && combinedProfile && !form.initial && (
+          <div className="info-banner mt-4">
+            <span>{existingAccount ? "Gunakan akun yang sudah dibuat sebelumnya." : "Isi data sekali saja. Akun login dan profil dibuat bersamaan."}</span>
+            <Button type="button" variant="outline" size="sm" onClick={() => setExistingAccount(!existingAccount)}>{existingAccount ? "Buat akun baru" : "Gunakan akun lama"}</Button>
+          </div>
+        )}
         {form && (
           <FormEditor
-            key={String(form.initial?.id ?? "new")}
+            key={`${String(form.initial?.id ?? "new")}-${existingAccount}`}
             moduleKey={moduleKey}
             initial={form.initial}
             ruleId={form.ruleId}
+            defaults={form.initial ? undefined : preset}
+            createAccount={combinedProfile && !form.initial && !existingAccount}
             onCancel={() => setForm(null)}
-            onSaved={() => {
+            onSaved={(id) => {
               setForm(null);
               reload();
+              if (id && moduleKey === "santri") router.push(`/dashboard/santri/${id}`);
             }}
           />
         )}

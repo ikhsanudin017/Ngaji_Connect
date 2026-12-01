@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { requireActor, checkOrigin, rateLimit } from "@/lib/auth";
 import { body, errorResponse, fail } from "@/lib/errors";
-import { listModule, writeCatalog, removeRelation } from "@/services/catalog";
+import { listModule, writeCatalog, removeRelation, registerProfile } from "@/services/catalog";
 import {
   createSchedule,
   saveJournal,
@@ -54,6 +54,9 @@ export async function POST(
     await rateLimit(`write:${actor.id}`, 150, 5);
     const { module } = await context.params;
     const input = await body(request);
+    if (new URL(request.url).searchParams.get("register") === "1") {
+      return Response.json(await registerProfile(actor, module, input), { status: 201 });
+    }
     const data =
       module === "jadwal"
         ? await createSchedule(actor, input)
