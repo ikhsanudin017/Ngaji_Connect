@@ -7,6 +7,7 @@ import { listModule, writeCatalog, removeRecord, registerProfile } from "@/servi
 import {
   createSchedule,
   changeLesson,
+  resetAttendance,
   saveJournal,
   saveEvaluation,
   publishReport,
@@ -114,7 +115,8 @@ export async function DELETE(
     const input = z.object({ id: z.uuid() }).parse(await body(request));
     await rateLimit(`write:${actor.id}`, 150, 5);
     return Response.json(
-      module === "jadwal" ? await changeLesson(actor, { id: input.id, action: "CANCEL" })
+      module === "absensi" ? await resetAttendance(actor, input.id)
+      : module === "jadwal" ? await changeLesson(actor, { id: input.id, action: "CANCEL" })
       : module === "tagihan" ? await cancelInvoice(actor, input.id)
       : module === "pembayaran" ? await verifyPayment(actor, input.id, false)
       : await removeRecord(actor, module, input.id),
