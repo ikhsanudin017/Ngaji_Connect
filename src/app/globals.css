@@ -4,7 +4,9 @@
 @theme inline {
   --color-background: var(--bg);
   --color-foreground: var(--ink);
-  --color-primary: var(--cyan);
+  --color-primary: var(--brand);
+  --color-cyan-700: var(--brand-link);
+  --color-cyan-800: #005A92;
   --color-border: var(--line);
   --font-sans: "Plus Jakarta Sans Variable", Arial, sans-serif;
 }
@@ -2145,3 +2147,21 @@ tbody tr:last-child td {
 .reading-panel { border: 1px solid var(--line); border-left: 3px solid var(--brand); }
 .sidebar-brand { border-bottom: 1px solid var(--line); margin-bottom: var(--space-4); }
 .nav-link.active { box-shadow: inset 3px 0 var(--brand-link); }
+
+/* White editorial and account surfaces, with brand-blue rules instead of dark panels. */
+.learning-section, .auth-story {
+  background: var(--surface);
+  color: var(--ink);
+  border-top: 3px solid var(--brand);
+}
+.learning-section { border-bottom: 1px solid var(--line); }
+.auth-story { border-right: 1px solid var(--line); }
+.learning-grid .eyebrow, .auth-story .eyebrow { color: var(--brand-link); }
+.learning-grid header > p, .learning-list dd, .auth-story p,
+.auth-story .brand small, .auth-story > small { color: var(--muted); }
+.learning-list > div, .auth-story > small { border-color: var(--line); }
+.learning-grid .button { color: var(--brand-link); background: var(--surface); border-color: var(--brand-link); }
+.learning-grid .button:hover { background: var(--accent-soft); }
+@media (max-width: 767px) {
+  .auth-story { border-right: 0; border-bottom: 1px solid var(--line); }
+}
