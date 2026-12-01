@@ -346,8 +346,10 @@ test("combined registration rolls back invalid profile and denies non-admin", as
 
 test("row actions allow safe archiving and protect student permissions", async ({ page }) => {
   await login(page, "admin");
+  const created = await page.request.post("/api/data/program", { headers: { Origin: "http://localhost:3100" }, data: { name: "Program uji arsip", kind: "IQRA", active: true } });
+  expect(created.status()).toBe(201);
   await page.goto("/dashboard/program");
-  const row = page.getByRole("row").filter({ hasText: "Program dari browser" });
+  const row = page.getByRole("row").filter({ hasText: "Program uji arsip" });
   await expect(row.getByRole("button", { name: "Lihat detail" })).toBeVisible();
   await expect(row.getByRole("button", { name: "Edit data" })).toBeEnabled();
   await row.getByRole("button", { name: "Hapus data" }).click();
@@ -356,7 +358,7 @@ test("row actions allow safe archiving and protect student permissions", async (
   await dialog.getByRole("button", { name: "Konfirmasi" }).click();
   await expect(dialog).toBeHidden();
   await expect(row.getByRole("button", { name: "Hapus data" })).toBeDisabled();
-  const programs = await (await page.request.get("/api/data/program?q=Program%20dari%20browser")).json();
+  const programs = await (await page.request.get("/api/data/program?q=Program%20uji%20arsip")).json();
   expect(programs.rows[0].active).toBe(false);
   await page.goto("/dashboard/rapor");
   const published = page.getByRole("row").filter({ hasText: "PUBLISHED" }).first();
