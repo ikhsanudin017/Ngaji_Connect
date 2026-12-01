@@ -1,13 +1,14 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { modules } from "../../src/lib/modules";
+import type { Role } from "../../src/lib/domain";
 
 // Opt-in visual audit, always run through the isolated PostgreSQL harness.
 test.skip(
   process.env.VISUAL_QA !== "1",
   "Set VISUAL_QA=1 with npm run test:e2e",
 );
-const widths = [1920, 1440, 1024, 768, 390, 360];
+const widths = [1920, 1440, 1024, 768, 430, 390, 360, 320];
 const password = process.env.E2E_PASSWORD!;
 const ids = JSON.parse(process.env.E2E_IDS ?? "{}");
 
@@ -26,6 +27,19 @@ async function capture(page: Page, width: number, name: string) {
     () => document.documentElement.scrollWidth - innerWidth,
   );
   expect(overflow, `${name} overflows at ${width}px`).toBeLessThanOrEqual(1);
+  if (width < 600) {
+    const problems = await page.evaluate(() => {
+      const visible = (el: HTMLElement) => el.getClientRects().length > 0;
+      const selectors = ".mobile-record, .dialog-content, .form-grid, .workflow-guide, .heading-actions, .toolbar, .bottom-nav";
+      return Array.from(document.querySelectorAll<HTMLElement>(selectors)).filter(visible).flatMap((el) => {
+        const bounds = el.getBoundingClientRect();
+        return bounds.left < -1 || bounds.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 2
+          ? [el.className.toString()]
+          : [];
+      });
+    });
+    expect(problems, `${name}: mobile content clipped at ${width}px`).toEqual([]);
+  }
   await mkdir(`.local/visual/${width}`, { recursive: true });
   await page.screenshot({
     path: `.local/visual/${width}/${name}.png`,
@@ -36,7 +50,7 @@ async function capture(page: Page, width: number, name: string) {
 
 for (const width of widths) {
   test(`visual audit all pages at ${width}px`, async ({ page }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(360_000);
     await page.setViewportSize({ width, height: width < 768 ? 844 : 1000 });
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -78,6 +92,24 @@ for (const width of widths) {
     ).toBe(true);
     await capture(page, width, "student-form");
     await page.getByRole("button", { name: "Tutup", exact: true }).click();
+    if (width < 600) {
+      for (const module of ["pengajar", "wali", "jadwal", "tagihan", "pembayaran", "evaluasi", "rapor"]) {
+        await page.goto(`/dashboard/${module}?add=1`);
+        await expect(page.getByRole("dialog")).toBeVisible();
+        await capture(page, width, `${module}-create-form`);
+        await page.getByRole("button", { name: "Tutup", exact: true }).click();
+      }
+      await page.goto("/dashboard/santri");
+      const record = page.locator(".mobile-record").first();
+      await expect(record).toBeVisible();
+      for (const action of ["Lihat detail", "Edit data", "Hapus data"]) {
+        const button = record.getByRole("button", { name: action });
+        await expect(button).toBeVisible();
+        const box = await button.boundingBox();
+        expect(box?.width).toBeGreaterThanOrEqual(44);
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+      }
+    }
     await page.goto("/dashboard/jurnal");
     await page.getByRole("button", { name: "Edit data" }).first().click();
     await expect(page.getByLabel("tajwid", { exact: true })).not.toHaveValue(
@@ -99,12 +131,26 @@ for (const width of widths) {
     await page.getByLabel("Periode dashboard").fill("2026-11");
     await expect(page.locator(".recharts-wrapper")).toBeVisible();
     await capture(page, width, "attendance-chart");
+    const roleMap: Record<string, Role> = { student: "SANTRI", teacher: "PENGAJAR", parent: "ORANG_TUA", finance: "BENDAHARA" };
     for (const role of ["student", "teacher", "parent", "finance"]) {
       await page.context().clearCookies();
       await login(page, role);
       await page.goto("/dashboard");
       await capture(page, width, role);
       await expect(page.locator(".status-error")).toHaveCount(0);
+      if (width < 600) {
+        const allowed = Object.keys(modules).filter((key) => modules[key].read.includes(roleMap[role]));
+        for (const key of allowed) {
+          await page.goto(`/dashboard/${key}`);
+          await expect(page.locator("h1").first()).toBeVisible();
+          await capture(page, width, `${role}-${key}`);
+          await expect(page.locator(".status-error")).toHaveCount(0);
+        }
+        for (const [name, route] of [["profile", "/dashboard/profil"], ...(role !== "finance" ? [["weekly", "/dashboard/jadwal/mingguan"], ["student-detail", `/dashboard/santri/${ids.student}`]] : [])]) {
+          await page.goto(route);
+          await capture(page, width, `${role}-${name}`);
+        }
+      }
     }
     if (width < 1024) {
       await page.getByRole("button", { name: "Buka menu" }).click();
