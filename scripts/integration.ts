@@ -788,7 +788,11 @@ async function main() {
     await new Promise<void>((resolve, reject) => {
       const p = spawn(
         process.execPath,
-        ["node_modules/@playwright/test/cli.js", "test"],
+        [
+          "node_modules/@playwright/test/cli.js",
+          "test",
+          ...(process.argv.includes("--visual-only") ? ["tests/e2e/visual.spec.ts"] : []),
+        ],
         { env, stdio: "inherit", windowsHide: true },
       );
       p.on("exit", (code) =>
