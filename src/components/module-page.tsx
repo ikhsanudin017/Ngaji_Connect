@@ -488,6 +488,22 @@ export function ModulePage({
   const [existingAccount, setExistingAccount] = useState(false);
   const canWrite = meta.write.includes(actor.role);
   const combinedProfile = ["santri", "pengajar", "wali"].includes(moduleKey);
+  const workflow: Record<string, { hint: string; links: [string, string][] }> = {
+    santri: { hint: "Daftarkan santri, tentukan pengajar, lalu buat jadwal dan tagihan.", links: [["pengajar", "Siapkan pengajar"], ["wali", "Daftarkan wali"], ["jadwal", "Buat jadwal"]] },
+    pengajar: { hint: "Buat akun dan profil sekaligus. Hubungkan santri binaan untuk memberikan akses belajar.", links: [["relasi-pengajar", "Atur santri binaan"], ["jadwal", "Atur jadwal"]] },
+    wali: { hint: "Buat akun wali, lalu hubungkan anak agar wali dapat melihat perkembangannya.", links: [["relasi-wali", "Hubungkan anak"], ["santri", "Data santri"]] },
+    program: { hint: "Siapkan jenis pembelajaran sebelum membuat paket dan jadwal.", links: [["paket", "Atur paket"], ["jadwal", "Buat jadwal"]] },
+    paket: { hint: "Tetapkan frekuensi belajar dan biaya paket sebelum mendaftarkan santri.", links: [["program", "Program belajar"], ["santri", "Daftarkan santri"]] },
+    kelas: { hint: "Buat kelas, kemudian tentukan peserta dan pengajarnya.", links: [["anggota-kelas", "Atur peserta"], ["pengajar-kelas", "Atur pengajar"], ["jadwal", "Buat jadwal"]] },
+    jadwal: { hint: "Buat jadwal berulang, gabung mengaji, isi jurnal dan tandai pertemuan selesai.", links: [["jurnal", "Jurnal mengaji"], ["absensi", "Riwayat kehadiran"]] },
+    absensi: { hint: "Kehadiran dicatat dari jadwal pertemuan atau sekaligus saat mengisi jurnal.", links: [["jadwal", "Buka jadwal"], ["jurnal", "Jurnal mengaji"]] },
+    jurnal: { hint: "Isi kehadiran, materi dan batas bacaan dalam satu catatan. Terbitkan agar santri dan wali dapat membacanya.", links: [["jadwal", "Pilih pertemuan"], ["evaluasi", "Evaluasi belajar"]] },
+    evaluasi: { hint: "Buat evaluasi berkala dari catatan belajar, lalu gunakan evaluasi terbit untuk membuat rapor.", links: [["jurnal", "Lihat jurnal"], ["rapor", "Rapor digital"]] },
+    rapor: { hint: "Buat rapor dari evaluasi, periksa PDF, kemudian terbitkan untuk santri dan wali.", links: [["evaluasi", "Evaluasi belajar"]] },
+    tagihan: { hint: "Buat tagihan bulanan atau individual. Konfirmasi pembayaran harus diperiksa bendahara sebelum saldo berubah.", links: [["rekening", "Rekening pembayaran"], ["pembayaran", "Periksa pembayaran"]] },
+    pembayaran: { hint: "Konfirmasi pembayaran dari tagihan. Bendahara memeriksa dana sebelum verifikasi.", links: [["tagihan", "Lihat tagihan"], ["rekening", "Rekening pembayaran"]] },
+  };
+  const guidance = workflow[moduleKey];
   const finance = ["SUPER_ADMIN", "BENDAHARA"].includes(actor.role);
   const teaching = ["SUPER_ADMIN", "PENGAJAR"].includes(actor.role);
   const filterSources = useMemo(
@@ -638,6 +654,23 @@ export function ModulePage({
                 onClick={() => setAttendanceLesson(String(r.id))}
               >
                 Absensi
+              </Button>
+            )}
+          {moduleKey === "jadwal" && teaching &&
+            !["DIBATALKAN", "DIJADWALKAN_ULANG"].includes(String(r.status)) && (
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/dashboard/jurnal?add=1&session_id=${r.id}`}>Isi jurnal</Link>
+              </Button>
+            )}
+          {moduleKey === "evaluasi" && teaching && r.status === "PUBLISHED" && (
+            <Button asChild size="sm" variant="outline">
+              <Link href={`/dashboard/rapor?add=1&evaluation_id=${r.id}`}>Buat rapor</Link>
+            </Button>
+          )}
+          {moduleKey === "tagihan" && modules.pembayaran.write.includes(actor.role) &&
+            !["LUNAS", "DIBEBASKAN", "DIBATALKAN"].includes(String(r.status)) && (
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/dashboard/pembayaran?add=1&invoice_id=${r.id}`}>Konfirmasi bayar</Link>
               </Button>
             )}
           {moduleKey === "jadwal" && r.status === "TERJADWAL" && (
@@ -949,11 +982,21 @@ export function ModulePage({
                 : combinedProfile ? (moduleKey === "santri" ? "Daftarkan santri" : moduleKey === "pengajar" ? "Daftarkan pengajar" : "Daftarkan wali")
                 : moduleKey === "pembayaran"
                   ? "Konfirmasi pembayaran"
-                  : `Tambah ${moduleKey === "relasi-wali" || moduleKey === "relasi-pengajar" ? "hubungan" : "data"}`}
+                  : moduleKey === "jadwal" ? "Buat jadwal" : moduleKey === "tagihan" ? "Buat tagihan" : moduleKey === "evaluasi" ? "Buat evaluasi" : moduleKey === "rapor" ? "Buat rapor" : `Tambah ${moduleKey === "relasi-wali" || moduleKey === "relasi-pengajar" ? "hubungan" : "data"}`}
             </Button>
           )}
         </div>
       </div>
+      {guidance && (
+        <section className="workflow-guide" aria-label="Langkah penggunaan">
+          <div><strong>Alur penggunaan</strong><p>{!canWrite && !teaching && moduleKey !== "tagihan" && moduleKey !== "pembayaran" ? "Lihat informasi yang tersedia dan buka menu terkait untuk mengikuti perkembangan belajar." : guidance.hint}</p></div>
+          <div className="workflow-links">
+            {guidance.links.filter(([key]) => modules[key]?.read.includes(actor.role)).map(([key, label]) => (
+              <Link key={key} href={`/dashboard/${key}${studentId ? `?student_id=${encodeURIComponent(studentId)}` : ""}`} className="button button-outline button-sm">{label}</Link>
+            ))}
+          </div>
+        </section>
+      )}
       {moduleKey === "notifikasi" && (
         <div className="info-banner">
           <Info size={20} />
