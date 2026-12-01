@@ -162,6 +162,8 @@ function FormEditor({
         (!initial && f.key === "start_date" ? jakartaDate() : undefined) ??
         (!initial && moduleKey === "santri" && f.key === "status" ? "AKTIF" : undefined) ??
         (!initial && moduleKey === "jurnal" && f.key === "status" ? "DRAFT" : undefined) ??
+        (!initial && moduleKey === "tagihan" && f.key === "period" ? jakartaDate().slice(0, 7) : undefined) ??
+        (!initial && moduleKey === "pembayaran" && f.key === "paid_at" ? new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 16) : undefined) ??
         f.default ??
         (f.type === "checkbox"
           ? false
@@ -186,6 +188,7 @@ function FormEditor({
   } = useForm<Row>({ defaultValues: initialValues });
   const reading = watch("reading_type");
   const sessionId = watch("session_id");
+  const [participantSearch, setParticipantSearch] = useState("");
   const [roster, setRoster] = useState<{ session: string; rows: Row[]; error?: string } | null>(null);
   useEffect(() => {
     if (moduleKey !== "jurnal" || initial || !sessionId) return;
@@ -211,6 +214,10 @@ function FormEditor({
       .then((entries) => {
         if (alive) {
           setOptions(Object.fromEntries(entries));
+          if (!initial && moduleKey === "pembayaran" && defaults?.invoice_id) {
+            const invoice = Object.fromEntries(entries).tagihan?.find((row: Row) => String(row.id) === String(defaults.invoice_id));
+            if (invoice && Number(invoice.remaining) > 0) setValue("amount", Number(invoice.remaining));
+          }
           setLoading(false);
         }
       })
@@ -223,7 +230,7 @@ function FormEditor({
     return () => {
       alive = false;
     };
-  }, [fields]);
+  }, [fields, initial, moduleKey, defaults, setValue]);
   function renderField(field: Field) {
     if (
       moduleKey === "pengguna" &&
@@ -242,6 +249,30 @@ function FormEditor({
         !["QURAN", "TAHFIDZ"].includes(String(reading))
       )
         return null;
+    }
+    if (field.key === "student_ids") {
+      const selected = ((watch(field.key) as unknown[] | undefined) ?? []).map(String);
+      const candidates = (options.santri ?? []).filter((row) => row.status === "AKTIF" || selected.includes(String(row.id)));
+      const visible = candidates.filter((row) => selected.includes(String(row.id)) || String(row.name ?? "").toLowerCase().includes(participantSearch.toLowerCase())).sort((a,b) => Number(selected.includes(String(b.id))) - Number(selected.includes(String(a.id)))).slice(0, Math.max(40, selected.length));
+      return (
+        <fieldset key={field.key} className="field full">
+          <legend>Peserta mengaji *</legend>
+          <input aria-label="Cari peserta mengaji" value={participantSearch} onChange={(e) => setParticipantSearch(e.target.value)} placeholder="Cari nama santri" />
+          <p className="text-sm">{selected.length} peserta dipilih. Centang nama santri yang mengikuti jadwal ini.</p>
+          <div className="participant-options">
+            {visible.map((row) => {
+              const id = String(row.id);
+              const checked = selected.includes(id);
+              return <label key={id} className="check-field">
+                <input type="checkbox" checked={checked} onChange={() => setValue(field.key, checked ? selected.filter((v) => v !== id) : [...selected, id])} />
+                <span>{String(row.name ?? row.id)}</span>
+              </label>;
+            })}
+            {!visible.length && <p>Tidak ada santri yang sesuai.</p>}
+          </div>
+          {candidates.length > visible.length && <small>Gunakan pencarian untuk menemukan santri lainnya.</small>}
+        </fieldset>
+      );
     }
     if (field.key === "weekdays") {
       const selected = (watch(field.key) as (string | number)[] | undefined) ?? [];
@@ -317,7 +348,17 @@ function FormEditor({
             multiple={field.type === "multiselect"}
             required={field.required}
             disabled={journalStudent && (!sessionId || roster?.session !== String(sessionId) || Boolean(roster?.error))}
-            {...register(field.key, { onChange: () => { if (moduleKey === "jurnal" && !initial && field.key === "session_id") setValue("student_id", ""); } })}
+            {...register(field.key, { onChange: (event) => {
+              if (moduleKey === "jurnal" && !initial && field.key === "session_id") setValue("student_id", "");
+              if (!initial && moduleKey === "pembayaran" && field.key === "invoice_id") {
+                const invoice = options.tagihan?.find((row) => String(row.id) === event.target.value);
+                if (invoice && Number(invoice.remaining) > 0) setValue("amount", Number(invoice.remaining));
+              }
+              if (!initial && moduleKey === "santri" && field.key === "package_id") {
+                const pack = options.paket?.find((row) => String(row.id) === event.target.value);
+                if (pack) setValue("monthly_fee", Number(pack.monthly_fee));
+              }
+            } })}
           >
             {field.type !== "multiselect" && (
               <option value="">Pilih {field.label.toLowerCase()}</option>
@@ -331,7 +372,7 @@ function FormEditor({
               );
             })}
             {field.source &&
-              (journalStudent ? (roster?.session === String(sessionId) ? roster.rows.map((row) => ({ ...row, id: row.student_id })) : []) : options[field.source])?.map((row) => (
+              (journalStudent ? (roster && roster.session === String(sessionId) ? roster.rows.map((row): Row => ({ ...row, id: row.student_id })) : []) : options[field.source])?.map((row) => (
                 <option value={String(row.id)} key={String(row.id)}>
                   {String(
                     row.name ??
@@ -365,7 +406,7 @@ function FormEditor({
             }
           />
         )}
-        {journalStudent && <small>{!sessionId ? "Pilih pertemuan terlebih dahulu." : roster?.session !== String(sessionId) ? "Memuat peserta…" : roster.error ?? "Hanya peserta pertemuan ini yang ditampilkan."}</small>}
+        {journalStudent && <small>{!sessionId ? "Pilih pertemuan terlebih dahulu." : !roster || roster.session !== String(sessionId) ? "Memuat peserta…" : roster.error ?? "Hanya peserta pertemuan ini yang ditampilkan."}</small>}
         {field.hint && <small>{field.hint}</small>}
         {field.type === "multiselect" && (
           <small>
@@ -396,8 +437,13 @@ function FormEditor({
             );
           else if (v === "" && !field.required) data[field.key] = null;
         }
-        if (moduleKey === "jadwal")
+        if (moduleKey === "jadwal") {
           data.weekdays = (data.weekdays as string[]).map(Number);
+          if (!(data.weekdays as number[]).length || !(data.student_ids as string[]).length) {
+            setError("Pilih minimal satu hari mengaji dan satu peserta.");
+            return;
+          }
+        }
         if (moduleKey === "template")
           data.parameter_keys = String(data.parameter_keys ?? "")
             .split(",")
@@ -1441,7 +1487,7 @@ export function ModulePage({
             moduleKey={moduleKey}
             initial={form.initial}
             ruleId={form.ruleId}
-            defaults={form.initial ? undefined : preset ?? (studentId ? { student_id: studentId, student_ids: [studentId] } : undefined)}
+            defaults={form.initial ? undefined : preset}
             createAccount={combinedProfile && !form.initial && !existingAccount}
             onCancel={() => setForm(null)}
             onSaved={(id) => {
