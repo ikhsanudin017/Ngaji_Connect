@@ -102,3 +102,7 @@ Canonical colors: `--brand: #00A6FB`, `--surface: #FFFFFF`, `--brand-link: #0068
 - Present next-step actions on the student profile and role-specific dashboard; preselect relevant records from contextual links. Advanced relationship and system menus remain accessible in collapsible navigation groups.
 - Use checkboxes and searchable participants for recurring lessons. Journals list participants of the selected lesson, group optional notes, and default new records to draft.
 - Offer payment confirmation from the invoice and report creation from published evaluation. Keep amounts editable and retain existing verification and publishing rules. Use brand blue #00A6FB and white #FFFFFF surfaces.
+
+## Row actions
+
+Every data table displays a consistent eye, pencil, and trash control with accessible names Lihat detail, Edit data, and Hapus data. Keep protected actions visible but disabled when the role or record state prohibits them. Confirm all removals. Archive identities/master data, cancel lessons and unpaid invoices, reject pending payments as finance, reset attendance, and only physically delete eligible relationships, holidays, incomplete tasks or draft learning records. Preserve published reports, verified payments and immutable logs. Keep role and ownership validation on the server; the icons are not authorization.
