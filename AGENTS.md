@@ -34,3 +34,7 @@
 - Date controls must handle unchanged values without indefinite loading; failed requests must clear stale results and offer retry.
 - Preserve accessible profile labels, mobile drawer focus, touch targets and safe-area spacing.
 - Run the weekly agenda regression and opt-in visual audit for calendar or navigation changes.
+
+## Task-first UX
+
+Prefer one coherent task per form, explicit next-step links, and context preselection. Preserve the original account/profile APIs for existing accounts, but use atomic admin-only registration for new profiles. Never bypass server validation, relationship scope, financial verification, or publication controls. Test registration rollback and restricted roles.
