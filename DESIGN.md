@@ -83,3 +83,11 @@ npm run test:e2e
 ```
 
 Screenshots are test artifacts under `.local/visual/`, not production data. Review representative screenshots at every width and additional long forms/tables. A passing build alone is not visual approval. Record completed checks and remaining limitations in `docs/REDESIGN-QA.md`.
+
+## Phase 2 refinement
+
+- Separate finance and program/class navigation by task, without changing permissions.
+- Weekly agenda uses aligned date and navigation controls, a single-column event list on phones, neutral past-event surfaces and explicit current-day text.
+- Unchanged week selection must not trigger loading. Failed requests clear stale entries and offer retry.
+- Keep explicit accessible profile labels, current-page indicators, 44px mobile navigation targets and safe-area spacing.
+- Recheck all six viewport sizes before visual approval.
