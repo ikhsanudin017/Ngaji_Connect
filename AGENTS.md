@@ -11,7 +11,7 @@
 ## Visual design
 
 - Read `DESIGN.md` before frontend work. The canonical tokens and responsive rules live in `src/app/globals.css`.
-- Preserve the cyan brand accent, ink typography and neutral surfaces. Primary application actions use ink; cyan is reserved for identity and focused emphasis.
+- Preserve brand blue #00A6FB and pure white #FFFFFF surfaces across the website. Use dark ink labels on bright blue primary actions and darker blue for accessible links, focus and charts. Preserve semantic status colors.
 - Design around the task: agenda and learning notes for dashboards, searchable records for modules, grouped sections for settings, readable editorial sections for the public site.
 - Do not reintroduce greeting banners, decorative stars, blobs, gradients, floating mock cards, excessive shadows, repeated card grids or gratuitous icon tiles.
 - Use separators, lists, tables and headings before adding a card. Status colors must communicate real state and include text.
