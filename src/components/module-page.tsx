@@ -697,6 +697,7 @@ export function ModulePage({
     return Boolean(meta.editable);
   }
   function canRemoveRow(row: Row) {
+    if (moduleKey === "absensi") return teaching && row.status !== "BELUM_DIABSEN";
     if (!canWrite) return false;
     if (moduleKey === "pengguna") return row.id !== actor.id && row.active === true;
     if (moduleKey === "santri") return row.status !== "NONAKTIF";
@@ -732,8 +733,8 @@ export function ModulePage({
     const archive = archiveModules.includes(moduleKey);
     const cancel = ["jadwal", "tagihan"].includes(moduleKey);
     const reject = moduleKey === "pembayaran";
-    const title = archive ? "Arsipkan data?" : cancel ? "Batalkan data?" : reject ? "Tolak konfirmasi pembayaran?" : "Hapus data?";
-    const description = archive ? "Data dinonaktifkan dan riwayat tetap tersimpan. Akun terkait tidak dapat login jika dinonaktifkan."
+    const title = moduleKey === "absensi" ? "Reset absensi?" : archive ? "Arsipkan data?" : cancel ? "Batalkan data?" : reject ? "Tolak konfirmasi pembayaran?" : "Hapus data?";
+    const description = moduleKey === "absensi" ? "Status kembali menjadi Belum diabsen dan catatan kehadiran dikosongkan." : archive ? "Data dinonaktifkan dan riwayat tetap tersimpan. Akun terkait tidak dapat login jika dinonaktifkan."
       : cancel ? "Data dibatalkan, tetapi riwayat tetap disimpan."
       : reject ? "Konfirmasi ditolak. Saldo tagihan tidak berubah."
       : relations.includes(moduleKey) ? "Hubungan dihapus dan hak akses yang berasal dari hubungan ini dicabut."
