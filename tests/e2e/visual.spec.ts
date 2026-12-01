@@ -93,10 +93,10 @@ for (const width of widths) {
     await capture(page, width, "student-form");
     await page.getByRole("button", { name: "Tutup", exact: true }).click();
     if (width < 600) {
-      for (const module of ["pengajar", "wali", "jadwal", "tagihan", "pembayaran", "evaluasi", "rapor"]) {
-        await page.goto(`/dashboard/${module}?add=1`);
+      for (const moduleKey of ["pengajar", "wali", "jadwal", "tagihan", "pembayaran", "evaluasi", "rapor"]) {
+        await page.goto(`/dashboard/${moduleKey}?add=1`);
         await expect(page.getByRole("dialog")).toBeVisible();
-        await capture(page, width, `${module}-create-form`);
+        await capture(page, width, `${moduleKey}-create-form`);
         await page.getByRole("button", { name: "Tutup", exact: true }).click();
       }
       await page.goto("/dashboard/santri");
