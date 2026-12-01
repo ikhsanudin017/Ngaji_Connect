@@ -7,7 +7,7 @@ export default async function ModuleRoute({
   searchParams,
 }: {
   params: Promise<{ module: string }>;
-  searchParams: Promise<{ student_id?: string }>;
+  searchParams: Promise<{ student_id?: string; add?: string; session_id?: string; invoice_id?: string; evaluation_id?: string }>;
 }) {
   const { module } = await params;
   const actor = await requireActor();
@@ -17,12 +17,20 @@ export default async function ModuleRoute({
   )
     notFound();
   const query = await searchParams;
+  const preset = {
+    ...(query.student_id ? { student_id: query.student_id, student_ids: [query.student_id] } : {}),
+    ...(query.session_id ? { session_id: query.session_id } : {}),
+    ...(query.invoice_id ? { invoice_id: query.invoice_id } : {}),
+    ...(query.evaluation_id ? { evaluation_id: query.evaluation_id } : {}),
+  };
   return (
     <ModulePage
-      key={`${module}-${query.student_id ?? ""}`}
+      key={`${module}-${query.student_id ?? ""}-${query.add ?? ""}-${query.session_id ?? ""}-${query.invoice_id ?? ""}-${query.evaluation_id ?? ""}`}
       moduleKey={module}
       actor={actor}
       studentId={query.student_id}
+      openCreate={query.add === "1"}
+      preset={preset}
     />
   );
 }
