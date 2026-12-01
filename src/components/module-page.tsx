@@ -1351,8 +1351,8 @@ export function ModulePage({
                 tabIndex={0}
                 className={
                   moduleKey === "jadwal"
-                    ? "table-wrap schedule-table"
-                    : "table-wrap"
+                    ? "table-wrap desktop-records schedule-table"
+                    : "table-wrap desktop-records"
                 }
               >
                 <table>
@@ -1386,37 +1386,34 @@ export function ModulePage({
                   </tbody>
                 </table>
               </div>
-              {moduleKey === "jadwal" && (
-                <div className="mobile-sessions">
-                  {table.getRowModel().rows.map((row) => (
-                    <article key={row.id} className="mobile-session">
-                      <div className="flex items-start justify-between gap-3">
-                        <h3>{String(row.original.program_name)}</h3>
-                        <Status value={row.original.status} />
-                      </div>
-                      <p>
-                        {dateLabel(String(row.original.starts_at))} ?{" "}
-                        {timeLabel(String(row.original.starts_at))}?
-                        {timeLabel(String(row.original.ends_at))} WIB
-                      </p>
-                      <p>Pengajar: {String(row.original.teacher_name)}</p>
-                      <div className="mt-3">
-                        {row
-                          .getVisibleCells()
-                          .filter((cell) => cell.column.id === "actions")
-                          .map((cell) => (
-                            <div key={cell.id}>
-                              {flexRender(
-                                cell.column.columnDef.cell,
-                                cell.getContext(),
-                              )}
-                            </div>
-                          ))}
+              <div className="mobile-records" aria-label={`Daftar ${meta.title}`}>
+                {table.getRowModel().rows.map((row) => {
+                  const cells = row.getVisibleCells();
+                  const identity = ["name", "student_name", "program_name", "title", "number", "parent_name", "teacher_name", "class_name"].find((key) => meta.columns.includes(key) && row.original[key] != null) ?? meta.columns[0];
+                  const titleCell = cells.find((cell) => cell.column.id === identity);
+                  return (
+                    <article key={row.id} className="mobile-record">
+                      <header className="mobile-record-heading">
+                        <h3>{titleCell ? flexRender(titleCell.column.columnDef.cell, titleCell.getContext()) : "Data"}</h3>
+                        {meta.columns.includes("status") && <Status value={row.original.status} />}
+                      </header>
+                      <dl className="mobile-record-fields">
+                        {cells.filter((cell) => !["actions", identity, "status"].includes(cell.column.id)).map((cell) => (
+                          <div key={cell.id}>
+                            <dt>{labels[cell.column.id] ?? cell.column.id}</dt>
+                            <dd>{flexRender(cell.column.columnDef.cell, cell.getContext())}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                      <div className="mobile-record-actions">
+                        {cells.filter((cell) => cell.column.id === "actions").map((cell) => (
+                          <div key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</div>
+                        ))}
                       </div>
                     </article>
-                  ))}
-                </div>
-              )}
+                  );
+                })}
+              </div>
             </>
           )}
           <footer className="pagination">
