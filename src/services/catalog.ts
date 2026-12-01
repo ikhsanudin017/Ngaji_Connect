@@ -3,7 +3,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import { type Actor } from "@/lib/domain";
 import { modules } from "@/lib/modules";
-import { studentScope, requireStudent, teacherId } from "@/lib/access";
+import { studentScope, requireStudent, teacherId, requireLesson } from "@/lib/access";
 import { fail } from "@/lib/errors";
 import { audit, hashPassword } from "@/lib/auth";
 import { insertRow, updateRow } from "@/lib/sql";
@@ -543,5 +543,62 @@ export async function registerProfile(actor: Actor, key: string, input: unknown)
       await audit(tx, actor.id, "CREATED", table, String(link.id));
     }
     return { id: profile.id, user_id: user.id };
+  });
+}
+
+
+// Removal deliberately preserves historical records and their foreign keys.
+export async function removeRecord(actor: Actor, key: string, id: string) {
+  checkModule(actor, key, true);
+  uuid.parse(id);
+  const relations = ["relasi-wali", "relasi-pengajar", "anggota-kelas", "pengajar-kelas"];
+  if (relations.includes(key)) return removeRelation(actor, key, id);
+  const archivable = ["pengguna", "santri", "pengajar", "wali", "program", "paket", "kelas", "rekening", "template"];
+  const removable = ["hari-libur", "tugas", "jurnal", "evaluasi", "rapor"];
+  if (!archivable.includes(key) && !removable.includes(key))
+    fail(403, "Riwayat ini tidak dapat dihapus");
+  const table = tables[key];
+  return getDb().transaction(async (tx) => {
+    if (key === "rekening")
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('bank-primary',0))`);
+    // Journal changes lock the lesson first, just as saveJournal does.
+    if (key === "jurnal") {
+      const ref = (await tx.execute(sql`select session_id from learning_records where id=${id}`)).rows[0];
+      if (!ref) fail(404, "Jurnal tidak ditemukan");
+      await requireLesson(actor, String(ref.session_id), tx, true);
+      await tx.execute(sql`select id from lesson_sessions where id=${ref.session_id} for update`);
+    }
+    const row = (await tx.execute(sql`select * from ${sql.identifier(table)} where id=${id} for update`)).rows[0];
+    if (!row) fail(404, "Data tidak ditemukan");
+    if (archivable.includes(key)) {
+      if (key === "pengguna" || ["santri", "pengajar", "wali"].includes(key)) {
+        const user = key === "pengguna" ? id : String(row.user_id);
+        if (user === actor.id) fail(400, "Anda tidak dapat menonaktifkan akun sendiri");
+        await tx.execute(sql`update users set active=false,updated_at=now() where id=${user}`);
+        await tx.execute(sql`delete from auth_sessions where user_id=${user}`);
+        if (key === "santri")
+          await tx.execute(sql`update student_profiles set status='NONAKTIF',updated_at=now() where id=${id}`);
+        if (key === "pengguna")
+          await tx.execute(sql`update student_profiles set status='NONAKTIF',updated_at=now() where user_id=${user}`);
+      } else {
+        await updateRow(tx, table, id, key === "template" ? { enabled: false } : key === "rekening" ? { active: false, is_primary: false } : { active: false });
+      }
+      await audit(tx, actor.id, "ARCHIVED", table, id);
+      return { id, archived: true };
+    }
+    if (["tugas", "jurnal", "evaluasi", "rapor"].includes(key)) {
+      await requireStudent(actor, String(row.student_id), tx);
+      if (actor.role !== "SUPER_ADMIN" && String(row.teacher_id) !== await teacherId(actor, undefined, tx))
+        fail(403, "Catatan bukan milik Anda");
+      if (key !== "tugas" && row.status !== "DRAFT")
+        fail(409, "Catatan terbit harus dipertahankan sebagai riwayat");
+      if (key === "tugas" && row.completed)
+        fail(409, "Tugas yang sudah selesai harus dipertahankan");
+      if (key === "evaluasi" && (await tx.execute(sql`select id from report_cards where evaluation_id=${id} limit 1`)).rows.length)
+        fail(409, "Hapus draft rapor yang terkait terlebih dahulu");
+    }
+    await tx.execute(sql`delete from ${sql.identifier(table)} where id=${id}`);
+    await audit(tx, actor.id, "DELETED", table, id);
+    return { id, archived: false };
   });
 }
