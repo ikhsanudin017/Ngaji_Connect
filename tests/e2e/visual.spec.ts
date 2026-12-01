@@ -69,7 +69,7 @@ for (const width of widths) {
       await expect(page.locator(".status-error")).toHaveCount(0);
     }
     await page.goto("/dashboard/santri");
-    await page.getByRole("button", { name: "Tambah data" }).click();
+    await page.getByRole("button", { name: "Daftarkan santri" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     expect(
       await page.evaluate(() =>
