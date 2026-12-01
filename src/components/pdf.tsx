@@ -4,27 +4,27 @@ const styles = StyleSheet.create({
   page: {
     padding: 42,
     fontSize: 10,
-    color: "#183844",
+    color: "#102A43",
     fontFamily: "Helvetica",
   },
   brand: { fontSize: 22, fontWeight: "bold", marginBottom: 5 },
-  subtitle: { color: "#586B74", marginBottom: 22 },
+  subtitle: { color: "#475569", marginBottom: 22 },
   title: { fontSize: 17, marginBottom: 15 },
   section: { marginTop: 16, marginBottom: 6, fontSize: 12, fontWeight: "bold" },
   row: {
     flexDirection: "row",
-    borderBottom: "1px solid #DCE3E6",
+    borderBottom: "1px solid #E2E8F0",
     paddingVertical: 7,
   },
   cell: { flex: 1, paddingRight: 8 },
-  muted: { color: "#586B74" },
+  muted: { color: "#475569" },
   footer: {
     position: "absolute",
     bottom: 24,
     left: 42,
     right: 42,
     fontSize: 8,
-    color: "#586B74",
+    color: "#475569",
   },
 });
 type Row = Record<string, unknown>;
@@ -80,7 +80,7 @@ export function ReportPdf({
                 style={{
                   width: 120,
                   height: 8,
-                  backgroundColor: "#DCE3E6",
+                  backgroundColor: "#E2E8F0",
                   marginTop: 3,
                 }}
               >
@@ -88,7 +88,7 @@ export function ReportPdf({
                   style={{
                     width: `${Number(v) * 20}%`,
                     height: 8,
-                    backgroundColor: "#006E85",
+                    backgroundColor: "#0068A8",
                   }}
                 />
               </View>
