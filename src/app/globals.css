@@ -2213,3 +2213,59 @@ tbody tr:last-child td {
 @media (max-width: 1023px) {
   .row-crud-actions .button { width: 44px; min-width: 44px; min-height: 44px; }
 }
+
+
+/* Mobile-first records: desktop retains the full semantic table. */
+.mobile-records { display: none; }
+@media (max-width: 599px) {
+  .desktop-records { display: none; }
+  .mobile-records { display: block; min-width: 0; }
+  .mobile-record { padding: 18px var(--space-4); border-bottom: 1px solid var(--line); min-width: 0; }
+  .mobile-record:last-child { border-bottom: 0; }
+  .mobile-record-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); min-width: 0; }
+  .mobile-record-heading h3 { font-size: var(--type-body); font-weight: 650; min-width: 0; overflow-wrap: anywhere; }
+  .mobile-record-heading .tag { flex-shrink: 0; max-width: 48%; white-space: normal; overflow-wrap: anywhere; }
+  .mobile-record-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 14px 0; }
+  .mobile-record-fields > div { min-width: 0; }
+  .mobile-record-fields dt { color: var(--muted); font-size: var(--type-meta); margin-bottom: 4px; }
+  .mobile-record-fields dd { margin: 0; font-size: var(--type-label); overflow-wrap: anywhere; }
+  .mobile-record-fields dd .whitespace-nowrap { white-space: normal; }
+  .mobile-record-fields dd .line-clamp-2 { display: block; }
+  .mobile-record-actions { border-top: 1px solid var(--line); padding-top: 10px; }
+  .mobile-record-actions .table-actions { min-width: 0; gap: 8px; }
+  .mobile-record-actions .row-crud-actions { flex-basis: 100%; }
+  .mobile-record-actions .button { max-width: 100%; white-space: normal; }
+  .dialog-content { overscroll-behavior: contain; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+  .dialog-content input, .dialog-content select, .dialog-content textarea,
+  .auth-page input, .auth-page select, .auth-page textarea,
+  .app-shell input, .app-shell select, .app-shell textarea { font-size: 16px; max-width: 100%; }
+  .dialog-content .form-footer > .button { flex: 1 1 110px; }
+  .dialog-content .info-banner { flex-wrap: wrap; overflow-wrap: anywhere; }
+  .heading-actions > .button { flex: 1 1 auto; }
+  .heading-actions, .workflow-links, .export-row, .form-footer, .toolbar { min-width: 0; }
+  .heading-actions .button, .workflow-links .button, .export-row .button { max-width: 100%; white-space: normal; }
+  .toolbar select { width: auto; min-width: 0; flex: 1 1 140px; max-width: 100%; }
+  .report-date-filters .field { min-width: 0; flex: 1 1 135px; }
+  .calendar-panel { min-width: 0; }
+  .rdp-month_grid { table-layout: fixed; }
+  .rdp-day_button { width: 100%; max-width: 44px; height: 44px; }
+  .rdp-month, .rdp-months { min-width: 0; max-width: 100%; }
+  .bottom-nav a { overflow-wrap: anywhere; font-size: 11px; line-height: 1.25; }
+  .detail-tabs { flex-wrap: wrap; gap: 0 18px; overflow: visible; }
+  .detail-tabs a { min-height: 44px; white-space: normal; }
+  .stat-card strong { overflow-wrap: anywhere; }
+  .info-banner > svg { flex-shrink: 0; }
+}
+@media (max-width: 359px) {
+  .dashboard-main { padding-inline: 12px; }
+  .dialog-content { width: calc(100vw - 12px); padding-inline: 14px; }
+  .mobile-record { padding-inline: 12px; }
+  .mobile-record-fields { grid-template-columns: 1fr; gap: 10px; }
+  .stats-grid { grid-template-columns: 1fr; }
+  .stat-card, .stat-card:nth-child(odd), .stat-card:nth-child(even) { padding: 12px 0; border-right: 0; }
+  .stat-card + .stat-card { border-top: 1px solid var(--line); }
+  .secondary-stats { grid-template-columns: 1fr; }
+  .calendar-panel { padding-inline: 8px; }
+  .landing-nav { flex-wrap: wrap; gap: 12px; }
+  .hero h1 { font-size: 2rem; }
+}
