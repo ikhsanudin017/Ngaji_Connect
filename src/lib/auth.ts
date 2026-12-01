@@ -1,0 +1,166 @@
+import { randomBytes, createHmac, timingSafeEqual } from "node:crypto";
+import { hash, compare } from "bcryptjs";
+import { cookies } from "next/headers";
+import { sql } from "drizzle-orm";
+import { getDb, type Executor } from "@/db";
+import { type Actor, type Role } from "./domain";
+import { fail } from "./errors";
+
+export const cookieName = "ngajiconnect_session";
+function digest(value: string) {
+  const secret = process.env.AUTH_SECRET;
+  if (!secret || secret.length < 32)
+    throw new Error("AUTH_SECRET harus minimal 32 karakter");
+  return createHmac("sha256", secret).update(value).digest("hex");
+}
+export async function hashPassword(value: string) {
+  return hash(value, 12);
+}
+export async function audit(
+  db: Executor,
+  actorId: string | null,
+  action: string,
+  entity: string,
+  entityId?: string,
+  metadata: Record<string, unknown> = {},
+) {
+  await db.execute(
+    sql`insert into audit_logs (actor_id,action,entity,entity_id,metadata) values (${actorId},${action},${entity},${entityId ?? null},${JSON.stringify(metadata)}::jsonb)`,
+  );
+}
+export async function rateLimit(key: string, limit = 8, minutes = 15) {
+  const result = await getDb()
+    .execute(sql`insert into login_limits (key, attempts, reset_at) values (${digest(key)},1,now()+${minutes}*interval '1 minute')
+ on conflict (key) do update set attempts=case when login_limits.reset_at<now() then 1 else login_limits.attempts+1 end,
+ reset_at=case when login_limits.reset_at<now() then now()+${minutes}*interval '1 minute' else login_limits.reset_at end returning attempts`);
+  if (Number(result.rows[0].attempts) > limit)
+    fail(429, "Terlalu banyak percobaan. Silakan coba lagi nanti.");
+}
+export function checkOrigin(request: Request) {
+  const expected = process.env.NEXT_PUBLIC_APP_URL;
+  if (!expected) fail(503, "Alamat aplikasi belum dikonfigurasi");
+  if (request.headers.get("origin") !== new URL(expected).origin)
+    fail(403, "Asal permintaan tidak diizinkan");
+}
+export async function login(
+  identifier: string,
+  password: string,
+  remember: boolean,
+  ip: string,
+) {
+  await rateLimit(`login:ip:${ip}`, 50);
+  await rateLimit(`login:user:${identifier.toLowerCase()}`, 8);
+  const result = await getDb().execute(
+    sql`select id,name,role,password_hash,active,must_change_password from users where username=${identifier.toLowerCase()} or email=${identifier.toLowerCase()} limit 1`,
+  );
+  const user = result.rows[0];
+  // A valid fixed hash equalizes missing-account password work; it is not an account credential.
+  const valid = await compare(
+    password,
+    String(
+      user?.password_hash ??
+        "$2b$12$C6UzMDM.H6dfI/f/IKcEe.5J7OXPdvJVZEx.SmQ9NpCs3tYzFaCkq",
+    ),
+  );
+  if (!user || !valid || !user.active)
+    fail(401, "Username/email atau password tidak sesuai");
+  const token = randomBytes(32).toString("base64url");
+  const maxAge = remember ? 30 * 86400 : 8 * 3600;
+  await getDb().transaction(async (tx) => {
+    const fresh = (
+      await tx.execute(
+        sql`select password_hash,active from users where id=${user.id} for update`,
+      )
+    ).rows[0];
+    if (!fresh?.active || fresh.password_hash !== user.password_hash)
+      fail(401, "Akun berubah saat login. Silakan masuk kembali.");
+    await tx.execute(
+      sql`insert into auth_sessions (user_id,token_hash,expires_at) values (${user.id},${digest(token)},now()+${maxAge}*interval '1 second')`,
+    );
+    await tx.execute(
+      sql`delete from login_limits where key=${digest(`login:user:${identifier.toLowerCase()}`)}`,
+    );
+    await audit(tx, String(user.id), "LOGIN", "users", String(user.id));
+  });
+  (await cookies()).set(cookieName, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    ...(remember ? { maxAge } : {}),
+  });
+  return {
+    mustChangePassword: Boolean(user.must_change_password),
+    role: user.role,
+  };
+}
+export async function getActor(): Promise<Actor | null> {
+  const token = (await cookies()).get(cookieName)?.value;
+  if (!token) return null;
+  const result = await getDb().execute(
+    sql`select u.id,u.name,u.role,u.must_change_password from auth_sessions s join users u on u.id=s.user_id where s.token_hash=${digest(token)} and s.expires_at>now() and u.active=true limit 1`,
+  );
+  const u = result.rows[0];
+  return u
+    ? {
+        id: String(u.id),
+        name: String(u.name),
+        role: u.role as Role,
+        mustChangePassword: Boolean(u.must_change_password),
+      }
+    : null;
+}
+export async function requireActor(
+  allowed?: readonly Role[],
+  allowTemporary = false,
+) {
+  const actor = await getActor();
+  if (!actor) fail(401, "Silakan masuk terlebih dahulu");
+  if (actor.mustChangePassword && !allowTemporary)
+    fail(403, "Ganti password sementara terlebih dahulu");
+  if (allowed && !allowed.includes(actor.role))
+    fail(403, "Anda tidak memiliki akses ke fitur ini");
+  return actor;
+}
+export async function logout() {
+  const jar = await cookies();
+  const token = jar.get(cookieName)?.value;
+  if (token)
+    await getDb().execute(
+      sql`delete from auth_sessions where token_hash=${digest(token)}`,
+    );
+  jar.delete(cookieName);
+}
+export async function changePassword(
+  actor: Actor,
+  oldPassword: string,
+  newPassword: string,
+) {
+  const db = getDb();
+  await db.transaction(async (tx) => {
+    const u = (
+      await tx.execute(
+        sql`select password_hash from users where id=${actor.id} for update`,
+      )
+    ).rows[0];
+    if (!u || !(await compare(oldPassword, String(u.password_hash))))
+      fail(400, "Password saat ini tidak sesuai");
+    if (await compare(newPassword, String(u.password_hash)))
+      fail(400, "Password baru harus berbeda");
+    await tx.execute(
+      sql`update users set password_hash=${await hashPassword(newPassword)},must_change_password=false,updated_at=now() where id=${actor.id}`,
+    );
+    await tx.execute(sql`delete from auth_sessions where user_id=${actor.id}`);
+    await audit(tx, actor.id, "PASSWORD_CHANGED", "users", actor.id);
+  });
+  (await cookies()).delete(cookieName);
+}
+export function validSecret(
+  supplied: string | null,
+  expected: string | undefined,
+) {
+  if (!expected || expected.length < 32 || !supplied) return false;
+  const a = Buffer.from(supplied),
+    b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}

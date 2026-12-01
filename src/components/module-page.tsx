@@ -1,0 +1,1487 @@
+"use client";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useReactTable,
+  getCoreRowModel,
+  flexRender,
+  type ColumnDef,
+} from "@tanstack/react-table";
+import { useForm } from "react-hook-form";
+import { DayPicker } from "react-day-picker";
+import { id as idLocale } from "react-day-picker/locale";
+import {
+  Plus,
+  Search,
+  Download,
+  Upload,
+  CalendarDays,
+  List,
+  Check,
+  Eye,
+  Pencil,
+  ChevronLeft,
+  ChevronRight,
+  LoaderCircle,
+  Info,
+} from "lucide-react";
+import { toast } from "sonner";
+import {
+  type Actor,
+  money,
+  dateLabel,
+  timeLabel,
+  jakartaDate,
+  indicators,
+} from "@/lib/domain";
+import { modules, labels, type Field } from "@/lib/modules";
+import { api } from "@/lib/client";
+import { Button } from "./ui/button";
+import { Dialog } from "./ui/dialog";
+import { Empty } from "./dashboard";
+import { AttendanceForm } from "./attendance-form";
+import { ReminderPreview } from "./reminder-preview";
+type Row = Record<string, unknown>;
+type Confirmation = {
+  title: string;
+  description: string;
+  run: (data: FormData) => Promise<unknown>;
+  kind?: "password" | "reschedule" | "period";
+};
+const toLabel = (s: unknown) => String(s ?? "—").replaceAll("_", " ");
+export function Status({ value }: { value: unknown }) {
+  const v = String(value);
+  const good = [
+    "AKTIF",
+    "LULUS",
+    "HADIR",
+    "PUBLISHED",
+    "VERIFIED",
+    "LUNAS",
+    "SENT",
+    "DELIVERED",
+    "SELESAI",
+  ];
+  const bad = ["ALFA", "FAILED", "REJECTED", "DIBATALKAN", "JATUH_TEMPO"];
+  return (
+    <span
+      className={`tag ${good.includes(v) ? "success" : bad.includes(v) ? "danger" : "warning"}`}
+    >
+      {toLabel(v)}
+    </span>
+  );
+}
+function valueCell(key: string, value: unknown) {
+  if (value && typeof value === "object")
+    return <span className="text-xs break-words">{JSON.stringify(value)}</span>;
+  if (value === null || value === undefined || value === "")
+    return <span className="muted">—</span>;
+  if (typeof value === "boolean")
+    return (
+      <span className={`tag ${value ? "success" : ""}`}>
+        {value ? "Ya" : "Tidak"}
+      </span>
+    );
+  if (["amount", "paid", "remaining", "monthly_fee"].includes(key))
+    return money(Number(value));
+  if (key === "status") return <Status value={value} />;
+  if (
+    [
+      "starts_at",
+      "ends_at",
+      "paid_at",
+      "published_at",
+      "scheduled_at",
+      "created_at",
+    ].includes(key)
+  )
+    return (
+      <span className="whitespace-nowrap">
+        {dateLabel(String(value))}
+        <small className="block text-slate-400">
+          {timeLabel(String(value))} WIB
+        </small>
+      </span>
+    );
+  if (
+    ["start_date", "due_date", "date", "period_start", "period_end"].includes(
+      key,
+    )
+  )
+    return dateLabel(String(value));
+  return (
+    <span className="line-clamp-2" title={String(value)}>
+      {toLabel(value)}
+    </span>
+  );
+}
+function FormEditor({
+  moduleKey,
+  initial,
+  ruleId,
+  onSaved,
+  onCancel,
+}: {
+  moduleKey: string;
+  initial: Row | null;
+  ruleId?: string;
+  onSaved: () => void;
+  onCancel: () => void;
+}) {
+  const meta = modules[moduleKey];
+  const [paymentRequestId] = useState(() => crypto.randomUUID());
+  const [options, setOptions] = useState<Record<string, Row[]>>({}),
+    [loading, setLoading] = useState(true),
+    [error, setError] = useState("");
+  const initialValues: Row = Object.fromEntries(
+    meta.fields.map((f) => [
+      f.key,
+      initial?.[f.key] ??
+        f.default ??
+        (f.type === "checkbox"
+          ? false
+          : f.type === "multiselect"
+            ? []
+            : f.type === "json"
+              ? {}
+              : ""),
+    ]),
+  );
+  if (
+    initialValues.parameter_keys &&
+    Array.isArray(initialValues.parameter_keys)
+  )
+    initialValues.parameter_keys = initialValues.parameter_keys.join(",");
+  const {
+    register,
+    handleSubmit,
+    watch,
+    formState: { isSubmitting },
+  } = useForm<Row>({ defaultValues: initialValues });
+  const reading = watch("reading_type");
+  useEffect(() => {
+    let alive = true;
+    const sources = [
+      ...new Set(meta.fields.map((f) => f.source).filter(Boolean)),
+    ] as string[];
+    Promise.all(
+      sources.map(
+        async (source) =>
+          [source, (await api(`/api/data/${source}?options=1`)).rows] as const,
+      ),
+    )
+      .then((entries) => {
+        if (alive) {
+          setOptions(Object.fromEntries(entries));
+          setLoading(false);
+        }
+      })
+      .catch((e) => {
+        if (alive) {
+          setError(e.message);
+          setLoading(false);
+        }
+      });
+    return () => {
+      alive = false;
+    };
+  }, [meta]);
+  function renderField(field: Field) {
+    if (
+      moduleKey === "pengguna" &&
+      initial &&
+      ["password", "role"].includes(field.key)
+    )
+      return null;
+    if (moduleKey === "jurnal") {
+      if (
+        ["iqra_volume", "page_start", "page_end"].includes(field.key) &&
+        reading !== "IQRA"
+      )
+        return null;
+      if (
+        ["surah", "juz", "ayah_start", "ayah_end"].includes(field.key) &&
+        !["QURAN", "TAHFIDZ"].includes(String(reading))
+      )
+        return null;
+    }
+    const full = ["textarea", "multiselect", "json"].includes(field.type ?? "");
+    if (field.type === "checkbox")
+      return (
+        <label className="check-field" key={field.key}>
+          <input type="checkbox" {...register(field.key)} />
+          <span>
+            {field.label}
+            {field.hint && (
+              <small className="block text-slate-500">{field.hint}</small>
+            )}
+          </span>
+        </label>
+      );
+    if (field.type === "json")
+      return (
+        <div className="field full" key={field.key}>
+          <span>{field.label}</span>
+          <div className="scores-grid">
+            {indicators.map((indicator) => (
+              <label key={indicator}>
+                {toLabel(indicator)}
+                <select
+                  aria-label={indicator}
+                  {...register(`${field.key}.${indicator}`)}
+                >
+                  <option value="">—</option>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+          <small>Kosongkan indikator yang tidak dinilai.</small>
+        </div>
+      );
+    return (
+      <label key={field.key} className={`field ${full ? "full" : ""}`}>
+        <span>
+          {field.label}
+          {field.required && <span className="text-cyan-700"> *</span>}
+        </span>
+        {field.type === "textarea" ? (
+          <textarea
+            {...register(field.key)}
+            required={field.required}
+            maxLength={5000}
+          />
+        ) : field.type === "select" || field.type === "multiselect" ? (
+          <select
+            multiple={field.type === "multiselect"}
+            required={field.required}
+            {...register(field.key)}
+          >
+            {field.type !== "multiselect" && (
+              <option value="">Pilih {field.label.toLowerCase()}</option>
+            )}
+            {field.options?.map((opt) => {
+              const [value, label] = opt.split("|");
+              return (
+                <option key={value} value={value}>
+                  {label ?? toLabel(value)}
+                </option>
+              );
+            })}
+            {field.source &&
+              options[field.source]?.map((row) => (
+                <option value={String(row.id)} key={String(row.id)}>
+                  {String(
+                    row.name ??
+                      row.student_name ??
+                      row.title ??
+                      row.program_name ??
+                      row.number ??
+                      row.id,
+                  )}
+                  {row.starts_at
+                    ? ` · ${dateLabel(String(row.starts_at))} ${timeLabel(String(row.starts_at))}`
+                    : row.number && field.source === "tagihan"
+                      ? ` · ${row.number} · ${money(Number(row.remaining))}`
+                      : row.period_start
+                        ? ` · ${row.period_start}`
+                        : ""}
+                </option>
+              ))}
+          </select>
+        ) : (
+          <input
+            type={field.type ?? "text"}
+            {...register(field.key)}
+            required={field.required}
+            min={field.type === "number" ? 0 : undefined}
+            maxLength={field.type === "password" ? 72 : undefined}
+            minLength={field.type === "password" ? 12 : undefined}
+            step={field.type === "number" ? 1 : undefined}
+            autoComplete={
+              field.type === "password" ? "new-password" : undefined
+            }
+          />
+        )}
+        {field.hint && <small>{field.hint}</small>}
+        {field.type === "multiselect" && (
+          <small>
+            Pilih satu atau beberapa opsi (Ctrl/⌘ untuk pilihan jamak pada
+            desktop).
+          </small>
+        )}
+      </label>
+    );
+  }
+  return (
+    <form
+      onSubmit={handleSubmit(async (values) => {
+        setError("");
+        const data: Row = { ...values };
+        for (const field of meta.fields) {
+          const v = data[field.key];
+          if (field.type === "number")
+            data[field.key] = v === "" ? null : Number(v);
+          else if (field.type === "datetime-local")
+            data[field.key] = new Date(`${v}:00+07:00`).toISOString();
+          else if (field.type === "json")
+            data[field.key] = Object.fromEntries(
+              Object.entries(v as Row).map(([k, s]) => [
+                k,
+                s === "" || s === null ? null : Number(s),
+              ]),
+            );
+          else if (v === "" && !field.required) data[field.key] = null;
+        }
+        if (moduleKey === "jadwal")
+          data.weekdays = (data.weekdays as string[]).map(Number);
+        if (moduleKey === "template")
+          data.parameter_keys = String(data.parameter_keys ?? "")
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean);
+        if (moduleKey === "pembayaran") data.idempotency_key = paymentRequestId;
+        try {
+          await api(
+            ruleId ? `/api/schedule-rules/${ruleId}` : `/api/data/${moduleKey}`,
+            initial ? "PATCH" : "POST",
+            initial && !ruleId ? { id: initial.id, data } : data,
+          );
+          toast.success("Data berhasil disimpan");
+          onSaved();
+        } catch (e) {
+          setError(e instanceof Error ? e.message : "Gagal menyimpan");
+        }
+      })}
+    >
+      {loading ? (
+        <div className="skeleton mt-6" />
+      ) : (
+        <div className="form-grid">{meta.fields.map(renderField)}</div>
+      )}
+      {error && (
+        <p role="alert" className="form-error mt-5">
+          {error}
+        </p>
+      )}
+      <div className="form-footer">
+        <Button variant="outline" type="button" onClick={onCancel}>
+          Batal
+        </Button>
+        <Button type="submit" disabled={loading || isSubmitting}>
+          {isSubmitting ? (
+            <LoaderCircle size={17} className="animate-spin" />
+          ) : (
+            <Check size={17} />
+          )}
+          Simpan {moduleKey === "jurnal" ? "catatan" : "data"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+export function ModulePage({
+  moduleKey,
+  actor,
+  studentId,
+}: {
+  moduleKey: string;
+  actor: Actor;
+  studentId?: string;
+}) {
+  const meta = modules[moduleKey];
+  const [result, setResult] = useState<{
+      rows: Row[];
+      total: number;
+      pageSize: number;
+    }>({ rows: [], total: 0, pageSize: 20 }),
+    [loading, setLoading] = useState(true),
+    [error, setError] = useState(""),
+    [search, setSearch] = useState(""),
+    [query, setQuery] = useState(""),
+    [page, setPage] = useState(1),
+    [status, setStatus] = useState(""),
+    [fromDate, setFromDate] = useState(""),
+    [toDate, setToDate] = useState(""),
+    [refresh, setRefresh] = useState(0),
+    [form, setForm] = useState<{ initial: Row | null; ruleId?: string } | null>(
+      null,
+    ),
+    [detail, setDetail] = useState<Row | null>(null),
+    [confirmation, setConfirmation] = useState<Confirmation | null>(null),
+    [busy, setBusy] = useState(false),
+    [confirmError, setConfirmError] = useState(""),
+    [calendar, setCalendar] = useState(false),
+    [day, setDay] = useState<Date | undefined>(),
+    [importing, setImporting] = useState(false);
+  const [attendanceLesson, setAttendanceLesson] = useState<string | null>(null),
+    [reminderInvoice, setReminderInvoice] = useState<string | null>(null);
+  const [reportFilters, setReportFilters] = useState<Record<string, string>>(
+    {},
+  );
+  const [filterOptions, setFilterOptions] = useState<Record<string, Row[]>>({});
+  const canWrite = meta.write.includes(actor.role);
+  const finance = ["SUPER_ADMIN", "BENDAHARA"].includes(actor.role);
+  const teaching = ["SUPER_ADMIN", "PENGAJAR"].includes(actor.role);
+  const filterSources = useMemo(
+    () =>
+      teaching
+        ? ["jadwal", "jurnal", "absensi"].includes(moduleKey)
+          ? ["pengajar", "program", "kelas"]
+          : ["evaluasi", "rapor", "tugas"].includes(moduleKey)
+            ? ["pengajar"]
+            : []
+        : [],
+    [teaching, moduleKey],
+  );
+  useEffect(() => {
+    let alive = true;
+    if (!filterSources.length) return;
+    Promise.all(
+      filterSources.map(
+        async (source) =>
+          [source, (await api(`/api/data/${source}?options=1`)).rows] as const,
+      ),
+    )
+      .then((entries) => {
+        if (alive) setFilterOptions(Object.fromEntries(entries));
+      })
+      .catch(() => {
+        if (alive)
+          toast.error("Pilihan filter belum dapat dimuat. Muat ulang halaman.");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [filterSources]);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setQuery(search);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+  const params = useMemo(() => {
+    const p = new URLSearchParams({ page: String(page) });
+    if (query) p.set("q", query);
+    if (status) p.set("status", status);
+    if (studentId) p.set("student_id", studentId);
+    if (calendar) p.set("options", "1");
+    for (const [key, value] of Object.entries(reportFilters))
+      if (value) p.set(key, value);
+    if (fromDate) p.set("from", fromDate);
+    if (toDate) p.set("to", toDate);
+    return p.toString();
+  }, [
+    page,
+    query,
+    status,
+    studentId,
+    calendar,
+    fromDate,
+    toDate,
+    reportFilters,
+  ]);
+  useEffect(() => {
+    let alive = true;
+    api(`/api/data/${moduleKey}?${params}`)
+      .then((data) => {
+        if (alive) {
+          setResult(data);
+          setLoading(false);
+          setError("");
+        }
+      })
+      .catch((e) => {
+        if (alive) {
+          setError(e.message);
+          setLoading(false);
+        }
+      });
+    return () => {
+      alive = false;
+    };
+  }, [moduleKey, params, refresh]);
+  const reload = useCallback(() => {
+    setRefresh((n) => n + 1);
+  }, []);
+  function confirm(
+    title: string,
+    description: string,
+    run: Confirmation["run"],
+    kind?: Confirmation["kind"],
+  ) {
+    setConfirmError("");
+    setConfirmation({ title, description, run, kind });
+  }
+  const rows =
+    calendar && day
+      ? result.rows.filter(
+          (r) =>
+            jakartaDate(new Date(String(r.starts_at))) === jakartaDate(day),
+        )
+      : result.rows;
+  const columns: ColumnDef<Row>[] = [
+    ...meta.columns.map((key) => ({
+      accessorKey: key,
+      header: labels[key] ?? key,
+      cell: ({ row }: { row: { original: Row } }) =>
+        key === "name" &&
+        moduleKey === "santri" &&
+        actor.role !== "BENDAHARA" ? (
+          <Link
+            className="text-cyan-700"
+            href={`/dashboard/santri/${row.original.id}`}
+          >
+            {String(row.original[key])}
+          </Link>
+        ) : (
+          valueCell(key, row.original[key])
+        ),
+    })),
+    {
+      id: "actions",
+      header: "Tindakan",
+      cell: ({ row: { original: r } }) => (
+        <div className="table-actions">
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label="Lihat detail"
+            onClick={() => setDetail(r)}
+          >
+            <Eye size={16} />
+          </Button>
+          {canWrite && meta.editable && (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label="Edit data"
+              onClick={() => setForm({ initial: r })}
+            >
+              <Pencil size={15} />
+            </Button>
+          )}
+          {moduleKey === "jadwal" &&
+            teaching &&
+            !["DIBATALKAN", "DIJADWALKAN_ULANG"].includes(String(r.status)) && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setAttendanceLesson(String(r.id))}
+              >
+                Absensi
+              </Button>
+            )}
+          {moduleKey === "jadwal" && r.status === "TERJADWAL" && (
+            <>
+              <Button asChild size="sm" variant="outline">
+                <a
+                  href={String(r.meeting_url)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Gabung mengaji
+                </a>
+              </Button>
+              {teaching && (
+                <>
+                  {r.rule_id && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={async () => {
+                        try {
+                          const rule = await api(
+                            `/api/schedule-rules/${r.rule_id}`,
+                          );
+                          setForm({
+                            initial: { ...rule, start_date: "" },
+                            ruleId: String(r.rule_id),
+                          });
+                        } catch (e) {
+                          toast.error(
+                            e instanceof Error
+                              ? e.message
+                              : "Gagal membuka pola jadwal",
+                          );
+                        }
+                      }}
+                    >
+                      Ubah pola
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() =>
+                      confirm(
+                        "Batalkan pertemuan?",
+                        "Pertemuan tetap tersimpan dalam riwayat dan dikeluarkan dari perhitungan kehadiran.",
+                        () =>
+                          api("/api/actions/lesson", "POST", {
+                            id: r.id,
+                            action: "CANCEL",
+                          }),
+                      )
+                    }
+                  >
+                    Batalkan
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() =>
+                      confirm(
+                        "Jadwalkan ulang",
+                        "Pertemuan pengganti dibuat tanpa mengubah riwayat lama.",
+                        (f) =>
+                          api("/api/actions/lesson", "POST", {
+                            id: r.id,
+                            action: "RESCHEDULE",
+                            starts_at: new Date(
+                              `${f.get("starts_at")}:00+07:00`,
+                            ).toISOString(),
+                            ends_at: new Date(
+                              `${f.get("ends_at")}:00+07:00`,
+                            ).toISOString(),
+                          }),
+                        "reschedule",
+                      )
+                    }
+                  >
+                    Ubah waktu
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() =>
+                      confirm(
+                        "Selesaikan pertemuan?",
+                        "Tandai pertemuan ini sebagai selesai setelah pembelajaran berlangsung.",
+                        () =>
+                          api("/api/actions/lesson", "POST", {
+                            id: r.id,
+                            action: "COMPLETE",
+                          }),
+                      )
+                    }
+                  >
+                    Selesai
+                  </Button>
+                </>
+              )}
+            </>
+          )}
+          {moduleKey === "pembayaran" && r.status === "PENDING" && finance && (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  confirm(
+                    "Verifikasi pembayaran?",
+                    "Pastikan dana benar-benar sudah diterima di rekening atau kas lembaga.",
+                    () =>
+                      api("/api/actions/verify-payment", "POST", {
+                        id: r.id,
+                        approve: true,
+                      }),
+                  )
+                }
+              >
+                Verifikasi
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  confirm(
+                    "Tolak konfirmasi?",
+                    "Nominal tagihan tidak akan berubah.",
+                    () =>
+                      api("/api/actions/verify-payment", "POST", {
+                        id: r.id,
+                        approve: false,
+                      }),
+                  )
+                }
+              >
+                Tolak
+              </Button>
+            </>
+          )}
+          {(moduleKey === "rapor" ||
+            (moduleKey === "pembayaran" && r.status === "VERIFIED")) && (
+            <Button asChild size="sm" variant="outline">
+              <a
+                href={`/api/export/${moduleKey}?id=${r.id}&format=pdf`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {moduleKey === "rapor" ? "Lihat PDF" : "Kuitansi"}
+              </a>
+            </Button>
+          )}
+          {moduleKey === "rapor" && r.status === "DRAFT" && teaching && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                confirm(
+                  "Terbitkan rapor?",
+                  "Snapshot diperbarui dari evaluasi dan jurnal, lalu dikunci sebagai rapor terbit.",
+                  () =>
+                    api("/api/data/rapor", "POST", {
+                      id: r.id,
+                      evaluation_id: r.evaluation_id,
+                      title: r.title,
+                      publish: true,
+                    }),
+                )
+              }
+            >
+              Terbitkan
+            </Button>
+          )}
+          {moduleKey === "rapor" && r.status === "PUBLISHED" && (
+            <Button asChild size="sm" variant="ghost">
+              <a
+                target="_blank"
+                rel="noreferrer"
+                href={`https://wa.me/?text=${encodeURIComponent(`Rapor tersedia di portal pribadi. Silakan masuk: ${typeof window !== "undefined" ? window.location.origin : ""}/dashboard/rapor`)}`}
+              >
+                Bagikan
+              </a>
+            </Button>
+          )}
+          {moduleKey === "tagihan" &&
+            finance &&
+            !["LUNAS", "DIBEBASKAN", "DIBATALKAN"].includes(
+              String(r.status),
+            ) && (
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setReminderInvoice(String(r.id))}
+                >
+                  Ingatkan
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    confirm(
+                      "Batalkan tagihan?",
+                      "Tagihan tanpa pembayaran terverifikasi dapat dibatalkan.",
+                      () =>
+                        api("/api/actions/cancel-invoice", "POST", {
+                          id: r.id,
+                        }),
+                    )
+                  }
+                >
+                  Batalkan
+                </Button>
+              </>
+            )}
+          {moduleKey === "pengguna" && r.id !== actor.id && (
+            <>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  confirm(
+                    "Reset password",
+                    "Berikan password sementara kepada pemilik akun setelah memverifikasi identitas.",
+                    (f) =>
+                      api("/api/actions/reset-password", "POST", {
+                        id: r.id,
+                        password: f.get("password"),
+                      }),
+                    "password",
+                  )
+                }
+              >
+                Reset
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  confirm(
+                    r.active ? "Nonaktifkan akun?" : "Aktifkan akun?",
+                    "Perubahan berlaku segera. Sesi pengguna yang sedang aktif akan diakhiri.",
+                    () =>
+                      api("/api/actions/toggle-user", "POST", {
+                        id: r.id,
+                        active: !r.active,
+                      }),
+                  )
+                }
+              >
+                {r.active ? "Nonaktifkan" : "Aktifkan"}
+              </Button>
+            </>
+          )}
+          {[
+            "relasi-wali",
+            "relasi-pengajar",
+            "anggota-kelas",
+            "pengajar-kelas",
+          ].includes(moduleKey) &&
+            canWrite && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  confirm(
+                    "Hapus hubungan?",
+                    "Hak akses yang berasal dari hubungan ini akan dicabut.",
+                    () => api(`/api/data/${moduleKey}`, "DELETE", { id: r.id }),
+                  )
+                }
+              >
+                Hapus hubungan
+              </Button>
+            )}
+        </div>
+      ),
+    },
+  ];
+  const table = useReactTable({
+    data: rows,
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+  });
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <h1>{meta.title}</h1>
+          <p>{meta.description}</p>
+        </div>
+        <div className="heading-actions">
+          {moduleKey === "jadwal" && (
+            <Button asChild variant="outline">
+              <Link href="/dashboard/jadwal/mingguan">Mingguan</Link>
+            </Button>
+          )}
+          {moduleKey === "jadwal" && (
+            <Button variant="outline" onClick={() => setCalendar(!calendar)}>
+              {calendar ? <List size={17} /> : <CalendarDays size={17} />}{" "}
+              {calendar ? "Daftar" : "Kalender"}
+            </Button>
+          )}
+          {canWrite && (
+            <Button onClick={() => setForm({ initial: null })}>
+              <Plus size={17} />
+              {moduleKey === "jurnal"
+                ? "Isi jurnal"
+                : moduleKey === "pembayaran"
+                  ? "Konfirmasi pembayaran"
+                  : `Tambah ${moduleKey === "relasi-wali" || moduleKey === "relasi-pengajar" ? "hubungan" : "data"}`}
+            </Button>
+          )}
+        </div>
+      </div>
+      {moduleKey === "notifikasi" && (
+        <div className="info-banner">
+          <Info size={20} />
+          <span>
+            Membuka WhatsApp manual tidak menandai pesan terkirim. Status
+            UNKNOWN memerlukan pemeriksaan provider sebelum mencoba kembali.
+          </span>
+        </div>
+      )}
+      <div className="export-row mb-5">
+        {["csv", "xlsx", "pdf"].map((format) => (
+          <Button key={format} asChild variant="outline" size="sm">
+            <a
+              href={`/api/export/${moduleKey}?${params}&format=${format}`}
+              target={format === "pdf" ? "_blank" : undefined}
+              rel="noreferrer"
+            >
+              <Download size={14} />
+              {format === "xlsx" ? "Excel" : format.toUpperCase()}
+            </a>
+          </Button>
+        ))}
+        {moduleKey === "santri" && canWrite && (
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setImporting(true)}
+            >
+              <Upload size={14} />
+              Import CSV / Excel
+            </Button>
+          </>
+        )}
+        {moduleKey === "tagihan" && finance && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              confirm(
+                "Buat tagihan bulanan",
+                "Tagihan mengikuti SPP santri aktif. Periode yang sudah ada tidak akan digandakan.",
+                (f) =>
+                  api("/api/actions/generate-invoices", "POST", {
+                    period: f.get("period"),
+                  }),
+                "period",
+              )
+            }
+          >
+            Generate bulanan
+          </Button>
+        )}
+      </div>
+      <div className={calendar ? "calendar-layout" : ""}>
+        {calendar && (
+          <div className="card calendar-panel">
+            <DayPicker
+              mode="single"
+              selected={day}
+              onSelect={setDay}
+              locale={idLocale}
+              timeZone="Asia/Jakarta"
+            />
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setDay(undefined)}
+            >
+              Semua tanggal
+            </Button>
+            <p className="text-xs mt-3 text-slate-500">
+              Kalender memfilter pertemuan pada tanggal terpilih.
+            </p>
+          </div>
+        )}
+        <section className="card">
+          <div className="toolbar">
+            <div className="search-box">
+              <Search size={16} />
+              <input
+                aria-label="Cari data"
+                placeholder={`Cari ${meta.title.toLowerCase()}…`}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            {[
+              "santri",
+              "jadwal",
+              "evaluasi",
+              "rapor",
+              "tagihan",
+              "pembayaran",
+            ].includes(moduleKey) && (
+              <select
+                aria-label="Filter status"
+                value={status}
+                onChange={(e) => {
+                  setStatus(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">Semua status</option>
+                {(moduleKey === "santri"
+                  ? ["AKTIF", "NONAKTIF", "LULUS"]
+                  : moduleKey === "jadwal"
+                    ? [
+                        "TERJADWAL",
+                        "BERLANGSUNG",
+                        "SELESAI",
+                        "DIBATALKAN",
+                        "DIJADWALKAN_ULANG",
+                      ]
+                    : moduleKey === "tagihan"
+                      ? [
+                          "BELUM_BAYAR",
+                          "SEBAGIAN",
+                          "LUNAS",
+                          "JATUH_TEMPO",
+                          "DIBEBASKAN",
+                          "DIBATALKAN",
+                        ]
+                      : moduleKey === "pembayaran"
+                        ? ["PENDING", "VERIFIED", "REJECTED"]
+                        : ["DRAFT", "PUBLISHED"]
+                ).map((s) => (
+                  <option key={s} value={s}>
+                    {toLabel(s)}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+          <div className="report-date-filters">
+            {filterSources.map((source) => {
+              const key =
+                source === "pengajar"
+                  ? "teacher_id"
+                  : source === "program"
+                    ? "program_id"
+                    : "class_id";
+              return (
+                <label className="field" key={source}>
+                  <span>Filter {source}</span>
+                  <select
+                    value={reportFilters[key] ?? ""}
+                    onChange={(e) => {
+                      setReportFilters({
+                        ...reportFilters,
+                        [key]: e.target.value,
+                      });
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">Semua {source}</option>
+                    {filterOptions[source]?.map((row) => (
+                      <option key={String(row.id)} value={String(row.id)}>
+                        {String(row.name)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              );
+            })}
+            <label className="field">
+              <span>Dari tanggal</span>
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(e) => {
+                  setFromDate(e.target.value);
+                  setPage(1);
+                }}
+              />
+            </label>
+            <label className="field">
+              <span>Sampai tanggal</span>
+              <input
+                type="date"
+                value={toDate}
+                min={fromDate || undefined}
+                onChange={(e) => {
+                  setToDate(e.target.value);
+                  setPage(1);
+                }}
+              />
+            </label>
+            {(fromDate || toDate) && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setFromDate("");
+                  setToDate("");
+                  setPage(1);
+                }}
+              >
+                Hapus rentang
+              </Button>
+            )}
+            <small className="muted">
+              {moduleKey === "tagihan"
+                ? "Berdasarkan jatuh tempo"
+                : moduleKey === "evaluasi"
+                  ? "Berdasarkan awal periode"
+                  : moduleKey === "santri"
+                    ? "Berdasarkan mulai program"
+                    : moduleKey === "pembayaran"
+                      ? "Berdasarkan tanggal pembayaran"
+                      : ["jadwal", "jurnal", "absensi"].includes(moduleKey)
+                        ? "Berdasarkan tanggal pertemuan"
+                        : "Berdasarkan tanggal pencatatan"}
+            </small>
+          </div>
+          {error ? (
+            <div className="status-error m-5" role="alert">
+              <p>{error}</p>
+              <Button onClick={reload} variant="outline">
+                Coba lagi
+              </Button>
+            </div>
+          ) : loading ? (
+            <div className="skeleton large m-5" />
+          ) : !rows.length ? (
+            <Empty
+              title={query ? "Data tidak ditemukan" : "Belum ada data"}
+              description={
+                query
+                  ? "Coba kata pencarian atau filter lainnya."
+                  : canWrite
+                    ? "Mulai dengan menambahkan data melalui tombol di atas."
+                    : "Informasi akan tampil setelah dicatat oleh pengelola atau pengajar."
+              }
+            />
+          ) : (
+            <>
+              <div
+                className={
+                  moduleKey === "jadwal"
+                    ? "table-wrap schedule-table"
+                    : "table-wrap"
+                }
+              >
+                <table>
+                  <thead>
+                    {table.getHeaderGroups().map((group) => (
+                      <tr key={group.id}>
+                        {group.headers.map((header) => (
+                          <th key={header.id}>
+                            {flexRender(
+                              header.column.columnDef.header,
+                              header.getContext(),
+                            )}
+                          </th>
+                        ))}
+                      </tr>
+                    ))}
+                  </thead>
+                  <tbody>
+                    {table.getRowModel().rows.map((row) => (
+                      <tr key={row.id}>
+                        {row.getVisibleCells().map((cell) => (
+                          <td key={cell.id}>
+                            {flexRender(
+                              cell.column.columnDef.cell,
+                              cell.getContext(),
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {moduleKey === "jadwal" && (
+                <div className="mobile-sessions">
+                  {table.getRowModel().rows.map((row) => (
+                    <article key={row.id} className="mobile-session">
+                      <div className="flex items-start justify-between gap-3">
+                        <h3>{String(row.original.program_name)}</h3>
+                        <Status value={row.original.status} />
+                      </div>
+                      <p>
+                        {dateLabel(String(row.original.starts_at))} ?{" "}
+                        {timeLabel(String(row.original.starts_at))}?
+                        {timeLabel(String(row.original.ends_at))} WIB
+                      </p>
+                      <p>Pengajar: {String(row.original.teacher_name)}</p>
+                      <div className="mt-3">
+                        {row
+                          .getVisibleCells()
+                          .filter((cell) => cell.column.id === "actions")
+                          .map((cell) => (
+                            <div key={cell.id}>
+                              {flexRender(
+                                cell.column.columnDef.cell,
+                                cell.getContext(),
+                              )}
+                            </div>
+                          ))}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+          <footer className="pagination">
+            <span>
+              {result.total} data{day ? ` · ${dateLabel(day)}` : ""}
+            </span>
+            {!calendar && (
+              <div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={page === 1}
+                  onClick={() => setPage((n) => n - 1)}
+                  aria-label="Halaman sebelumnya"
+                >
+                  <ChevronLeft size={15} />
+                </Button>
+                <span className="px-2 py-1">
+                  {page} /{" "}
+                  {Math.max(1, Math.ceil(result.total / result.pageSize))}
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={page * result.pageSize >= result.total}
+                  onClick={() => setPage((n) => n + 1)}
+                  aria-label="Halaman berikutnya"
+                >
+                  <ChevronRight size={15} />
+                </Button>
+              </div>
+            )}
+          </footer>
+        </section>
+      </div>
+      <Dialog
+        open={Boolean(reminderInvoice)}
+        onOpenChange={(open) => {
+          if (!open) setReminderInvoice(null);
+        }}
+        title="Preview pengingat SPP"
+        description="Periksa rincian tagihan sebelum menghubungi penerima."
+      >
+        {reminderInvoice && (
+          <ReminderPreview
+            invoiceId={reminderInvoice}
+            onQueued={() => {
+              setReminderInvoice(null);
+              reload();
+            }}
+          />
+        )}
+      </Dialog>
+      <Dialog
+        open={Boolean(attendanceLesson)}
+        onOpenChange={(open) => {
+          if (!open) setAttendanceLesson(null);
+        }}
+        title="Absensi pertemuan"
+        description="Isi kehadiran seluruh peserta dalam satu formulir."
+      >
+        {attendanceLesson && (
+          <AttendanceForm
+            sessionId={attendanceLesson}
+            onSaved={() => {
+              setAttendanceLesson(null);
+              toast.success("Absensi berhasil disimpan");
+              reload();
+            }}
+          />
+        )}
+      </Dialog>
+      <Dialog
+        open={Boolean(form)}
+        onOpenChange={(open) => {
+          if (!open) setForm(null);
+        }}
+        title={
+          form?.ruleId
+            ? "Ubah pola jadwal mendatang"
+            : `${form?.initial ? "Edit" : "Tambah"} ${meta.title.toLowerCase()}`
+        }
+        description={
+          form?.ruleId
+            ? "Tanggal mulai adalah tanggal efektif perubahan, paling cepat besok. Pertemuan terjadwal sejak tanggal tersebut diganti. Riwayat sebelumnya tetap tersimpan."
+            : meta.description
+        }
+      >
+        {form && (
+          <FormEditor
+            key={String(form.initial?.id ?? "new")}
+            moduleKey={moduleKey}
+            initial={form.initial}
+            ruleId={form.ruleId}
+            onCancel={() => setForm(null)}
+            onSaved={() => {
+              setForm(null);
+              reload();
+            }}
+          />
+        )}
+      </Dialog>
+      <Dialog
+        open={Boolean(detail)}
+        onOpenChange={(open) => {
+          if (!open) setDetail(null);
+        }}
+        title={`Detail ${meta.title.toLowerCase()}`}
+      >
+        <dl className="detail-grid">
+          {detail &&
+            Object.entries(detail)
+              .filter(
+                ([key, v]) =>
+                  !key.endsWith("_id") &&
+                  key !== "id" &&
+                  v !== null &&
+                  typeof v !== "object",
+              )
+              .map(([key, v]) => (
+                <div key={key}>
+                  <dt>
+                    {labels[key] ??
+                      meta.fields.find((f) => f.key === key)?.label ??
+                      toLabel(key)}
+                  </dt>
+                  <dd>{valueCell(key, v)}</dd>
+                </div>
+              ))}
+        </dl>
+        {detail &&
+          typeof detail.scores === "object" &&
+          detail.scores !== null && (
+            <div className="scores-grid">
+              {Object.entries(detail.scores as Row).map(([key, value]) => (
+                <div key={key}>
+                  <b className="text-sm">{toLabel(key)}</b>
+                  <p className="text-sm">
+                    {value === null ? "Tidak dinilai" : `${value} / 5`}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        {detail && moduleKey === "template" && (
+          <div className="info-banner">
+            Preview template: {String(detail.body)}
+          </div>
+        )}
+      </Dialog>
+      <Dialog
+        open={Boolean(confirmation)}
+        onOpenChange={(open) => {
+          if (!open && !busy) setConfirmation(null);
+        }}
+        title={confirmation?.title ?? "Konfirmasi"}
+        description={confirmation?.description}
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            setConfirmError("");
+            try {
+              await confirmation?.run(new FormData(e.currentTarget));
+              toast.success("Perubahan berhasil diproses");
+              setConfirmation(null);
+              reload();
+            } catch (err) {
+              setConfirmError(
+                err instanceof Error ? err.message : "Gagal memproses",
+              );
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {confirmation?.kind === "password" && (
+            <label className="field mt-5">
+              <span>Password sementara</span>
+              <input
+                name="password"
+                type="password"
+                minLength={12}
+                maxLength={72}
+                required
+                autoComplete="new-password"
+              />
+            </label>
+          )}
+          {confirmation?.kind === "period" && (
+            <label className="field mt-5">
+              <span>Periode</span>
+              <input
+                name="period"
+                type="month"
+                defaultValue={jakartaDate().slice(0, 7)}
+                required
+              />
+            </label>
+          )}
+          {confirmation?.kind === "reschedule" && (
+            <div className="form-grid">
+              <label className="field">
+                <span>Mulai (WIB)</span>
+                <input type="datetime-local" name="starts_at" required />
+              </label>
+              <label className="field">
+                <span>Selesai (WIB)</span>
+                <input type="datetime-local" name="ends_at" required />
+              </label>
+            </div>
+          )}
+          {confirmError && (
+            <p className="form-error mt-5" role="alert">
+              {confirmError}
+            </p>
+          )}
+          <div className="form-footer">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setConfirmation(null)}
+            >
+              Batal
+            </Button>
+            <Button type="submit" disabled={busy}>
+              {busy ? "Memproses…" : "Konfirmasi"}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+      <Dialog
+        open={importing}
+        onOpenChange={setImporting}
+        title="Import santri dari CSV atau Excel"
+        description="Maksimal 100 santri per import. CSV maksimal 512 KB; Excel .xlsx maksimal 2 MB, satu worksheet tanpa formula atau macro. Semua baris disimpan dalam satu transaksi."
+      >
+        <p className="text-sm text-slate-500 mt-5">
+          Kolom: name, username, email, temporary_password, gender,
+          guardian_name, whatsapp, start_date, end_date, level, monthly_fee.
+          Gender: LAKI_LAKI / PEREMPUAN. Tanggal: YYYY-MM-DD.
+        </p>
+        <form
+          className="mt-5"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            const file = new FormData(e.currentTarget).get("file") as File;
+            try {
+              const r = await fetch("/api/import/santri", {
+                method: "POST",
+                headers: {
+                  "Content-Type": file.name.toLowerCase().endsWith(".xlsx")
+                    ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    : "text/csv",
+                },
+                body: file,
+              });
+              const j = await r.json();
+              if (!r.ok) throw new Error(j.error);
+              toast.success(`${j.count} santri berhasil diimpor`);
+              setImporting(false);
+              reload();
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : "Import gagal");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <input
+            aria-label="Berkas CSV atau Excel"
+            name="file"
+            type="file"
+            accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            required
+          />
+          <div className="form-footer">
+            <Button disabled={busy} type="submit">
+              {busy ? "Mengimpor…" : "Import santri"}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    </>
+  );
+}

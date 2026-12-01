@@ -1,0 +1,278 @@
+import { test, expect, type Page } from "@playwright/test";
+import ExcelJS from "exceljs";
+const password = process.env.E2E_PASSWORD!;
+const ids = JSON.parse(process.env.E2E_IDS ?? "{}");
+async function login(page: Page, user: string) {
+  await page.goto("/login");
+  await page.getByLabel("Username atau email").fill(`test.${user}`);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Masuk ke aplikasi" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("heading", { name: /Assalamu/ })).toBeVisible();
+}
+test("public landing, login and PWA assets", async ({ page, request }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "Belajar mengaji",
+  );
+  await expect(page.locator("body")).not.toContainText("test.student");
+  expect((await request.get("/manifest.webmanifest")).ok()).toBeTruthy();
+  expect((await request.get("/icons/icon-192.png")).ok()).toBeTruthy();
+  expect((await request.get("/api/data/santri")).status()).toBe(401);
+  expect((await request.get("/api/cron/daily")).status()).toBe(401);
+});
+for (const user of ["admin", "teacher", "student", "parent", "finance"])
+  test(`login and logout ${user}`, async ({ page }) => {
+    await login(page, user);
+    await page.getByRole("button", { name: "Keluar", exact: true }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    expect((await page.request.get("/api/data/santri")).status()).toBe(401);
+  });
+test("ownership, export protection and published PDF", async ({ page }) => {
+  await login(page, "student");
+  expect(
+    (
+      await page.request.get(`/api/data/jurnal?student_id=${ids.other}`)
+    ).status(),
+  ).toBe(404);
+  expect(
+    (
+      await page.request.get(`/api/export/tagihan?student_id=${ids.other}`)
+    ).status(),
+  ).toBe(404);
+  const pdf = await page.request.get(
+    `/api/export/rapor?id=${ids.report}&format=pdf`,
+  );
+  expect(pdf.ok()).toBeTruthy();
+  expect((await pdf.body()).subarray(0, 4).toString()).toBe("%PDF");
+  expect(pdf.headers()["cache-control"]).toContain("no-store");
+  const xlsx = await page.request.get("/api/export/tagihan?format=xlsx");
+  expect(xlsx.ok()).toBeTruthy();
+  expect((await xlsx.body()).subarray(0, 2).toString()).toBe("PK");
+});
+test("teacher finance and treasurer academic endpoints forbidden", async ({
+  page,
+}) => {
+  await login(page, "teacher");
+  expect((await page.request.get("/api/data/tagihan")).status()).toBe(403);
+  await page.getByRole("button", { name: "Keluar", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await login(page, "finance");
+  expect((await page.request.get("/api/data/jurnal")).status()).toBe(403);
+});
+test("CSRF protection and admin CRUD", async ({ page }) => {
+  await login(page, "admin");
+  const bad = await page.request.post("/api/data/program", {
+    headers: { Origin: "https://evil.example" },
+    data: { name: "Bad", kind: "QURAN", active: true },
+  });
+  expect(bad.status()).toBe(403);
+  await page.goto("/dashboard/program");
+  await page.getByRole("button", { name: "Tambah data" }).click();
+  await page.getByLabel("Nama", { exact: false }).fill("Program dari browser");
+  await page.getByLabel("Jenis pembelajaran").selectOption("IQRA");
+  await page.getByRole("button", { name: "Simpan data" }).click();
+  await expect(
+    page.getByRole("cell", { name: "Program dari browser" }),
+  ).toBeVisible();
+});
+test("journal editor loads scores and persists changes", async ({ page }) => {
+  await login(page, "teacher");
+  await page.goto("/dashboard/jurnal");
+  await page.getByRole("button", { name: "Edit data" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("tajwid", { exact: true })).toHaveValue("5");
+  await dialog.getByLabel("tajwid", { exact: true }).selectOption("4");
+  await dialog
+    .getByLabel("Materi yang dipelajari")
+    .fill("Bacaan diperbarui lewat browser");
+  await dialog.getByRole("button", { name: "Simpan catatan" }).click();
+  await expect(dialog).toBeHidden();
+  const journal = await (await page.request.get("/api/data/jurnal")).json();
+  expect(
+    journal.rows.find((r: { id: string }) => r.id === ids.journal).scores
+      .tajwid,
+  ).toBe(4);
+});
+test("recurring rule editor and date filtering", async ({ page }) => {
+  await login(page, "teacher");
+  await page.goto("/dashboard/jadwal");
+  await page.getByLabel("Dari tanggal").fill("2026-12-07");
+  await page.getByLabel("Sampai tanggal").fill("2026-12-07");
+  const row = page.getByRole("row").filter({ hasText: "13.00" }).first();
+  await row.getByRole("button", { name: "Ubah pola", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Jam mulai (WIB)")).toHaveValue("13:00");
+  await dialog.getByLabel("Tanggal mulai").fill("2026-12-14");
+  await dialog.getByLabel("Jam mulai (WIB)").fill("14:00");
+  await dialog.getByRole("button", { name: "Simpan data" }).click();
+  await expect(dialog).toBeHidden();
+  const data = await (
+    await page.request.get("/api/data/jadwal?from=2026-12-14&to=2026-12-14")
+  ).json();
+  expect(
+    data.rows.some(
+      (r: { starts_at: string; status: string }) =>
+        new Date(r.starts_at).toISOString().includes("07:00:00") &&
+        r.status === "TERJADWAL",
+    ),
+  ).toBe(true);
+});
+test("Excel student import is persisted and duplicate batch rolls back", async ({
+  page,
+}) => {
+  await login(page, "admin");
+  const workbook = new ExcelJS.Workbook(),
+    sheet = workbook.addWorksheet("Santri");
+  sheet.addRow([
+    "name",
+    "username",
+    "temporary_password",
+    "gender",
+    "start_date",
+    "level",
+    "monthly_fee",
+  ]);
+  sheet.addRow([
+    "Santri Excel",
+    "test.excel",
+    password,
+    "PEREMPUAN",
+    "2026-12-01",
+    "Iqra 1",
+    100000,
+  ]);
+  const headers = {
+    Origin: "http://localhost:3100",
+    "Content-Type":
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  };
+  const response = await page.request.post("/api/import/santri", {
+    headers,
+    data: Buffer.from(await workbook.xlsx.writeBuffer()),
+  });
+  expect(response.ok(), await response.text()).toBeTruthy();
+  expect(
+    (await (await page.request.get("/api/data/santri?q=Santri%20Excel")).json())
+      .total,
+  ).toBe(1);
+  sheet.spliceRows(2, 0, [
+    "Harus rollback",
+    "test.rollback",
+    password,
+    "LAKI_LAKI",
+    "2026-12-01",
+    "Iqra 1",
+    100000,
+  ]);
+  const duplicate = await page.request.post("/api/import/santri", {
+    headers,
+    data: Buffer.from(await workbook.xlsx.writeBuffer()),
+  });
+  expect(duplicate.status()).toBe(409);
+  expect(
+    (
+      await (
+        await page.request.get("/api/data/santri?q=Harus%20rollback")
+      ).json()
+    ).total,
+  ).toBe(0);
+});
+test("mobile navigation and no viewport overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, "parent");
+  await expect(
+    page.getByRole("navigation", { name: "Navigasi cepat" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Buka menu" }).click();
+  await page
+    .locator(".sidebar")
+    .getByRole("link", { name: "Jadwal mengaji", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Jadwal mengaji" }),
+  ).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth,
+  );
+  expect(overflow).toBe(false);
+  await page.screenshot({
+    path: "test-results/mobile-jadwal.png",
+    fullPage: true,
+  });
+});
+test("weekly agenda remains scoped and works on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, "parent");
+  await page.goto("/dashboard/jadwal/mingguan");
+  await page.getByLabel("Pilih minggu").fill("2026-12-07");
+  await expect(page.locator(".week-event").first()).toBeVisible();
+  expect(await page.locator(".week-day").count()).toBe(7);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    ),
+  ).toBe(false);
+  await page.screenshot({
+    path: "test-results/mobile-mingguan.png",
+    fullPage: true,
+  });
+});
+test("production dashboard screenshot", async ({ page }) => {
+  await login(page, "admin");
+  await expect(page.getByText("Santri aktif", { exact: true })).toBeVisible();
+  await page.screenshot({ path: "test-results/dashboard.png", fullPage: true });
+  await page.goto("/");
+  await page.screenshot({ path: "test-results/landing.png", fullPage: true });
+});
+test("admin reset, forced password change, and old password invalidation", async ({
+  page,
+}) => {
+  await login(page, "admin");
+  const temporary = password + "Temp1",
+    replacement = password + "Changed2";
+  const account = await page.request.post("/api/data/pengguna", {
+    headers: { Origin: "http://localhost:3100" },
+    data: {
+      name: "Akun reset uji",
+      username: "test.reset",
+      role: "SANTRI",
+      password: temporary,
+      active: true,
+    },
+  });
+  expect(account.status()).toBe(201);
+  const created = await account.json();
+  const reset = await page.request.post("/api/actions/reset-password", {
+    headers: { Origin: "http://localhost:3100" },
+    data: { id: created.id, password: temporary },
+  });
+  expect(reset.ok()).toBeTruthy();
+  await page.getByRole("button", { name: "Keluar", exact: true }).click();
+  await page.getByLabel("Username atau email").fill("test.reset");
+  await page.getByLabel("Password", { exact: true }).fill(temporary);
+  await page.getByRole("button", { name: "Masuk ke aplikasi" }).click();
+  await expect(page).toHaveURL(/ganti-password/);
+  expect((await page.request.get("/api/data/santri")).status()).toBe(403);
+  await page.getByLabel("Password saat ini").fill(temporary);
+  await page.getByLabel("Password baru", { exact: true }).fill(replacement);
+  await page.getByLabel("Ulangi password baru").fill(replacement);
+  await page
+    .getByRole("button", { name: "Ganti password & masuk kembali" })
+    .click();
+  await expect(page).toHaveURL(/login/);
+  const old = await page.request.post("/api/auth/login", {
+    headers: { Origin: "http://localhost:3100" },
+    data: { identifier: "test.reset", password: temporary, remember: false },
+  });
+  expect(old.status()).toBe(401);
+  await page.getByLabel("Username atau email").fill("test.reset");
+  await page.getByLabel("Password", { exact: true }).fill(replacement);
+  await page.getByRole("button", { name: "Masuk ke aplikasi" }).click();
+  await expect(page).toHaveURL(/dashboard$/);
+  const cookies = await page.context().cookies();
+  const session = cookies.find((c) => c.name === "ngajiconnect_session");
+  expect(session?.httpOnly).toBe(true);
+  expect(session?.secure).toBe(true);
+  expect(session?.sameSite).toBe("Lax");
+});

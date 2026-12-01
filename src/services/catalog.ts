@@ -1,0 +1,498 @@
+import { z } from "zod";
+import { sql, type SQL } from "drizzle-orm";
+import { getDb } from "@/db";
+import { type Actor } from "@/lib/domain";
+import { modules } from "@/lib/modules";
+import { studentScope, requireStudent, teacherId } from "@/lib/access";
+import { fail } from "@/lib/errors";
+import { audit, hashPassword } from "@/lib/auth";
+import { insertRow, updateRow } from "@/lib/sql";
+import {
+  text,
+  note,
+  optionalText,
+  optionalPhone,
+  uuid,
+  userSchema,
+  studentSchema,
+} from "@/lib/validation";
+import { dateSchema, rupiahSchema } from "@/lib/domain";
+
+const schemas: Record<string, z.ZodType> = {
+  pengguna: userSchema,
+  santri: studentSchema,
+  pengajar: z.object({
+    user_id: uuid,
+    specialization: optionalText,
+    bio: note,
+  }),
+  wali: z.object({ user_id: uuid, address: note }),
+  program: z.object({
+    name: text,
+    kind: z.enum([
+      "IQRA",
+      "QURAN",
+      "TAHFIDZ",
+      "TAJWID",
+      "MURAJAAH",
+      "DOA",
+      "LAINNYA",
+    ]),
+    description: note,
+    active: z.boolean(),
+  }),
+  paket: z.object({
+    name: text,
+    program_id: uuid,
+    meetings_per_week: z.number().int().min(1).max(7),
+    duration_minutes: z.number().int().min(10).max(240),
+    monthly_fee: rupiahSchema,
+    effective_date: dateSchema,
+    description: note,
+    active: z.boolean(),
+  }),
+  kelas: z.object({
+    name: text,
+    program_id: uuid,
+    description: note,
+    active: z.boolean(),
+  }),
+  "relasi-wali": z.object({ parent_id: uuid, student_id: uuid }),
+  "relasi-pengajar": z.object({ teacher_id: uuid, student_id: uuid }),
+  "anggota-kelas": z.object({ class_id: uuid, student_id: uuid }),
+  "pengajar-kelas": z.object({ teacher_id: uuid, class_id: uuid }),
+  tugas: z.object({
+    student_id: uuid,
+    teacher_id: uuid,
+    title: text,
+    description: note,
+    due_date: dateSchema,
+    completed: z.boolean(),
+  }),
+  rekening: z.object({
+    bank_name: text,
+    account_number: z.string().regex(/^[0-9 -]{4,50}$/),
+    account_holder: text,
+    instructions: note,
+    whatsapp: optionalPhone,
+    is_primary: z.boolean(),
+    active: z.boolean(),
+  }),
+  template: z.object({
+    kind: z.enum([
+      "PAYMENT_REMINDER",
+      "PAYMENT_RECEIVED",
+      "LESSON_REMINDER",
+      "LESSON_RESCHEDULED",
+      "LESSON_CANCELLED",
+      "REPORT_PUBLISHED",
+      "EVALUATION_PUBLISHED",
+    ]),
+    name: z.string().regex(/^[a-z0-9_]{1,100}$/),
+    language: z.string().regex(/^[a-z]{2}(_[A-Z]{2})?$/),
+    body: z.string().min(1).max(5000),
+    parameter_keys: z
+      .array(
+        z.enum(["period", "remaining", "due_date", "portal", "amount", "time"]),
+      )
+      .max(10),
+    enabled: z.boolean(),
+  }),
+  "hari-libur": z.object({ name: text, date: dateSchema }),
+};
+const tables: Record<string, string> = {
+  pengguna: "users",
+  santri: "student_profiles",
+  pengajar: "teacher_profiles",
+  wali: "parent_profiles",
+  program: "programs",
+  paket: "learning_packages",
+  kelas: "classes",
+  "relasi-wali": "parent_students",
+  "relasi-pengajar": "teacher_students",
+  "anggota-kelas": "class_members",
+  "pengajar-kelas": "teacher_classes",
+  jadwal: "lesson_sessions",
+  absensi: "attendance_records",
+  jurnal: "learning_records",
+  tugas: "assignments",
+  evaluasi: "evaluations",
+  rapor: "report_cards",
+  tagihan: "invoices",
+  pembayaran: "payments",
+  rekening: "bank_accounts",
+  template: "notification_templates",
+  notifikasi: "notification_jobs",
+  audit: "audit_logs",
+  otomatisasi: "automation_runs",
+  "hari-libur": "holidays",
+};
+export function checkModule(actor: Actor, key: string, write = false) {
+  const meta = modules[key];
+  if (!meta || !Object.hasOwn(modules, key)) fail(404, "Modul tidak ditemukan");
+  if (!(write ? meta.write : meta.read).includes(actor.role))
+    fail(403, "Modul tidak dapat diakses");
+  return meta;
+}
+export function queryModule(actor: Actor, key: string) {
+  checkModule(actor, key);
+  let select: SQL = sql`r.*`,
+    from: SQL = sql`${sql.identifier(tables[key])} r`,
+    where: SQL = sql`true`;
+  const selfStudent = studentScope(actor, sql`r.student_id`);
+  if (key === "pengguna")
+    select = sql`r.id,r.name,r.username,r.email,r.role,r.active,r.whatsapp,r.must_change_password,r.created_at`;
+  if (key === "santri") {
+    from = sql`student_profiles r join users u on u.id=r.user_id`;
+    select =
+      actor.role === "BENDAHARA"
+        ? sql`r.id,r.student_code,u.name,r.status,r.created_at`
+        : actor.role === "PENGAJAR"
+          ? sql`r.id,r.student_code,r.nickname,r.gender,r.start_date,r.end_date,r.level,r.status,r.notes,r.created_at,u.name`
+          : sql`r.*,u.name,u.username`;
+    where = studentScope(actor, sql`r.id`);
+  }
+  if (key === "pengajar" || key === "wali") {
+    from = sql`${sql.identifier(tables[key])} r join users u on u.id=r.user_id`;
+    select = sql`r.*,u.name,u.username,u.whatsapp,u.active`;
+    if (actor.role === "PENGAJAR") where = sql`r.user_id=${actor.id}`;
+  }
+  if (key === "kelas") {
+    from = sql`classes r join programs p on p.id=r.program_id`;
+    select = sql`r.*,p.name as program_name`;
+    if (actor.role === "PENGAJAR")
+      where = sql`r.id in (select tc.class_id from teacher_classes tc join teacher_profiles t on t.id=tc.teacher_id where t.user_id=${actor.id})`;
+  }
+  if (["relasi-wali", "relasi-pengajar", "anggota-kelas"].includes(key)) {
+    from = sql`${sql.identifier(tables[key])} r join student_profiles s on s.id=r.student_id join users su on su.id=s.user_id`;
+    if (key === "relasi-wali") {
+      from = sql`${from} join parent_profiles p on p.id=r.parent_id join users pu on pu.id=p.user_id`;
+      select = sql`r.*,su.name as student_name,pu.name as parent_name`;
+    }
+    if (key === "relasi-pengajar") {
+      from = sql`${from} join teacher_profiles t on t.id=r.teacher_id join users tu on tu.id=t.user_id`;
+      select = sql`r.*,su.name as student_name,tu.name as teacher_name`;
+    }
+    if (key === "anggota-kelas") {
+      from = sql`${from} join classes c on c.id=r.class_id`;
+      select = sql`r.*,su.name as student_name,c.name as class_name`;
+    }
+  }
+  if (key === "pengajar-kelas") {
+    from = sql`teacher_classes r join teacher_profiles t on t.id=r.teacher_id join users u on u.id=t.user_id join classes c on c.id=r.class_id`;
+    select = sql`r.*,u.name as teacher_name,c.name as class_name`;
+  }
+  if (key === "jadwal") {
+    from = sql`lesson_sessions r join programs p on p.id=r.program_id join teacher_profiles t on t.id=r.teacher_id join users u on u.id=t.user_id`;
+    select = sql`r.*,p.name as program_name,u.name as teacher_name`;
+    where =
+      actor.role === "SUPER_ADMIN"
+        ? sql`true`
+        : actor.role === "PENGAJAR"
+          ? sql`t.user_id=${actor.id}`
+          : sql`exists(select 1 from lesson_participants lp where lp.session_id=r.id and ${studentScope(actor, sql`lp.student_id`)})`;
+  }
+  if (
+    ["absensi", "jurnal", "tugas", "evaluasi", "rapor", "tagihan"].includes(key)
+  ) {
+    from = sql`${sql.identifier(tables[key])} r join student_profiles s on s.id=r.student_id join users u on u.id=s.user_id`;
+    select = sql`r.*,u.name as student_name`;
+    where = selfStudent;
+    if (key === "absensi" || key === "jurnal") {
+      from = sql`${from} join lesson_sessions l on l.id=r.session_id join teacher_profiles t on t.id=r.teacher_id join users tu on tu.id=t.user_id`;
+      select = sql`${select},l.starts_at,tu.name as teacher_name`;
+      where = sql`${where} and l.status not in ('DIBATALKAN','DIJADWALKAN_ULANG')`;
+      if (key === "jurnal")
+        select = sql`${select},(select coalesce(jsonb_object_agg(a.indicator,a.score),'{}'::jsonb) from assessment_scores a where a.learning_record_id=r.id) as scores,(select a.status from attendance_records a where a.session_id=r.session_id and a.student_id=r.student_id) as attendance,(select a.notes from attendance_records a where a.session_id=r.session_id and a.student_id=r.student_id) as attendance_notes`;
+    }
+    if (
+      ["jurnal", "evaluasi", "rapor"].includes(key) &&
+      ["SANTRI", "ORANG_TUA"].includes(actor.role)
+    )
+      where = sql`${where} and r.status='PUBLISHED'`;
+    if (key === "tagihan")
+      select = sql`${select},r.amount-r.discount-r.paid as remaining`;
+  }
+  if (key === "pembayaran") {
+    from = sql`payments r join invoices i on i.id=r.invoice_id join student_profiles s on s.id=i.student_id join users u on u.id=s.user_id`;
+    select = sql`r.*,u.name as student_name,i.number as invoice_number,i.student_id`;
+    where = studentScope(actor, sql`i.student_id`);
+  }
+  if (key === "rekening" && ["SANTRI", "ORANG_TUA"].includes(actor.role))
+    where = sql`r.active`;
+  if (key === "audit") {
+    from = sql`audit_logs r left join users u on u.id=r.actor_id`;
+    select = sql`r.*,u.name as actor_name`;
+  }
+  return { select, from, where };
+}
+export async function listModule(
+  actor: Actor,
+  key: string,
+  params: URLSearchParams,
+  exportAll = false,
+) {
+  const { select, from, where: base } = queryModule(actor, key);
+  let where = base;
+  const id = params.get("id");
+  if (id) where = sql`${where} and r.id=${uuid.parse(id)}`;
+  const student = params.get("student_id");
+  if (student) {
+    uuid.parse(student);
+    await requireStudent(actor, student);
+    if (key === "santri") where = sql`${where} and r.id=${student}`;
+    else if (key === "jadwal")
+      where = sql`${where} and exists(select 1 from lesson_participants sp where sp.session_id=r.id and sp.student_id=${student})`;
+    else if (key === "pembayaran")
+      where = sql`${where} and i.student_id=${student}`;
+    else if (
+      ["absensi", "jurnal", "tugas", "evaluasi", "rapor", "tagihan"].includes(
+        key,
+      )
+    )
+      where = sql`${where} and r.student_id=${student}`;
+  }
+  const status = params.get("status");
+  if (
+    status &&
+    [
+      "santri",
+      "jadwal",
+      "absensi",
+      "jurnal",
+      "evaluasi",
+      "rapor",
+      "tagihan",
+      "pembayaran",
+      "notifikasi",
+    ].includes(key)
+  )
+    where = sql`${where} and r.status::text=${status}`;
+  const period = params.get("period");
+  if (period && key === "tagihan") where = sql`${where} and r.period=${period}`;
+  const filterColumns: Record<string, SQL | undefined> = {
+    teacher_id: [
+      "jadwal",
+      "jurnal",
+      "absensi",
+      "tugas",
+      "evaluasi",
+      "rapor",
+    ].includes(key)
+      ? sql`r.teacher_id`
+      : undefined,
+    program_id:
+      key === "jadwal"
+        ? sql`r.program_id`
+        : ["jurnal", "absensi"].includes(key)
+          ? sql`l.program_id`
+          : undefined,
+    class_id:
+      key === "jadwal"
+        ? sql`r.class_id`
+        : ["jurnal", "absensi"].includes(key)
+          ? sql`l.class_id`
+          : undefined,
+  };
+  for (const [name, column] of Object.entries(filterColumns)) {
+    const value = params.get(name);
+    if (!value) continue;
+    uuid.parse(value);
+    if (!column) fail(400, "Filter tidak tersedia untuk modul ini");
+    where = sql`${where} and ${column}=${value}::uuid`;
+  }
+  const fromDate = params.get("from"),
+    toDate = params.get("to");
+  if (fromDate) dateSchema.parse(fromDate);
+  if (toDate) dateSchema.parse(toDate);
+  if (fromDate && toDate && toDate < fromDate)
+    fail(400, "Rentang tanggal tidak valid");
+  const dateExpression =
+    key === "jadwal"
+      ? sql`(r.starts_at at time zone 'Asia/Jakarta')::date`
+      : ["jurnal", "absensi"].includes(key)
+        ? sql`(l.starts_at at time zone 'Asia/Jakarta')::date`
+        : key === "pembayaran"
+          ? sql`(r.paid_at at time zone 'Asia/Jakarta')::date`
+          : key === "tagihan"
+            ? sql`r.due_date`
+            : key === "evaluasi"
+              ? sql`r.period_start`
+              : key === "santri"
+                ? sql`r.start_date`
+                : key === "tugas"
+                  ? sql`r.due_date`
+                  : sql`(r.created_at at time zone 'Asia/Jakarta')::date`;
+  if (fromDate) where = sql`${where} and ${dateExpression}>=${fromDate}::date`;
+  if (toDate) where = sql`${where} and ${dateExpression}<=${toDate}::date`;
+  const search = params.get("q")?.trim().slice(0, 100);
+  let query = sql`select ${select} from ${from} where ${where}`;
+  // Search the already-authorized projection, never password hashes or unrelated identities.
+  if (search)
+    query = sql`select * from (${query}) scoped where to_jsonb(scoped)::text ilike ${"%" + search.replace(/[\\%_]/g, "\\$&") + "%"}`;
+  const page = z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(100000)
+    .parse(params.get("page") ?? 1);
+  const pageSize = exportAll ? 5000 : 20;
+  const total = await getDb().execute(
+    sql`select count(*)::int as count from (${query}) counted`,
+  );
+  const dateColumn = ["jadwal", "jurnal", "absensi"].includes(key)
+    ? "starts_at"
+    : "created_at";
+  const result = await getDb().execute(
+    sql`select * from (${query}) data order by ${sql.identifier(dateColumn)} desc,id desc limit ${pageSize} offset ${exportAll ? 0 : (page - 1) * pageSize}`,
+  );
+  return {
+    rows: result.rows.map((row) =>
+      Object.fromEntries(
+        Object.entries(row).map(([key, value]) => [
+          key,
+          [
+            "starts_at",
+            "ends_at",
+            "paid_at",
+            "created_at",
+            "updated_at",
+            "published_at",
+            "scheduled_at",
+            "sent_at",
+            "locked_at",
+            "verified_at",
+          ].includes(key) && value
+            ? new Date(String(value)).toISOString()
+            : value,
+        ]),
+      ),
+    ),
+    total: Number(total.rows[0].count),
+    page,
+    pageSize,
+  };
+}
+export async function writeCatalog(
+  actor: Actor,
+  key: string,
+  input: unknown,
+  id?: string,
+) {
+  const meta = checkModule(actor, key, true);
+  if (!schemas[key]) fail(400, "Gunakan alur khusus modul ini");
+  if (id && !meta.editable)
+    fail(400, "Data ini tidak dapat diedit melalui formulir umum");
+  const validator =
+    key === "pengguna" && id
+      ? userSchema.omit({ password: true, role: true })
+      : schemas[key];
+  const data = validator.parse(input) as Record<string, unknown>;
+  return getDb().transaction(async (tx) => {
+    if (key === "rekening")
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended('bank-primary',0))`,
+      );
+    if (id) {
+      uuid.parse(id);
+      if (
+        !(
+          await tx.execute(
+            sql`select id from ${sql.identifier(tables[key])} where id=${id} for update`,
+          )
+        ).rows.length
+      )
+        fail(404, "Data tidak ditemukan");
+    }
+    if (key === "pengguna" && !id) {
+      const password = String(data.password);
+      delete data.password;
+      data.password_hash = await hashPassword(password);
+    }
+    if (key === "pengguna" && id) {
+      if (id === actor.id && data.active === false)
+        fail(400, "Anda tidak dapat menonaktifkan akun sendiri");
+      if (data.active === false)
+        await tx.execute(sql`delete from auth_sessions where user_id=${id}`);
+    }
+    if (["santri", "pengajar", "wali"].includes(key)) {
+      const expected =
+        key === "santri"
+          ? "SANTRI"
+          : key === "pengajar"
+            ? "PENGAJAR"
+            : "ORANG_TUA";
+      if (
+        !(
+          await tx.execute(
+            sql`select id from users where id=${data.user_id} and role=${expected}`,
+          )
+        ).rows.length
+      )
+        fail(400, "Peran akun tidak sesuai dengan profil");
+      if (id) {
+        const previous = (
+          await tx.execute(
+            sql`select user_id from ${sql.identifier(tables[key])} where id=${id}`,
+          )
+        ).rows[0];
+        if (previous.user_id !== data.user_id)
+          fail(400, "Akun profil tidak dapat diganti");
+      }
+      if (key === "santri" && !id)
+        data.student_code = `NC-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    }
+    if (key === "tugas") {
+      await requireStudent(actor, String(data.student_id), tx);
+      const teacher = await teacherId(actor, String(data.teacher_id), tx);
+      if (teacher !== data.teacher_id) fail(403, "Pengajar tidak sesuai");
+      if (id && actor.role !== "SUPER_ADMIN") {
+        const previous = (
+          await tx.execute(
+            sql`select teacher_id,student_id from assignments where id=${id}`,
+          )
+        ).rows[0];
+        if (
+          previous.teacher_id !== teacher ||
+          previous.student_id !== data.student_id
+        )
+          fail(403, "Tugas bukan milik Anda");
+      }
+    }
+    if (key === "rekening" && data.is_primary) {
+      await tx.execute(
+        sql`update bank_accounts set is_primary=false where is_primary=true`,
+      );
+    }
+    const row = id
+      ? await updateRow(tx, tables[key], id, data)
+      : await insertRow(tx, tables[key], data);
+    await audit(
+      tx,
+      actor.id,
+      id ? "UPDATED" : "CREATED",
+      tables[key],
+      String(row.id),
+    );
+    return { id: row.id };
+  });
+}
+export async function removeRelation(actor: Actor, key: string, id: string) {
+  if (
+    actor.role !== "SUPER_ADMIN" ||
+    ![
+      "relasi-wali",
+      "relasi-pengajar",
+      "anggota-kelas",
+      "pengajar-kelas",
+    ].includes(key)
+  )
+    fail(403, "Hubungan tidak dapat dihapus");
+  return getDb().transaction(async (tx) => {
+    await tx.execute(
+      sql`delete from ${sql.identifier(tables[key])} where id=${uuid.parse(id)}`,
+    );
+    await audit(tx, actor.id, "RELATION_REMOVED", tables[key], id);
+    return { id };
+  });
+}

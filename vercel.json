@@ -1,0 +1,7 @@
+{
+  "crons": [
+    { "path": "/api/cron/daily", "schedule": "0 0 * * *" },
+    { "path": "/api/cron/notifications", "schedule": "15 0 * * *" }
+  ],
+  "functions": { "src/app/api/cron/**/route.ts": { "maxDuration": 60 } }
+}

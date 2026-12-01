@@ -9,7 +9,7 @@ Prasyarat: Node.js 22 LTS, npm, serta database PostgreSQL kosong (Neon developme
 ```powershell
 npm ci
 Copy-Item .env.example .env
-# Isi DATABASE_URL, DIRECT_DATABASE_URL, AUTH_SECRET, NEXT_PUBLIC_APP_URL, CRON_SECRET.
+# Isi DATABASE_URL, DATABASE_URL_UNPOOLED, AUTH_SECRET, NEXT_PUBLIC_APP_URL, CRON_SECRET.
 npm run db:migrate
 ```
 
@@ -88,7 +88,8 @@ Daftar lengkap ada di [.env.example](.env.example).
 | Variabel                        | Fungsi                                                                             |
 | ------------------------------- | ---------------------------------------------------------------------------------- |
 | `DATABASE_URL`                  | Koneksi runtime Neon pooled PostgreSQL, termasuk TLS sesuai connection string Neon |
-| `DIRECT_DATABASE_URL`           | Koneksi unpooled untuk migration; fallback ke DATABASE_URL                         |
+| `DATABASE_URL_UNPOOLED`         | Koneksi Neon direct/unpooled untuk migration                                       |
+| `DIRECT_DATABASE_URL`           | Alias unpooled lama; fallback terakhir ke DATABASE_URL                             |
 | `AUTH_SECRET`                   | HMAC untuk hash sesi opaque dan kunci rate limit; minimal 32 karakter              |
 | `NEXT_PUBLIC_APP_URL`           | Origin aplikasi yang tepat, tanpa path; wajib untuk pemeriksaan CSRF               |
 | `CRON_SECRET`                   | Bearer secret cron, minimal 32 karakter                                            |
@@ -111,5 +112,5 @@ Daftar lengkap ada di [.env.example](.env.example).
 - [Cakupan, hasil uji, dan keterbatasan](docs/STATUS.md)
 
 Tidak ada deployment eksternal atau pengiriman WhatsApp riil yang dilakukan tanpa konfigurasi akun. Baca STATUS sebelum penggunaan operasional; implementasi inti tidak sama dengan penyelesaian seluruh butir master prompt.
-#   N g a j i _ C o n n e c t  
- 
+
+# Ngaji_Connect
