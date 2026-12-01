@@ -41,7 +41,7 @@ export function SettingsForm() {
         </p>
       )}
       {settings ? (
-        <section className="card profile-card">
+        <div className="settings-form">
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -72,69 +72,113 @@ export function SettingsForm() {
               }
             }}
           >
-            <div className="form-grid mt-0">
-              {fields.map(([key, label, type]) => (
-                <label key={key} className="field">
-                  <span>{label}</span>
+            {[
+              {
+                title: "Identitas lembaga",
+                description:
+                  "Nama dan identitas yang ditampilkan pada aplikasi dan dokumen.",
+                keys: [
+                  "name",
+                  "tagline",
+                  "logo_url",
+                  "address",
+                  "principal",
+                  "city",
+                ],
+              },
+              {
+                title: "Kontak",
+                description:
+                  "Kontak resmi untuk pertanyaan santri dan orang tua.",
+                keys: ["whatsapp", "email"],
+              },
+              {
+                title: "Tagihan & pengingat",
+                description:
+                  "Jadwal administrasi bulanan dan kebijakan penyimpanan log.",
+                keys: ["due_day", "reminder_days", "retention_days"],
+              },
+            ].map((group) => (
+              <section className="settings-section" key={group.title}>
+                <header>
+                  <h2>{group.title}</h2>
+                  <p>{group.description}</p>
+                </header>
+                <div className="form-grid mt-0">
+                  {fields
+                    .filter(([key]) => group.keys.includes(key))
+                    .map(([key, label, type]) => (
+                      <label key={key} className="field">
+                        <span>{label}</span>
+                        <input
+                          name={key}
+                          type={type}
+                          defaultValue={
+                            Array.isArray(settings[key])
+                              ? (settings[key] as unknown[]).join(",")
+                              : String(
+                                  settings[key] ??
+                                    (key === "name"
+                                      ? "NgajiConnect"
+                                      : key === "tagline"
+                                        ? "Bersama menumbuhkan generasi Qurani"
+                                        : key === "city"
+                                          ? "Jakarta"
+                                          : key === "due_day"
+                                            ? 10
+                                            : key === "reminder_days"
+                                              ? "-7,-3,0,3"
+                                              : key === "retention_days"
+                                                ? 365
+                                                : ""),
+                                )
+                          }
+                          required={[
+                            "name",
+                            "tagline",
+                            "city",
+                            "due_day",
+                            "reminder_days",
+                            "retention_days",
+                          ].includes(key)}
+                        />
+                        {key === "reminder_days" && (
+                          <small>
+                            Contoh -7,-3,0,3 berarti H-7, H-3, hari jatuh tempo,
+                            dan H+3.
+                          </small>
+                        )}
+                      </label>
+                    ))}
+                </div>
+              </section>
+            ))}
+            <section className="settings-section">
+              <header>
+                <h2>Pengiriman notifikasi</h2>
+                <p>Atur penggunaan pengingat otomatis untuk lembaga.</p>
+              </header>
+              <div className="settings-section-body">
+                <label className="check-field">
                   <input
-                    name={key}
-                    type={type}
-                    defaultValue={
-                      Array.isArray(settings[key])
-                        ? (settings[key] as unknown[]).join(",")
-                        : String(
-                            settings[key] ??
-                              (key === "name"
-                                ? "NgajiConnect"
-                                : key === "tagline"
-                                  ? "Bersama menumbuhkan generasi Qurani"
-                                  : key === "city"
-                                    ? "Jakarta"
-                                    : key === "due_day"
-                                      ? 10
-                                      : key === "reminder_days"
-                                        ? "-7,-3,0,3"
-                                        : key === "retention_days"
-                                          ? 365
-                                          : ""),
-                          )
-                    }
-                    required={[
-                      "name",
-                      "tagline",
-                      "city",
-                      "due_day",
-                      "reminder_days",
-                      "retention_days",
-                    ].includes(key)}
+                    type="checkbox"
+                    name="reminders_enabled"
+                    defaultChecked={settings.reminders_enabled !== false}
                   />
-                  {key === "reminder_days" && (
-                    <small>
-                      Contoh -7,-3,0,3 berarti H-7, H-3, hari jatuh tempo, dan
-                      H+3.
-                    </small>
-                  )}
+                  Aktifkan pengingat otomatis
                 </label>
-              ))}
-            </div>
-            <label className="check-field">
-              <input
-                type="checkbox"
-                name="reminders_enabled"
-                defaultChecked={settings.reminders_enabled !== false}
-              />
-              Aktifkan pengingat otomatis
-            </label>
-            <p className="text-sm text-slate-500">
-              Token WhatsApp dikelola melalui environment server. Pengaturan
-              retensi menjadi acuan kebijakan operasional; penghapusan data
-              akademik tidak berjalan otomatis.
-            </p>
-            <Button type="submit" disabled={busy}>
-              {busy ? "Menyimpan…" : "Simpan pengaturan"}
-            </Button>
+                <p className="text-sm text-slate-500">
+                  Token WhatsApp dikelola melalui environment server. Pengaturan
+                  retensi menjadi acuan kebijakan operasional; penghapusan data
+                  akademik tidak berjalan otomatis.
+                </p>
+                <Button type="submit" disabled={busy}>
+                  {busy ? "Menyimpan…" : "Simpan pengaturan"}
+                </Button>
+              </div>
+            </section>
           </form>
-        </section>
+        </div>
       ) : (
         !error && <div className="skeleton large" />
       )}

@@ -17,28 +17,50 @@ export default async function Profile() {
         <div>
           <h1>Profil saya</h1>
           <p>
-            {actor.name} · {actor.role.replaceAll("_", " ")}
+            {actor.name} ·{" "}
+            {
+              {
+                SUPER_ADMIN: "Administrator",
+                PENGAJAR: "Pengajar",
+                SANTRI: "Santri",
+                ORANG_TUA: "Orang tua",
+                BENDAHARA: "Bendahara",
+              }[actor.role]
+            }
           </p>
         </div>
       </div>
-      <section className="card profile-card">
-        <h2>Notifikasi WhatsApp</h2>
-        <div className="info-banner">
-          {whatsappConfigured()
-            ? "Integrasi WhatsApp telah dikonfigurasi. Status pengiriman mengikuti respons provider."
-            : "Integrasi WhatsApp belum aktif. Preferensi Anda tetap dapat disimpan."}
+      <section className="settings-section">
+        <header>
+          <h2>Notifikasi WhatsApp</h2>
+          <p>Pilih nomor dan preferensi pengingat Anda.</p>
+        </header>
+        <div className="settings-section-body">
+          <div className="info-banner">
+            {whatsappConfigured()
+              ? "Integrasi WhatsApp telah dikonfigurasi. Status pengiriman mengikuti respons provider."
+              : "Integrasi WhatsApp belum aktif. Preferensi Anda tetap dapat disimpan."}
+          </div>
+          <ConsentForm
+            phone={String(consent?.phone ?? "")}
+            granted={Boolean(consent?.granted)}
+          />
         </div>
-        <ConsentForm
-          phone={String(consent?.phone ?? "")}
-          granted={Boolean(consent?.granted)}
-        />
       </section>
-      <section className="card profile-card">
-        <h2>Keamanan akun</h2>
-        <PasswordForm />
+      <section className="settings-section">
+        <header>
+          <h2>Keamanan akun</h2>
+          <p>Gunakan password yang hanya dipakai untuk akun ini.</p>
+        </header>
+        <div className="settings-section-body">
+          <PasswordForm />
+        </div>
       </section>
-      <section className="card profile-card">
-        <h2>Pasang di layar utama</h2>
+      <section className="settings-section">
+        <header>
+          <h2>Pasang di layar utama</h2>
+          <p>Akses ruang belajar dari ponsel Anda.</p>
+        </header>
         <p>
           Android: buka menu browser dan pilih Instal aplikasi. iPhone: gunakan
           Safari, ketuk Bagikan, lalu Tambah ke Layar Utama. Jadwal, rapor, dan

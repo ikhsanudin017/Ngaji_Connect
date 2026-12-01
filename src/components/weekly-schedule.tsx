@@ -141,14 +141,14 @@ export function WeeklySchedule() {
                   {entries.length ? (
                     entries.map((l) => (
                       <article className="week-event" key={l.id}>
-                        <div className="font-semibold text-cyan-800 text-xs">
+                        <div className="font-semibold text-cyan-800 text-sm">
                           {timeLabel(l.starts_at)}–{timeLabel(l.ends_at)} WIB
                         </div>
                         <h3 className="font-semibold mt-2">{l.program_name}</h3>
-                        <p className="text-xs text-slate-500 mt-1">
+                        <p className="text-sm text-slate-500 mt-1">
                           {l.teacher_name}
                         </p>
-                        <p className="text-xs text-slate-500 mt-2">
+                        <p className="text-sm text-slate-500 mt-2">
                           {l.status.replaceAll("_", " ")}
                         </p>
                         {l.status === "TERJADWAL" && (
@@ -156,7 +156,7 @@ export function WeeklySchedule() {
                             href={l.meeting_url}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex gap-1 items-center mt-3 text-xs font-semibold text-cyan-700"
+                            className="inline-flex gap-1 items-center mt-3 text-sm font-semibold text-cyan-700"
                           >
                             Gabung <ExternalLink size={12} />
                           </a>
@@ -164,7 +164,7 @@ export function WeeklySchedule() {
                       </article>
                     ))
                   ) : (
-                    <p className="text-xs text-slate-400 p-4">
+                    <p className="text-sm text-slate-600 p-4">
                       Tidak ada pertemuan
                     </p>
                   )}

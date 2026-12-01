@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import {
   LayoutDashboard,
   Users,
@@ -35,7 +35,7 @@ import { Button } from "./ui/button";
 import { toast } from "sonner";
 const groups = [
   {
-    label: "UTAMA",
+    label: "Utama",
     items: [
       ["", "Beranda", LayoutDashboard],
       ["santri", "Data santri", Users],
@@ -44,7 +44,7 @@ const groups = [
     ],
   },
   {
-    label: "PEMBELAJARAN",
+    label: "Pembelajaran",
     items: [
       ["jadwal", "Jadwal mengaji", CalendarDays],
       ["absensi", "Kehadiran", ClipboardCheck],
@@ -55,7 +55,7 @@ const groups = [
     ],
   },
   {
-    label: "ADMINISTRASI",
+    label: "Administrasi",
     items: [
       ["tagihan", "Tagihan SPP", Wallet],
       ["pembayaran", "Pembayaran", CreditCard],
@@ -71,7 +71,7 @@ const groups = [
     ],
   },
   {
-    label: "PENGELOLAAN",
+    label: "Pengelolaan",
     items: [
       ["pengguna", "Pengguna & akses", Shield],
       ["template", "Template WhatsApp", MessageCircle],
@@ -81,6 +81,12 @@ const groups = [
     ],
   },
 ] as const;
+const mobileQuery = "(max-width: 1023px)";
+function subscribeViewport(callback: () => void) {
+  const media = window.matchMedia(mobileQuery);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
 export function AppShell({
   actor,
   organization,
@@ -94,6 +100,46 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const mobileViewport = useSyncExternalStore(
+    subscribeViewport,
+    () => window.matchMedia(mobileQuery).matches,
+    () => false,
+  );
+  const sidebarRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!open || !mobileViewport) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const focusable = () =>
+      Array.from(
+        sidebarRef.current?.querySelectorAll<HTMLElement>(
+          "a[href],button:not([disabled])",
+        ) ?? [],
+      ).filter((el) => el.getClientRects().length > 0);
+    focusable()[0]?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Tab") return;
+      const items = focusable(),
+        first = items[0],
+        last = items.at(-1);
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = overflow;
+      document.removeEventListener("keydown", onKey);
+      if (previous?.isConnected && previous.getClientRects().length)
+        previous.focus();
+    };
+  }, [open, mobileViewport]);
   const moduleKey = pathname.split("/")[2] ?? "";
   const title =
     modules[moduleKey]?.title ??
@@ -133,8 +179,27 @@ export function AppShell({
         className={`mobile-overlay ${open ? "open" : ""}`}
         onClick={() => setOpen(false)}
       />
-      <aside className={`sidebar ${open ? "open" : ""}`}>
-        <Brand name={organization} logo={logo} />
+      <aside
+        id="main-navigation"
+        ref={sidebarRef}
+        className={`sidebar ${open ? "open" : ""}`}
+        inert={mobileViewport && !open}
+        role={mobileViewport && open ? "dialog" : undefined}
+        aria-modal={mobileViewport && open ? true : undefined}
+        aria-label="Menu aplikasi"
+      >
+        <div className="sidebar-brand">
+          <Brand name={organization} logo={logo} />
+          <Button
+            className="drawer-close"
+            variant="ghost"
+            size="icon"
+            aria-label="Tutup menu"
+            onClick={() => setOpen(false)}
+          >
+            <X size={20} />
+          </Button>
+        </div>
         <nav className="sidebar-nav" aria-label="Navigasi utama">
           {groups.map((group) => {
             const items = group.items.filter(
@@ -148,6 +213,7 @@ export function AppShell({
                     className={`nav-link ${moduleKey === key ? "active" : ""}`}
                     key={key}
                     href={`/dashboard${key ? `/${key}` : ""}`}
+                    aria-current={moduleKey === key ? "page" : undefined}
                     onClick={() => setOpen(false)}
                   >
                     <Icon />
@@ -194,7 +260,7 @@ export function AppShell({
           </button>
         </div>
       </aside>
-      <div className="main-shell">
+      <div className="main-shell" inert={mobileViewport && open}>
         <header className="topbar">
           <Button
             className="mobile-toggle"
@@ -203,11 +269,12 @@ export function AppShell({
             onClick={() => setOpen(!open)}
             aria-label={open ? "Tutup menu" : "Buka menu"}
             aria-expanded={open}
+            aria-controls="main-navigation"
           >
             {open ? <X /> : <Menu />}
           </Button>
           <div className="breadcrumb">
-            <span>Ruang belajar</span>
+            <span>{roleLabel}</span>
             <ChevronRight size={14} />
             <b>{title}</b>
           </div>
@@ -236,12 +303,17 @@ export function AppShell({
           {children}
         </main>
       </div>
-      <nav className="bottom-nav" aria-label="Navigasi cepat">
+      <nav
+        className="bottom-nav"
+        aria-label="Navigasi cepat"
+        inert={mobileViewport && open}
+      >
         {mobile.map(([key, label, Icon]) => (
           <Link
             key={key}
             href={`/dashboard${key ? `/${key}` : ""}`}
             className={moduleKey === key ? "active" : ""}
+            aria-current={moduleKey === key ? "page" : undefined}
           >
             <Icon />
             <span>{label}</span>

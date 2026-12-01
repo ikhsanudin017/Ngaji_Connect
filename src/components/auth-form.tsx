@@ -4,7 +4,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useState } from "react";
-import { LoaderCircle, LockKeyhole } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { Button } from "./ui/button";
 const schema = z.object({
   identifier: z.string().min(3, "Masukkan username atau email"),
@@ -23,11 +23,9 @@ export function AuthForm({ configured }: { configured: boolean }) {
   });
   return (
     <div className="auth-form">
-      <span className="icon-tile">
-        <LockKeyhole size={24} />
-      </span>
+      <span className="eyebrow">Portal NgajiConnect</span>
       <h2>Assalamu’alaikum.</h2>
-      <p>Selamat datang kembali. Mari lanjutkan perjalanan belajar Anda.</p>
+      <p>Masuk untuk membuka jadwal dan catatan belajar Anda.</p>
       {!configured && (
         <p className="auth-help">
           Database belum terhubung. Administrator perlu mengisi konfigurasi Neon

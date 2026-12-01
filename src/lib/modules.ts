@@ -85,7 +85,7 @@ const select = (key: string, label: string, options: string[]): Field => ({
 export const modules: Record<string, Module> = {
   pengguna: {
     title: "Pengguna",
-    description: "Akun dan akses untuk seluruh keluarga belajar.",
+    description: "Kelola akun, peran, dan status akses pengguna.",
     read: admin,
     write: admin,
     editable: true,
@@ -108,7 +108,7 @@ export const modules: Record<string, Module> = {
   },
   santri: {
     title: "Data santri",
-    description: "Setiap perjalanan belajar, tersimpan dan terpantau.",
+    description: "Profil, level bacaan, dan status keaktifan santri.",
     read: all,
     write: admin,
     editable: true,
@@ -131,7 +131,7 @@ export const modules: Record<string, Module> = {
   },
   pengajar: {
     title: "Pengajar",
-    description: "Pendamping terbaik untuk setiap langkah belajar.",
+    description: "Profil pengajar dan informasi keahlian mengajar.",
     read: teach,
     write: admin,
     editable: true,
@@ -144,7 +144,7 @@ export const modules: Record<string, Module> = {
   },
   wali: {
     title: "Orang tua & wali",
-    description: "Hubungkan keluarga dengan perkembangan ananda.",
+    description: "Data orang tua dan wali yang terdaftar di lembaga.",
     read: admin,
     write: admin,
     editable: true,
@@ -156,7 +156,7 @@ export const modules: Record<string, Module> = {
   },
   program: {
     title: "Program belajar",
-    description: "Ruang belajar Al-Qur’an untuk setiap tahap.",
+    description: "Jenis pembelajaran dan program yang tersedia.",
     read: academic,
     write: admin,
     editable: true,
@@ -178,7 +178,7 @@ export const modules: Record<string, Module> = {
   },
   paket: {
     title: "Paket mengaji",
-    description: "Atur ritme belajar dan biaya yang sesuai.",
+    description: "Frekuensi pertemuan, durasi, dan biaya paket belajar.",
     read: finance,
     write: admin,
     editable: true,
@@ -202,7 +202,7 @@ export const modules: Record<string, Module> = {
   },
   kelas: {
     title: "Kelas",
-    description: "Belajar bersama dalam kelompok yang terarah.",
+    description: "Daftar kelompok belajar dan program kelas.",
     read: teach,
     write: admin,
     editable: true,
@@ -243,7 +243,7 @@ export const modules: Record<string, Module> = {
   },
   jadwal: {
     title: "Jadwal mengaji",
-    description: "Pertemuan yang teratur, belajar yang berkelanjutan.",
+    description: "Waktu pertemuan, pengajar, dan tautan kelas online.",
     read: academic,
     write: teach,
     columns: ["program_name", "teacher_name", "starts_at", "ends_at", "status"],
@@ -294,7 +294,7 @@ export const modules: Record<string, Module> = {
   },
   absensi: {
     title: "Kehadiran",
-    description: "Pantau konsistensi dalam setiap pertemuan.",
+    description: "Status kehadiran santri pada setiap pertemuan.",
     read: academic,
     write: [],
     columns: ["student_name", "starts_at", "teacher_name", "status", "notes"],
@@ -302,7 +302,7 @@ export const modules: Record<string, Module> = {
   },
   jurnal: {
     title: "Jurnal mengaji",
-    description: "Catat kemajuan kecil yang membawa perubahan besar.",
+    description: "Batas bacaan, penilaian, dan arahan pengajar setelah pertemuan.",
     read: academic,
     write: teach,
     editable: true,
@@ -359,7 +359,7 @@ export const modules: Record<string, Module> = {
   },
   tugas: {
     title: "Target & tugas",
-    description: "Kebiasaan baik tumbuh dari latihan setiap hari.",
+    description: "Latihan, target bacaan, dan tenggat penyelesaian.",
     read: academic,
     write: teach,
     editable: true,
@@ -380,7 +380,7 @@ export const modules: Record<string, Module> = {
   },
   evaluasi: {
     title: "Evaluasi belajar",
-    description: "Refleksi pembelajaran untuk langkah berikutnya.",
+    description: "Penilaian berkala dan rencana belajar berikutnya.",
     read: academic,
     write: teach,
     editable: true,
@@ -411,7 +411,7 @@ export const modules: Record<string, Module> = {
   },
   rapor: {
     title: "Rapor digital",
-    description: "Perjalanan belajar yang layak diapresiasi.",
+    description: "Rapor yang diterbitkan berdasarkan evaluasi belajar.",
     read: academic,
     write: teach,
     columns: ["title", "student_name", "status", "published_at"],
@@ -429,7 +429,7 @@ export const modules: Record<string, Module> = {
   },
   tagihan: {
     title: "Tagihan SPP",
-    description: "Administrasi yang tertib untuk pembelajaran yang nyaman.",
+    description: "Tagihan bulanan, jatuh tempo, dan sisa pembayaran.",
     read: billing,
     write: finance,
     columns: [
@@ -552,7 +552,7 @@ export const modules: Record<string, Module> = {
   },
   audit: {
     title: "Audit aktivitas",
-    description: "Jejak perubahan untuk pengelolaan yang transparan.",
+    description: "Riwayat tindakan dan perubahan data oleh pengguna.",
     read: admin,
     write: [],
     columns: ["actor_name", "action", "entity", "created_at"],

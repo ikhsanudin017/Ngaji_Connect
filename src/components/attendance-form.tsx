@@ -17,11 +17,13 @@ export function AttendanceForm({
 }) {
   const [rows, setRows] = useState<Attendance[]>([]),
     [error, setError] = useState(""),
+    [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false);
   useEffect(() => {
     api(`/api/lessons/${sessionId}`)
       .then((j) => setRows(j.rows))
-      .catch((e) => setError(e.message));
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
   }, [sessionId]);
   return (
     <form
@@ -45,12 +47,13 @@ export function AttendanceForm({
         }
       }}
     >
-      <div className="mt-5 space-y-5">
+      <div className="attendance-roster">
+        {loading && <p role="status">Memuat daftar santri…</p>}
+        {!loading && !rows.length && !error && (
+          <p>Belum ada santri pada pertemuan ini.</p>
+        )}
         {rows.map((r, i) => (
-          <div
-            key={r.student_id}
-            className="rounded-xl border border-slate-200 p-4"
-          >
+          <div key={r.student_id} className="attendance-row">
             <h3 className="text-base mb-3">{r.name}</h3>
             <div className="form-grid mt-0">
               <label className="field">
@@ -103,7 +106,7 @@ export function AttendanceForm({
         </p>
       )}
       <div className="form-footer">
-        <Button disabled={!rows.length || busy} type="submit">
+        <Button disabled={loading || !rows.length || busy} type="submit">
           {busy ? "Menyimpan…" : "Simpan absensi"}
         </Button>
       </div>

@@ -13,21 +13,18 @@ export default async function Login() {
           <Brand />
         </Link>
         <div>
+          <span className="eyebrow">Selamat datang di ruang belajar</span>
           <h1>
-            Langkah kecil hari ini.
+            Terhubung dalam
             <br />
-            <em>
-              Kebaikan untuk
-              <br />
-              masa depan.
-            </em>
+            <em>belajar Al-Qur’an.</em>
           </h1>
           <p>
             Ruang belajar yang menghubungkan santri, pengajar, dan keluarga
             dalam perjalanan bersama Al-Qur’an.
           </p>
         </div>
-        <small>Belajar dengan hati. Bertumbuh setiap hari.</small>
+        <small>Jadwal · Jurnal belajar · Evaluasi</small>
       </section>
       <section className="auth-form-side">
         <AuthForm

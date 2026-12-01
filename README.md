@@ -110,6 +110,9 @@ Daftar lengkap ada di [.env.example](.env.example).
 - [Konfigurasi WhatsApp](docs/WHATSAPP.md)
 - [Keamanan, backup, dan pemulihan](docs/SECURITY.md)
 - [Cakupan, hasil uji, dan keterbatasan](docs/STATUS.md)
+- [Identitas visual dan design system](DESIGN.md)
+- [Aturan pengembangan antarmuka](AGENTS.md)
+- [Audit redesign, daftar file, dan hasil QA](docs/REDESIGN-QA.md)
 
 Tidak ada deployment eksternal atau pengiriman WhatsApp riil yang dilakukan tanpa konfigurasi akun. Baca STATUS sebelum penggunaan operasional; implementasi inti tidak sama dengan penyelesaian seluruh butir master prompt.
 

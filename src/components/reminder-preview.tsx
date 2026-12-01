@@ -24,12 +24,14 @@ export function ReminderPreview({
   }, [invoiceId]);
   return (
     <>
-      {error && <p className="form-error mt-5">{error}</p>}
+      {error && (
+        <p className="form-error mt-5" role="alert">
+          {error}
+        </p>
+      )}
       {data ? (
         <>
-          <pre className="mt-5 whitespace-pre-wrap rounded-xl bg-slate-50 p-5 font-sans text-sm leading-relaxed">
-            {data.message}
-          </pre>
+          <pre className="message-preview">{data.message}</pre>
           <div className="info-banner mt-5">
             {data.configured
               ? "Pengiriman otomatis memakai template resmi Meta. Pesan di atas adalah preview untuk pengiriman manual."
@@ -50,7 +52,7 @@ export function ReminderPreview({
               atau wali mengisi preferensi di Profil saya.
             </p>
           )}
-          <p className="text-xs text-slate-500 mt-4">
+          <p className="text-sm text-slate-600 mt-4">
             Membuka WhatsApp manual tidak mengubah status log menjadi terkirim.
           </p>
           {data.configured && (

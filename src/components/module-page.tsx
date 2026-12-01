@@ -98,7 +98,7 @@ function valueCell(key: string, value: unknown) {
     return (
       <span className="whitespace-nowrap">
         {dateLabel(String(value))}
-        <small className="block text-slate-400">
+        <small className="block text-slate-600">
           {timeLabel(String(value))} WIB
         </small>
       </span>
@@ -899,7 +899,8 @@ export function ModulePage({
           </span>
         </div>
       )}
-      <div className="export-row mb-5">
+      <div className="export-row">
+        <span className="export-label">Unduh laporan</span>
         {["csv", "xlsx", "pdf"].map((format) => (
           <Button key={format} asChild variant="outline" size="sm">
             <a
@@ -961,12 +962,12 @@ export function ModulePage({
             >
               Semua tanggal
             </Button>
-            <p className="text-xs mt-3 text-slate-500">
+            <p className="text-sm mt-3 text-slate-600">
               Kalender memfilter pertemuan pada tanggal terpilih.
             </p>
           </div>
         )}
-        <section className="card">
+        <section className="card data-section">
           <div className="toolbar">
             <div className="search-box">
               <Search size={16} />
@@ -1128,6 +1129,9 @@ export function ModulePage({
           ) : (
             <>
               <div
+                role="region"
+                aria-label={`Tabel ${meta.title}`}
+                tabIndex={0}
                 className={
                   moduleKey === "jadwal"
                     ? "table-wrap schedule-table"

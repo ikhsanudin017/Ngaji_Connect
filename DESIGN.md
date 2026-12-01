@@ -1,0 +1,85 @@
+# NgajiConnect design system
+
+## Direction
+
+A readable learning journal and a practical institutional workspace. The interface should feel calm, specific to Qur'an education, and useful during real teaching and administration. Cyan remains the recognizable brand accent; it does not fill every surface.
+
+The public site uses editorial composition: a direct introduction, a properly attributed Arabic reading passage, a program index, a guide to the learning workflow, and account help. The application prioritizes upcoming sessions, published notes, meaningful summaries and searchable records.
+
+## Audit and changes
+
+| Previous pattern | Design decision |
+| --- | --- |
+| Large greeting banner with ornamental circles and book icon | Remove it; show a short role-specific introduction and a schedule/payment action |
+| Two rows of repetitive statistic cards | One ruled summary strip; secondary institutional figures are a compact text row |
+| Every dashboard section inside a rounded card | Use open sections separated by fine rules; agenda precedes charts in DOM order |
+| Bright pale-blue page background and weak text | Neutral paper surfaces, darker ink and readable secondary text |
+| Generic floating cards, sparkle icons and arch illustration | Use an editorial reading panel with the existing attributed passage |
+| Three identical program cards | Program index with distinct headings and explanatory text |
+| Settings and profile enclosed in repeated cards | Section labels and descriptions beside fields on desktop; stacked on mobile |
+| Nested cards for each attendance entry | A roster separated by rules, keeping each student's fields together |
+| Mobile menu merely translated offscreen | Inert closed drawer, background scroll lock, focus containment, Escape and focus restoration |
+| Small labels and low-contrast dates | Regular controls/labels at 14px+, metadata at 12–13px, body text at 16px |
+
+## Tokens
+
+Canonical values are CSS variables in `src/app/globals.css`.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--ink` | `#183844` | Main text, application primary buttons, learning-guide surface |
+| `--cyan` | `#04daff` | Brand mark and main public entry action |
+| `--teal` | `#006e85` | Accessible links, active state, focus, chart stroke |
+| `--accent-soft` | `#e9f6f9` | Selected/supporting information |
+| `--bg` / `--surface` | `#f7f9fa` / `#ffffff` | Page and working surface |
+| `--nav-bg` | `#f0f4f5` | Sidebar and neutral status |
+| `--muted` | `#586b74` | Secondary copy |
+| `--line` / `--line-strong` | `#dce3e6` / `#bac8ce` | Dividers and section rules |
+| `--control-line` | `#7c929d` | Input and outlined-button boundaries; 3.25:1 against white |
+| `--success` / `--warning` / `--danger` | `#216344` / `#845314` / `#a33434` | Real states with explicit text |
+| `--radius` / `--radius-lg` | 6px / 8px | Controls and dialogs/data surfaces |
+| `--shadow-dialog` | One restrained elevation shadow | Modal only |
+| `--ease` | 150ms ease | Hover and drawer feedback |
+| `--type-body` / `--type-label` / `--type-meta` | 1rem / .875rem / .8125rem | Body, regular UI labels and secondary metadata |
+
+Spacing follows the 4px scale: 4, 8, 12, 16, 24, 32, 48px. Use 20px only as an intermediate control/row inset, and 64–72px for public sections. No arbitrary per-page values without a layout reason.
+
+Typography: the existing locally packaged Plus Jakarta Sans handles the product. Georgia adds a restrained editorial voice to the public headline and quotation; Noto Naskh Arabic renders the Arabic passage. No additional remote fonts. Body 16px / 1.65, form labels and supporting UI 14px, metadata 12–13px, application titles 23–26px. Public headings scale to 56px on wide screens, with deliberate line lengths. Use tabular numbers for money, dates and summary figures.
+
+## Composition and components
+
+- Dashboard: short introduction, period selector, compact summary, agenda, chart, published notes and action list. Role-specific data remains supplied by the existing service. Never display invented growth percentages or placeholder activity as real data.
+- Records: title and primary action first; quieter report downloads; search and status controls; grouped date/entity filters; table; pagination. Wide tables scroll locally instead of stretching the page. Schedules use an agenda list on phones.
+- Settings: descriptions in a narrow left column and fields in the wider right column. Group identity, contact and billing preferences. Keep existing save behavior and field names.
+- Attendance: one named roster entry per student, with aligned status and notes fields. Show loading, empty and error feedback.
+- Buttons: ink for the principal action, outlined secondary actions, quiet text controls for exports. Avoid hover movement. On phones, frequently used targets are at least 44px high.
+- Forms: visible labels, 44px controls, clear required/error feedback. Keep full-width fields where the content demands it. Do not replace browser semantics with decorative controls.
+- Dialogs: modest radius, clear title and description, visible 44px close control; Radix supplies modal focus behavior. Constrain width and height and allow internal scrolling.
+- Status: compact rectangular labels, semantic text and color. Do not style unrelated category metadata as successful completion.
+- Charts: dark teal stroke, flat restrained fill, readable axis labels, real data only. Animation is disabled for data charts.
+- Empty states explain what is absent and where records come from. Avoid ornamental illustrations or motivational filler.
+- Public offline fallback and PDFs share the refined palette. The service worker caches only the existing public allowlist; private content remains network-only.
+
+## Responsive and accessible behavior
+
+- 1024px and above: persistent 244px sidebar. Main content is bounded at 1440px.
+- Below 1024px: modal navigation drawer and four-item bottom navigation with safe-area padding.
+- Below 768px: dashboard sections and account entry stack; statistics use two columns; settings labels move above their fields.
+- Below 600px: single-column forms, spacious touch controls, compact local-scroll tables, schedule entries instead of a desktop schedule table.
+- Weekly schedule becomes a day-by-day agenda below 1200px to preserve readable event details.
+- Maintain visible focus, logical DOM order, `aria-current`, labelled controls, semantic statuses, and reduced-motion support. Prevent document overflow through layout constraints, not global `overflow-x: hidden`.
+
+## Quality assurance
+
+Use `tests/e2e/visual.spec.ts` through the isolated test harness with `VISUAL_QA=1`. It covers all registered admin modules, public/account pages, profile/settings, student detail, role dashboards and representative dialogs at six viewport widths. It checks page overflow and browser errors, plus mobile drawer focus and error/loading/empty states. The functional suite continues to cover authorization, exports, authentication, CRUD, journals, schedules and imports.
+
+PowerShell example (process environment only):
+
+```powershell
+$env:NEXT_PUBLIC_APP_URL = 'http://localhost:3100'
+npm run build
+$env:VISUAL_QA = '1'
+npm run test:e2e
+```
+
+Screenshots are test artifacts under `.local/visual/`, not production data. Review representative screenshots at every width and additional long forms/tables. A passing build alone is not visual approval. Record completed checks and remaining limitations in `docs/REDESIGN-QA.md`.

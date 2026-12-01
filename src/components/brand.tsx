@@ -18,18 +18,17 @@ export function Brand({
           width={43}
           height={43}
           alt={`Logo ${name}`}
-          className="rounded-xl object-contain"
+          className="brand-logo"
         />
       ) : (
         <span className="brand-mark">
           <BookOpen size={24} strokeWidth={1.8} />
-          <span />
         </span>
       )}
       {!compact && (
         <span>
           {name}
-          <small>RUANG TUMBUH QURANI</small>
+          <small>Ruang tumbuh Qurani</small>
         </span>
       )}
     </span>
