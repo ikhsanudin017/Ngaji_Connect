@@ -106,3 +106,7 @@ Canonical colors: `--brand: #00A6FB`, `--surface: #FFFFFF`, `--brand-link: #0068
 ## Row actions
 
 Every data table displays a consistent eye, pencil, and trash control with accessible names Lihat detail, Edit data, and Hapus data. Keep protected actions visible but disabled when the role or record state prohibits them. Confirm all removals. Archive identities/master data, cancel lessons and unpaid invoices, reject pending payments as finance, reset attendance, and only physically delete eligible relationships, holidays, incomplete tasks or draft learning records. Preserve published reports, verified payments and immutable logs. Keep role and ownership validation on the server; the icons are not authorization.
+
+## Mobile experience
+
+At widths below 600px render the shared module data as a readable record list, not a wide table. Include every displayed column, record status and the same authorized row actions as desktop. Keep action touch targets at least 44×44 CSS px. Use single-column form fields, 16px input text, wrapping controls, safe-area padding and compact calendars. At 320–359px use single-column record details and statistics. Do not hide page overflow to conceal broken layouts. Visual QA covers 320, 360, 390 and 430px phone widths, 768px tablet and 1024–1920px desktop, all accessible role modules on phones, and common dialogs. Real-device Safari/Android testing remains a separate release check.
