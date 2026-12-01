@@ -78,7 +78,7 @@ function Chart({
             formatter={(value) =>
               currency ? money(Number(value)) : String(value)
             }
-            labelStyle={{ color: "#123c51" }}
+            labelStyle={{ color: "var(--ink)" }}
             contentStyle={{
               borderRadius: 4,
               border: "1px solid var(--line)",
