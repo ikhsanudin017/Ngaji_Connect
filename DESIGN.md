@@ -95,3 +95,10 @@ Screenshots are test artifacts under `.local/visual/`, not production data. Revi
 ## Brand refresh — blue and white
 
 Canonical colors: `--brand: #00A6FB`, `--surface: #FFFFFF`, `--brand-link: #0068A8`, `--ink: #102A43`, `--accent-soft: #EAF7FF`. Background and sidebar are white; semantic statuses retain their distinct colors. Bright blue is not used as small text on white or paired with white button text. Keep existing layouts, forms and workflows.
+
+## Task-first workflows
+
+- Keep login/profile creation together by default for student, teacher and guardian registration. Preserve the existing-account option. Registration with selected relationships is atomic and server-authorized.
+- Present next-step actions on the student profile and role-specific dashboard; preselect relevant records from contextual links. Advanced relationship and system menus remain accessible in collapsible navigation groups.
+- Use checkboxes and searchable participants for recurring lessons. Journals list participants of the selected lesson, group optional notes, and default new records to draft.
+- Offer payment confirmation from the invoice and report creation from published evaluation. Keep amounts editable and retain existing verification and publishing rules. Use brand blue #00A6FB and white #FFFFFF surfaces.
