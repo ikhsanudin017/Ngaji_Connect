@@ -1606,10 +1606,10 @@ tbody tr:last-child td {
   padding: var(--space-2);
 }
 .week-event {
-  border-left: 2px solid var(--teal);
+  border-left: 2px solid var(--line-strong);
   padding: var(--space-3) 10px;
   margin-bottom: var(--space-3);
-  background: var(--accent-soft);
+  background: var(--surface);
   overflow-wrap: anywhere;
 }
 .week-event h3 {
@@ -2089,4 +2089,49 @@ tbody tr:last-child td {
   .app-shell textarea {
     font-size: var(--type-body);
   }
+}
+
+/* Phase 2: readable working surfaces and task-oriented navigation. */
+.sidebar-brand .brand { min-width: 0; }
+.nav-heading { margin-top: var(--space-4); }
+.nav-link span { min-width: 0; overflow-wrap: anywhere; }
+.user-pill { min-height: 44px; }
+.breadcrumb b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-main:focus:not(:focus-visible) { outline: none; }
+.week-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+  padding-block: var(--space-4);
+  border-block: 1px solid var(--line);
+}
+.week-toolbar-date { flex: 0 1 210px; min-width: 0; }
+.week-toolbar-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.week-toolbar-actions .button { min-width: 44px; }
+.week-day h2 small { display: block; color: var(--teal); font-size: var(--type-meta); margin-top: var(--space-1); }
+.week-event-upcoming { border-left-color: var(--teal); background: var(--accent-soft); }
+.week-event-time { font-size: var(--type-meta); font-weight: 650; color: var(--teal); font-variant-numeric: tabular-nums; }
+.week-event-title { margin-top: var(--space-2); font-weight: 650; }
+.week-event-teacher, .week-event-status { color: var(--muted); font-size: var(--type-meta); margin-top: var(--space-1); }
+.week-event-status { margin-top: var(--space-2); }
+.week-event-join { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--teal); font-size: var(--type-label); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.week-empty { font-size: var(--type-meta); padding: var(--space-3); color: var(--muted); }
+.weekly-calendar .week-day:last-child { border-bottom: 0; }
+@media (max-width: 1023px) {
+  .sidebar .nav-link { min-height: 44px; }
+  .bottom-nav a { flex: 1; min-width: 0; }
+  .bottom-nav a span { text-align: center; }
+}
+@media (max-width: 599px) {
+  .week-toolbar-date { flex-basis: 100%; }
+  .week-toolbar-actions { width: 100%; }
+  .week-toolbar-actions .button:last-child { margin-left: auto; }
+  .week-events { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .week-event { min-width: 0; }
+  .landing-nav nav { justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+  .landing-nav nav a { min-height: 44px; display: inline-flex; align-items: center; }
+  .auth-page input, .auth-page select, .auth-page textarea { font-size: var(--type-body); }
+  .dashboard-main { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
 }
