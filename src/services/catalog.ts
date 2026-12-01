@@ -496,3 +496,52 @@ export async function removeRelation(actor: Actor, key: string, id: string) {
     return { id };
   });
 }
+
+
+// One transaction: a new login, its profile and explicitly selected relationships.
+export async function registerProfile(actor: Actor, key: string, input: unknown) {
+  if (actor.role !== "SUPER_ADMIN") fail(403, "Akses admin diperlukan");
+  if (!["santri", "pengajar", "wali"].includes(key))
+    fail(400, "Jenis pendaftaran tidak tersedia");
+  const role = key === "santri" ? "SANTRI" : key === "pengajar" ? "PENGAJAR" : "ORANG_TUA";
+  const request = z.object({
+    account: userSchema.omit({ role: true, active: true }),
+    profile: z.record(z.string(), z.unknown()),
+    teacher_id: uuid.nullable().optional(),
+    parent_id: uuid.nullable().optional(),
+    student_id: uuid.nullable().optional(),
+  }).parse(input);
+  const { password, ...account } = request.account;
+  const password_hash = await hashPassword(password);
+  return getDb().transaction(async (tx) => {
+    const user = await insertRow(tx, "users", {
+      ...account, role, active: true, must_change_password: true, password_hash,
+    });
+    await audit(tx, actor.id, "CREATED", "users", String(user.id));
+    const data = schemas[key].parse({ ...request.profile, user_id: user.id }) as Record<string, unknown>;
+    if (key === "santri") data.student_code = `NC-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    const profile = await insertRow(tx, tables[key], data);
+    await audit(tx, actor.id, "CREATED", tables[key], String(profile.id));
+    if (key === "santri" && request.teacher_id) {
+      await teacherId(actor, request.teacher_id, tx);
+      const link = await insertRow(tx, "teacher_students", { teacher_id: request.teacher_id, student_id: profile.id });
+      await audit(tx, actor.id, "CREATED", "teacher_students", String(link.id));
+    }
+    if (key === "santri" && request.parent_id) {
+      const parent = (await tx.execute(sql`select p.id from parent_profiles p join users u on u.id=p.user_id where p.id=${request.parent_id} and u.active`)).rows[0];
+      if (!parent) fail(400, "Wali tidak aktif atau tidak ditemukan");
+      const link = await insertRow(tx, "parent_students", { parent_id: parent.id, student_id: profile.id });
+      await audit(tx, actor.id, "CREATED", "parent_students", String(link.id));
+    }
+    if (key !== "santri" && request.student_id) {
+      await requireStudent(actor, request.student_id, tx);
+      const table = key === "pengajar" ? "teacher_students" : "parent_students";
+      const link = await insertRow(tx, table, {
+        [key === "pengajar" ? "teacher_id" : "parent_id"]: profile.id,
+        student_id: request.student_id,
+      });
+      await audit(tx, actor.id, "CREATED", table, String(link.id));
+    }
+    return { id: profile.id, user_id: user.id };
+  });
+}
