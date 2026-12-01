@@ -198,3 +198,46 @@ export async function markOverdue(db: Executor) {
     sql`update invoices set status='JATUH_TEMPO',updated_at=now() where due_date<${jakartaDate()}::date and paid<amount-discount and status in ('BELUM_BAYAR','SEBAGIAN')`,
   );
 }
+
+
+// A financial record can be corrected only before it has been processed.
+export async function editInvoice(actor: Actor, id: string, input: unknown) {
+  requireFinance(actor);
+  const data = invoiceSchema.parse(input);
+  return getDb().transaction(async (tx) => {
+    const row = (await tx.execute(sql`select * from invoices where id=${id} for update`)).rows[0];
+    if (!row) fail(404, "Tagihan tidak ditemukan");
+    if (row.student_id !== data.student_id || row.period !== data.period)
+      fail(400, "Santri dan periode tagihan tidak dapat diganti");
+    if (Number(row.paid) !== 0 || ["LUNAS", "DIBATALKAN"].includes(String(row.status)) ||
+      (await tx.execute(sql`select id from payments where invoice_id=${id} and status in ('PENDING','VERIFIED') limit 1`)).rows.length)
+      fail(409, "Tagihan dengan pembayaran aktif atau yang telah ditutup tidak dapat diedit");
+    await tx.execute(sql`update invoices set amount=${data.amount},discount=${data.discount},due_date=${data.due_date},notes=${data.notes ?? null},status=${invoiceState(data.amount,data.discount,0,data.due_date)},updated_at=now() where id=${id}`);
+    await audit(tx, actor.id, "INVOICE_UPDATED", "invoices", id);
+    return { id };
+  });
+}
+export async function editPayment(actor: Actor, id: string, input: unknown) {
+  if (actor.role === "PENGAJAR") fail(403, "Akses keuangan diperlukan");
+  const data = paymentSchema.parse(input);
+  return getDb().transaction(async (tx) => {
+    const ref = (await tx.execute(sql`select invoice_id from payments where id=${id}`)).rows[0];
+    if (!ref) fail(404, "Pembayaran tidak ditemukan");
+    const invoice = (await tx.execute(sql`select * from invoices where id=${ref.invoice_id} for update`)).rows[0];
+    const row = (await tx.execute(sql`select * from payments where id=${id} for update`)).rows[0];
+    if (!row || !invoice) fail(404, "Pembayaran tidak ditemukan");
+    await requireStudent(actor, String(invoice.student_id), tx);
+    if (!financeRoles.includes(actor.role as (typeof financeRoles)[number]) && row.created_by !== actor.id)
+      fail(403, "Konfirmasi pembayaran bukan milik Anda");
+    if (row.status !== "PENDING" || ["LUNAS","DIBATALKAN","DIBEBASKAN"].includes(String(invoice.status)))
+      fail(409, "Pembayaran sudah diproses atau tagihan telah ditutup");
+    if (data.invoice_id !== row.invoice_id) fail(400, "Tagihan tidak dapat diganti");
+    if (data.amount > Number(invoice.amount) - Number(invoice.discount) - Number(invoice.paid))
+      fail(400, "Pembayaran melebihi sisa tagihan");
+    if (new Date(data.paid_at) > new Date(Date.now() + 5 * 60000))
+      fail(400, "Tanggal pembayaran tidak boleh di masa depan");
+    await tx.execute(sql`update payments set amount=${data.amount},paid_at=${data.paid_at},method=${data.method},reference=${data.reference},notes=${data.notes ?? null},updated_at=now() where id=${id}`);
+    await audit(tx, actor.id, "PAYMENT_UPDATED", "payments", id);
+    return { id };
+  });
+}
