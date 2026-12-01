@@ -6,8 +6,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Ruang tumbuh Qurani untuk santri dan keluarga",
     start_url: "/dashboard",
     display: "standalone",
-    background_color: "#F0FAFD",
-    theme_color: "#04DAFF",
+    background_color: "#FFFFFF",
+    theme_color: "#00A6FB",
     lang: "id",
     icons: [
       {

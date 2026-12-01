@@ -294,3 +294,17 @@ test("weekly agenda returns to the current week without getting stuck", async ({
   await expect(page.locator(".week-day")).toHaveCount(7);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 });
+
+test("brand blue and white surfaces remain consistent", async ({ page }) => {
+  for (const route of ["/", "/login"]) {
+    await page.goto(route);
+    const palette = await page.evaluate(() => {
+      const style = getComputedStyle(document.documentElement);
+      return {
+        brand: style.getPropertyValue("--brand").trim().toLowerCase(),
+        surface: style.getPropertyValue("--surface").trim().toLowerCase(),
+      };
+    });
+    expect(palette).toEqual({ brand: "#00a6fb", surface: "#ffffff" });
+  }
+});
