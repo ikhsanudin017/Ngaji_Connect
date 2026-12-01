@@ -2191,3 +2191,8 @@ tbody tr:last-child td {
   .workflow-guide { padding: var(--space-3); }
   .workflow-links > .button { flex: 1 1 auto; }
 }
+
+.participant-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: var(--space-2); max-height: 240px; overflow: auto; border: 1px solid var(--line); padding: var(--space-3); }
+.participant-options .check-field { min-height: 44px; align-items: center; overflow-wrap: anywhere; }
+.nav-advanced > summary { cursor: pointer; min-height: 32px; }
+.nav-advanced[open] > summary { color: var(--brand-link); }
