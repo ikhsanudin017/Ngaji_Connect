@@ -2196,3 +2196,20 @@ tbody tr:last-child td {
 .participant-options .check-field { min-height: 44px; align-items: center; overflow-wrap: anywhere; }
 .nav-advanced > summary { cursor: pointer; min-height: 32px; }
 .nav-advanced[open] > summary { color: var(--brand-link); }
+
+
+/* Consistent, accessible row-level actions. */
+.row-crud-actions {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+.row-crud-actions .button { width: 40px; min-width: 40px; min-height: 40px; padding: 0; }
+.row-crud-actions .button:disabled { opacity: .4; cursor: not-allowed; }
+.row-crud-actions .row-delete:not(:disabled) { color: var(--danger); }
+.row-crud-actions .row-delete:not(:disabled):hover { background: var(--danger-bg); }
+@media (max-width: 1023px) {
+  .row-crud-actions .button { width: 44px; min-width: 44px; min-height: 44px; }
+}
