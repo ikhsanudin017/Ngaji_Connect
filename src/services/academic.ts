@@ -706,3 +706,14 @@ export async function publishReport(actor: Actor, input: unknown) {
     return { id: row.id };
   });
 }
+
+
+export async function resetAttendance(actor: Actor, id: string) {
+  requireTeaching(actor);
+  const row = (await getDb().execute(sql`select session_id,student_id from attendance_records where id=${uuid.parse(id)}`)).rows[0];
+  if (!row) fail(404, "Absensi tidak ditemukan");
+  return saveAttendance(actor, {
+    session_id: row.session_id,
+    records: [{ student_id: row.student_id, status: "BELUM_DIABSEN", notes: null }],
+  });
+}
