@@ -27,3 +27,10 @@
 - For a full visual audit, set `VISUAL_QA=1` when running `npm run test:e2e`. The opt-in suite captures all modules at 1920, 1440, 1024, 768, 390 and 360px under ignored `.local/visual/`.
 - Inspect screenshots, not only test exit codes. Recheck changed layouts after fixing an observed issue.
 - Keep production deployment on the existing Vercel project. Do not change hosting, schema or environment configuration for a visual redesign.
+
+## Phase 2 regression safeguards
+
+- Preserve task-based navigation groups and existing role filtering.
+- Date controls must handle unchanged values without indefinite loading; failed requests must clear stale results and offer retry.
+- Preserve accessible profile labels, mobile drawer focus, touch targets and safe-area spacing.
+- Run the weekly agenda regression and opt-in visual audit for calendar or navigation changes.

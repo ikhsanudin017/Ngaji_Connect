@@ -276,3 +276,21 @@ test("admin reset, forced password change, and old password invalidation", async
   expect(session?.secure).toBe(true);
   expect(session?.sameSite).toBe("Lax");
 });
+
+test("weekly agenda returns to the current week without getting stuck", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 844 });
+  await login(page, "parent");
+  await page.goto("/dashboard/jadwal/mingguan");
+  await expect(page.locator(".week-day")).toHaveCount(7);
+  const current = page.getByRole("button", { name: "Minggu ini", exact: true });
+  await expect(current).toBeDisabled();
+  const initialWeek = await page.getByLabel("Pilih minggu").inputValue();
+  await page.getByLabel("Pilih minggu").fill(initialWeek);
+  await expect(page.locator(".week-day")).toHaveCount(7);
+  await page.getByRole("button", { name: "Minggu berikutnya" }).click();
+  await expect(page.locator(".week-day")).toHaveCount(7);
+  await current.click();
+  await expect(current).toBeDisabled();
+  await expect(page.locator(".week-day")).toHaveCount(7);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+});
