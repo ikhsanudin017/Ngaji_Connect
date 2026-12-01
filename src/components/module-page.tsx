@@ -119,24 +119,47 @@ function FormEditor({
   moduleKey,
   initial,
   ruleId,
+  defaults,
+  createAccount = false,
   onSaved,
   onCancel,
 }: {
   moduleKey: string;
   initial: Row | null;
   ruleId?: string;
+  defaults?: Row;
+  createAccount?: boolean;
   onSaved: () => void;
   onCancel: () => void;
 }) {
   const meta = modules[moduleKey];
+  const fields = useMemo<Field[]>(() => {
+    if (!createAccount) return meta.fields;
+    const account: Field[] = [
+      { key: "account_name", label: "Nama lengkap", required: true },
+      { key: "account_username", label: "Username untuk login", required: true, hint: "3–50 karakter: huruf, angka, titik, garis bawah atau strip." },
+      { key: "account_password", label: "Password sementara", type: "password", required: true, hint: "Minimal 12 karakter. Wajib diganti pada login pertama." },
+      { key: "account_email", label: "Email (opsional)", type: "email" },
+    ];
+    const relations: Field[] = moduleKey === "santri"
+      ? [
+          { key: "teacher_id", label: "Pengajar pembimbing (opsional)", type: "select", source: "pengajar" },
+          { key: "parent_id", label: "Akun wali yang sudah terdaftar (opsional)", type: "select", source: "wali", hint: "Boleh dikosongkan. Akun wali bisa dibuat sesudahnya." },
+        ]
+      : [{ key: "student_id", label: "Hubungkan ke santri (opsional)", type: "select", source: "santri" }];
+    if (moduleKey !== "santri") account.push({ key: "account_whatsapp", label: "Nomor WhatsApp" });
+    return [...account, ...meta.fields.filter((f) => f.key !== "user_id"), ...relations];
+  }, [createAccount, meta, moduleKey]);
   const [paymentRequestId] = useState(() => crypto.randomUUID());
   const [options, setOptions] = useState<Record<string, Row[]>>({}),
     [loading, setLoading] = useState(true),
     [error, setError] = useState("");
   const initialValues: Row = Object.fromEntries(
-    meta.fields.map((f) => [
+    fields.map((f) => [
       f.key,
-      initial?.[f.key] ??
+      initial?.[f.key] ?? defaults?.[f.key] ??
+        (!initial && f.key === "start_date" ? jakartaDate() : undefined) ??
+        (!initial && moduleKey === "santri" && f.key === "status" ? "AKTIF" : undefined) ??
         f.default ??
         (f.type === "checkbox"
           ? false
@@ -156,13 +179,14 @@ function FormEditor({
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { isSubmitting },
   } = useForm<Row>({ defaultValues: initialValues });
   const reading = watch("reading_type");
   useEffect(() => {
     let alive = true;
     const sources = [
-      ...new Set(meta.fields.map((f) => f.source).filter(Boolean)),
+      ...new Set(fields.map((f) => f.source).filter(Boolean)),
     ] as string[];
     Promise.all(
       sources.map(
@@ -185,7 +209,7 @@ function FormEditor({
     return () => {
       alive = false;
     };
-  }, [meta]);
+  }, [fields]);
   function renderField(field: Field) {
     if (
       moduleKey === "pengguna" &&
@@ -204,6 +228,24 @@ function FormEditor({
         !["QURAN", "TAHFIDZ"].includes(String(reading))
       )
         return null;
+    }
+    if (field.key === "weekdays") {
+      const selected = (watch(field.key) as (string | number)[] | undefined) ?? [];
+      return (
+        <fieldset key={field.key} className="field full">
+          <legend>Hari mengaji (pilih satu atau lebih) *</legend>
+          <div className="weekday-options">
+            {field.options?.map((option) => {
+              const [value, label] = option.split("|");
+              const checked = selected.map(String).includes(value);
+              return <label key={value} className="check-field">
+                <input type="checkbox" checked={checked} onChange={() => setValue(field.key, checked ? selected.filter((v) => String(v) !== value) : [...selected, value])} />
+                <span>{label}</span>
+              </label>;
+            })}
+          </div>
+        </fieldset>
+      );
     }
     const full = ["textarea", "multiselect", "json"].includes(field.type ?? "");
     if (field.type === "checkbox")
@@ -322,7 +364,7 @@ function FormEditor({
       onSubmit={handleSubmit(async (values) => {
         setError("");
         const data: Row = { ...values };
-        for (const field of meta.fields) {
+        for (const field of fields) {
           const v = data[field.key];
           if (field.type === "number")
             data[field.key] = v === "" ? null : Number(v);
@@ -346,7 +388,13 @@ function FormEditor({
             .filter(Boolean);
         if (moduleKey === "pembayaran") data.idempotency_key = paymentRequestId;
         try {
-          await api(
+          if (createAccount) {
+            await api(`/api/data/${moduleKey}?register=1`, "POST", {
+              account: { name: data.account_name, username: data.account_username, password: data.account_password, email: data.account_email, whatsapp: data.account_whatsapp },
+              profile: Object.fromEntries(meta.fields.filter((f) => f.key !== "user_id").map((f) => [f.key, data[f.key]])),
+              teacher_id: data.teacher_id, parent_id: data.parent_id, student_id: data.student_id,
+            });
+          } else await api(
             ruleId ? `/api/schedule-rules/${ruleId}` : `/api/data/${moduleKey}`,
             initial ? "PATCH" : "POST",
             initial && !ruleId ? { id: initial.id, data } : data,
@@ -361,7 +409,16 @@ function FormEditor({
       {loading ? (
         <div className="skeleton mt-6" />
       ) : (
-        <div className="form-grid">{meta.fields.map(renderField)}</div>
+        createAccount ? (
+          <>
+            <h3 className="form-section-title">1. Identitas & akun login</h3>
+            <div className="form-grid">{fields.filter((f) => f.key.startsWith("account_")).map(renderField)}</div>
+            <h3 className="form-section-title">2. Profil {moduleKey === "wali" ? "orang tua / wali" : moduleKey}</h3>
+            <div className="form-grid">{fields.filter((f) => !f.key.startsWith("account_") && !["teacher_id", "parent_id", "student_id"].includes(f.key)).map(renderField)}</div>
+            <h3 className="form-section-title">3. Hubungkan pengguna (opsional)</h3>
+            <div className="form-grid">{fields.filter((f) => ["teacher_id", "parent_id", "student_id"].includes(f.key)).map(renderField)}</div>
+          </>
+        ) : <div className="form-grid">{fields.map(renderField)}</div>
       )}
       {error && (
         <p role="alert" className="form-error mt-5">
@@ -378,7 +435,7 @@ function FormEditor({
           ) : (
             <Check size={17} />
           )}
-          Simpan {moduleKey === "jurnal" ? "catatan" : "data"}
+          {createAccount ? "Daftarkan & buat akun" : `Simpan ${moduleKey === "jurnal" ? "catatan" : "data"}`}
         </Button>
       </div>
     </form>
@@ -388,10 +445,14 @@ export function ModulePage({
   moduleKey,
   actor,
   studentId,
+  openCreate = false,
+  preset,
 }: {
   moduleKey: string;
   actor: Actor;
   studentId?: string;
+  openCreate?: boolean;
+  preset?: Row;
 }) {
   const meta = modules[moduleKey];
   const [result, setResult] = useState<{
@@ -409,7 +470,7 @@ export function ModulePage({
     [toDate, setToDate] = useState(""),
     [refresh, setRefresh] = useState(0),
     [form, setForm] = useState<{ initial: Row | null; ruleId?: string } | null>(
-      null,
+      openCreate && meta.write.includes(actor.role) ? { initial: null } : null,
     ),
     [detail, setDetail] = useState<Row | null>(null),
     [confirmation, setConfirmation] = useState<Confirmation | null>(null),
@@ -424,7 +485,9 @@ export function ModulePage({
     {},
   );
   const [filterOptions, setFilterOptions] = useState<Record<string, Row[]>>({});
+  const [existingAccount, setExistingAccount] = useState(false);
   const canWrite = meta.write.includes(actor.role);
+  const combinedProfile = ["santri", "pengajar", "wali"].includes(moduleKey);
   const finance = ["SUPER_ADMIN", "BENDAHARA"].includes(actor.role);
   const teaching = ["SUPER_ADMIN", "PENGAJAR"].includes(actor.role);
   const filterSources = useMemo(
@@ -879,10 +942,11 @@ export function ModulePage({
             </Button>
           )}
           {canWrite && (
-            <Button onClick={() => setForm({ initial: null })}>
+            <Button onClick={() => { setExistingAccount(false); setForm({ initial: null }); }}>
               <Plus size={17} />
               {moduleKey === "jurnal"
                 ? "Isi jurnal"
+                : combinedProfile ? (moduleKey === "santri" ? "Daftarkan santri" : moduleKey === "pengajar" ? "Daftarkan pengajar" : "Daftarkan wali")
                 : moduleKey === "pembayaran"
                   ? "Konfirmasi pembayaran"
                   : `Tambah ${moduleKey === "relasi-wali" || moduleKey === "relasi-pengajar" ? "hubungan" : "data"}`}
@@ -1288,12 +1352,20 @@ export function ModulePage({
             : meta.description
         }
       >
+        {form && combinedProfile && !form.initial && (
+          <div className="info-banner mt-4">
+            <span>{existingAccount ? "Gunakan akun yang sudah dibuat sebelumnya." : "Isi data sekali saja. Akun login dan profil dibuat bersamaan."}</span>
+            <Button type="button" variant="outline" size="sm" onClick={() => setExistingAccount(!existingAccount)}>{existingAccount ? "Buat akun baru" : "Gunakan akun lama"}</Button>
+          </div>
+        )}
         {form && (
           <FormEditor
-            key={String(form.initial?.id ?? "new")}
+            key={`${String(form.initial?.id ?? "new")}-${existingAccount}`}
             moduleKey={moduleKey}
             initial={form.initial}
             ruleId={form.ruleId}
+            defaults={form.initial ? undefined : preset ?? (studentId ? { student_id: studentId, student_ids: [studentId] } : undefined)}
+            createAccount={combinedProfile && !form.initial && !existingAccount}
             onCancel={() => setForm(null)}
             onSaved={() => {
               setForm(null);
