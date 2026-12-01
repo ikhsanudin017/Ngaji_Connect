@@ -21,6 +21,7 @@ import {
   Check,
   Eye,
   Pencil,
+  Trash2,
   ChevronLeft,
   ChevronRight,
   LoaderCircle,
@@ -158,7 +159,7 @@ function FormEditor({
   const initialValues: Row = Object.fromEntries(
     fields.map((f) => [
       f.key,
-      initial?.[f.key] ?? defaults?.[f.key] ??
+      (initial && f.type === "datetime-local" && initial[f.key] ? new Date(Date.parse(String(initial[f.key])) + 7 * 3600000).toISOString().slice(0, 16) : initial?.[f.key]) ?? defaults?.[f.key] ??
         (!initial && f.key === "start_date" ? jakartaDate() : undefined) ??
         (!initial && moduleKey === "santri" && f.key === "status" ? "AKTIF" : undefined) ??
         (!initial && moduleKey === "jurnal" && f.key === "status" ? "DRAFT" : undefined) ??
@@ -449,7 +450,7 @@ function FormEditor({
             .split(",")
             .map((s) => s.trim())
             .filter(Boolean);
-        if (moduleKey === "pembayaran") data.idempotency_key = paymentRequestId;
+        if (moduleKey === "pembayaran") data.idempotency_key = initial?.idempotency_key ?? paymentRequestId;
         try {
           let savedId: string | undefined;
           if (createAccount) {
@@ -684,6 +685,61 @@ export function ModulePage({
             jakartaDate(new Date(String(r.starts_at))) === jakartaDate(day),
         )
       : result.rows;
+  const relations = ["relasi-wali", "relasi-pengajar", "anggota-kelas", "pengajar-kelas"];
+  const archiveModules = ["pengguna", "santri", "pengajar", "wali", "program", "paket", "kelas", "rekening", "template"];
+  function canEditRow(row: Row) {
+    if (moduleKey === "absensi") return teaching;
+    if (!canWrite) return false;
+    if (moduleKey === "jadwal") return ["TERJADWAL", "BERLANGSUNG"].includes(String(row.status));
+    if (moduleKey === "rapor") return row.status === "DRAFT";
+    if (moduleKey === "tagihan") return Number(row.paid) === 0 && !["LUNAS", "DIBATALKAN"].includes(String(row.status));
+    if (moduleKey === "pembayaran") return row.status === "PENDING" && (finance || row.created_by === actor.id);
+    return Boolean(meta.editable);
+  }
+  function canRemoveRow(row: Row) {
+    if (!canWrite) return false;
+    if (moduleKey === "pengguna") return row.id !== actor.id && row.active === true;
+    if (moduleKey === "santri") return row.status !== "NONAKTIF";
+    if (moduleKey === "template") return row.enabled === true;
+    if (archiveModules.includes(moduleKey)) return row.active === true;
+    if (relations.includes(moduleKey) || moduleKey === "hari-libur") return true;
+    if (moduleKey === "jadwal") return ["TERJADWAL", "BERLANGSUNG"].includes(String(row.status));
+    if (moduleKey === "tagihan") return Number(row.paid) === 0 && !["LUNAS", "DIBATALKAN"].includes(String(row.status));
+    if (moduleKey === "pembayaran") return finance && row.status === "PENDING";
+    if (["jurnal", "evaluasi", "rapor"].includes(moduleKey)) return row.status === "DRAFT";
+    return moduleKey === "tugas" && !row.completed;
+  }
+  function editRow(row: Row) {
+    if (moduleKey === "absensi") {
+      setAttendanceLesson(String(row.session_id));
+      return;
+    }
+    if (moduleKey === "jadwal") {
+      confirm(
+        "Ubah waktu pertemuan",
+        "Pertemuan pengganti dibuat dengan tetap menyimpan riwayat sebelumnya.",
+        (f) => api("/api/actions/lesson", "POST", {
+          id: row.id, action: "RESCHEDULE",
+          starts_at: new Date(`${f.get("starts_at")}:00+07:00`).toISOString(),
+          ends_at: new Date(`${f.get("ends_at")}:00+07:00`).toISOString(),
+        }), "reschedule",
+      );
+      return;
+    }
+    setForm({ initial: row });
+  }
+  function removeRow(row: Row) {
+    const archive = archiveModules.includes(moduleKey);
+    const cancel = ["jadwal", "tagihan"].includes(moduleKey);
+    const reject = moduleKey === "pembayaran";
+    const title = archive ? "Arsipkan data?" : cancel ? "Batalkan data?" : reject ? "Tolak konfirmasi pembayaran?" : "Hapus data?";
+    const description = archive ? "Data dinonaktifkan dan riwayat tetap tersimpan. Akun terkait tidak dapat login jika dinonaktifkan."
+      : cancel ? "Data dibatalkan, tetapi riwayat tetap disimpan."
+      : reject ? "Konfirmasi ditolak. Saldo tagihan tidak berubah."
+      : relations.includes(moduleKey) ? "Hubungan dihapus dan hak akses yang berasal dari hubungan ini dicabut."
+      : "Data ini akan dihapus. Pastikan data yang dipilih sudah benar.";
+    confirm(title, description, () => api(`/api/data/${moduleKey}`, "DELETE", { id: row.id }));
+  }
   const columns: ColumnDef<Row>[] = [
     ...meta.columns.map((key) => ({
       accessorKey: key,
@@ -707,24 +763,17 @@ export function ModulePage({
       header: "Tindakan",
       cell: ({ row: { original: r } }) => (
         <div className="table-actions">
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label="Lihat detail"
-            onClick={() => setDetail(r)}
-          >
-            <Eye size={16} />
-          </Button>
-          {canWrite && meta.editable && (
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-label="Edit data"
-              onClick={() => setForm({ initial: r })}
-            >
-              <Pencil size={15} />
+          <div className="row-crud-actions" role="group" aria-label="Lihat, edit dan hapus">
+            <Button size="icon" variant="ghost" title="Lihat detail" aria-label="Lihat detail" onClick={() => setDetail(r)}>
+              <Eye size={16} />
             </Button>
-          )}
+            <Button size="icon" variant="ghost" title={canEditRow(r) ? "Edit data" : "Data terkunci atau akses terbatas"} aria-label="Edit data" disabled={!canEditRow(r)} onClick={() => editRow(r)}>
+              <Pencil size={16} />
+            </Button>
+            <Button size="icon" variant="ghost" className="row-delete" title={canRemoveRow(r) ? (archiveModules.includes(moduleKey) ? "Hapus / arsipkan" : "Hapus / batalkan") : "Riwayat dilindungi atau akses terbatas"} aria-label="Hapus data" disabled={!canRemoveRow(r)} onClick={() => removeRow(r)}>
+              <Trash2 size={16} />
+            </Button>
+          </div>
           {moduleKey === "jadwal" &&
             teaching &&
             !["DIBATALKAN", "DIJADWALKAN_ULANG"].includes(String(r.status)) && (
@@ -1005,27 +1054,7 @@ export function ModulePage({
               </Button>
             </>
           )}
-          {[
-            "relasi-wali",
-            "relasi-pengajar",
-            "anggota-kelas",
-            "pengajar-kelas",
-          ].includes(moduleKey) &&
-            canWrite && (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() =>
-                  confirm(
-                    "Hapus hubungan?",
-                    "Hak akses yang berasal dari hubungan ini akan dicabut.",
-                    () => api(`/api/data/${moduleKey}`, "DELETE", { id: r.id }),
-                  )
-                }
-              >
-                Hapus hubungan
-              </Button>
-            )}
+
         </div>
       ),
     },
