@@ -305,7 +305,8 @@ test("brand blue and white surfaces remain consistent", async ({ page }) => {
         surface: style.getPropertyValue("--surface").trim().toLowerCase(),
       };
     });
-    expect(palette).toEqual({ brand: "#00a6fb", surface: "#ffffff" });
+    expect(palette.brand).toBe("#00a6fb");
+    expect(["#fff", "#ffffff"]).toContain(palette.surface);
   }
 });
 
