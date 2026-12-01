@@ -30,12 +30,12 @@ Opsional, untuk membuat daftar program umum pada database development: set `SEED
 ## Alur penggunaan
 
 1. Admin mengisi **Pengaturan lembaga**, membuat **Program**, **Paket**, dan **Rekening**.
-2. Buat akun dengan peran yang sesuai, kemudian buat profil **Pengajar**, **Orang tua & wali**, dan **Santri** menggunakan akun tersebut.
-3. Hubungkan wali dengan anak melalui **Hubungan wali** dan guru dengan santri melalui **Santri binaan**. Untuk kelas, atur **Anggota kelas** dan **Pengajar kelas**.
+2. Dari dashboard **Mulai dari sini**, daftarkan pengajar, santri, dan wali. Form pendaftaran default membuat akun login dan profil sekaligus; gunakan opsi akun lama jika akun sudah tersedia. Password sementara tetap wajib diganti saat pertama masuk.
+3. Saat mendaftarkan santri, pilih pengajar/wali yang sudah ada bila diperlukan. Dari profil santri, lanjutkan ke daftar wali baru, penugasan, jadwal atau tagihan dengan santri terpilih. Hubungan tambahan tetap tersedia di **Hubungan & penugasan**. Untuk kelas, atur **Anggota kelas** dan **Pengajar kelas**.
 4. Buat jadwal dengan peserta, periode, hari mingguan, waktu WIB, serta tautan Google Meet/Zoom/Teams. Hari libur dilewati saat generate. Pertemuan tersimpan sebagai occurrence terpisah.
-5. Pengajar membuka **Jurnal mengaji**, memilih pertemuan dan santri, lalu mengisi absensi, bacaan, penilaian, latihan, dan target dalam satu formulir.
+5. Pengajar membuka **Jadwal mengaji → Isi jurnal**, memilih peserta pertemuan, lalu mengisi absensi, bacaan, penilaian, latihan, dan target dalam satu formulir. Catatan draft belum terlihat oleh santri/wali.
 6. Buat **Evaluasi** draft; publikasikan agar santri/wali dapat melihat. Buat **Rapor** dari evaluasi. PDF terbit memakai snapshot dan tidak ikut berubah setelah jurnal/evaluasi diedit.
-7. Admin/bendahara membuat **Tagihan SPP** individual atau bulanan. Santri/wali mengirim konfirmasi **Pembayaran**; bendahara memverifikasi setelah mengecek penerimaan dana. Konfirmasi sendiri tidak mengubah saldo tagihan.
+7. Admin/bendahara membuat **Tagihan SPP** individual atau bulanan. Santri/wali membuka **Tagihan SPP → Konfirmasi bayar**; bendahara memverifikasi setelah mengecek penerimaan dana. Konfirmasi sendiri tidak mengubah saldo tagihan.
 8. Pengguna menyimpan persetujuan WhatsApp melalui **Profil saya**. Admin mengaktifkan template yang telah disetujui Meta. Cron menghasilkan antrean dan memprosesnya.
 
 Jadwal menyediakan tampilan **Mingguan**, kalender tanggal, dan daftar. **Ubah pola** mengganti hanya pertemuan terjadwal mulai tanggal efektif (paling cepat besok); histori sebelumnya dipertahankan. Jurnal dapat diedit dengan skor dan absensi sebelumnya terisi. Filter tanggal serta pengajar/program/kelas pada modul akademik juga diterapkan saat export. Admin dapat melihat hasil cron di **Log otomatisasi**.
