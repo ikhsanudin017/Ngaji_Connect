@@ -26,7 +26,9 @@ export function WeeklySchedule() {
   const [week, setWeek] = useState(() => monday(jakartaDate())),
     [lessons, setLessons] = useState<Lesson[]>([]),
     [loading, setLoading] = useState(true),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [failed, setFailed] = useState(false),
+    [revision, setRevision] = useState(0);
   useEffect(() => {
     let live = true;
     api(
@@ -35,6 +37,7 @@ export function WeeklySchedule() {
       .then((data) => {
         if (live) {
           setLessons(data.rows);
+          setFailed(false);
           setLoading(false);
           setError(
             data.total > data.rows.length
@@ -45,6 +48,8 @@ export function WeeklySchedule() {
       })
       .catch((e) => {
         if (live) {
+          setLessons([]);
+          setFailed(true);
           setError(e.message);
           setLoading(false);
         }
@@ -52,10 +57,20 @@ export function WeeklySchedule() {
     return () => {
       live = false;
     };
-  }, [week]);
-  const changeWeek = (next: string) => {
+  }, [week, revision]);
+  const startLoading = () => {
     setLoading(true);
+    setError("");
+    setFailed(false);
+  };
+  const changeWeek = (next: string) => {
+    if (next === week) return;
+    startLoading();
     setWeek(next);
+  };
+  const retry = () => {
+    startLoading();
+    setRevision((value) => value + 1);
   };
   const days = Array.from({ length: 7 }, (_, i) => shift(week, i));
   const active = lessons.filter(
@@ -74,7 +89,20 @@ export function WeeklySchedule() {
           <Link href="/dashboard/jadwal">Daftar & pengelolaan</Link>
         </Button>
       </div>
-      <div className="flex flex-wrap gap-3 mb-5 items-center">
+      <div className="week-toolbar" role="group" aria-label="Navigasi minggu">
+        <div className="week-toolbar-date">
+          <label className="field">
+            <span>Pilih minggu</span>
+            <input
+              type="date"
+              value={week}
+              onChange={(e) => {
+                if (e.target.value) changeWeek(monday(e.target.value));
+              }}
+            />
+          </label>
+        </div>
+        <div className="week-toolbar-actions">
         <Button
           variant="outline"
           aria-label="Minggu sebelumnya"
@@ -82,16 +110,6 @@ export function WeeklySchedule() {
         >
           <ChevronLeft size={16} />
         </Button>
-        <label className="field">
-          <span>Pilih minggu</span>
-          <input
-            type="date"
-            value={week}
-            onChange={(e) => {
-              if (e.target.value) changeWeek(monday(e.target.value));
-            }}
-          />
-        </label>
         <Button
           variant="outline"
           aria-label="Minggu berikutnya"
@@ -102,19 +120,24 @@ export function WeeklySchedule() {
         <Button
           variant="ghost"
           onClick={() => changeWeek(monday(jakartaDate()))}
+          disabled={week === monday(jakartaDate())}
         >
           Minggu ini
         </Button>
+        </div>
       </div>
       {error && (
-        <p className="status-error mb-4" role="alert">
-          {error}
-        </p>
+        <div className="status-error mb-4" role="alert">
+          <p>{error}</p>
+          {failed && <Button variant="outline" onClick={retry}>Coba lagi</Button>}
+        </div>
       )}
       {loading ? (
-        <div className="skeleton h-72" />
-      ) : (
-        <div className="weekly-calendar card">
+        <div role="status" aria-label="Memuat jadwal mingguan">
+          <div className="skeleton large" aria-hidden="true" />
+        </div>
+      ) : failed ? null : (
+        <div className="weekly-calendar card" aria-label="Agenda mingguan">
           {days.map((day) => {
             const start = Date.parse(`${day}T00:00:00+07:00`),
               end = start + 86400000;
@@ -127,28 +150,32 @@ export function WeeklySchedule() {
               .sort(
                 (a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at),
               );
+            const today = day === jakartaDate();
             return (
               <section className="week-day" key={day}>
-                <h2 className={day === jakartaDate() ? "week-today" : ""}>
+                <h2 className={today ? "week-today" : ""}>
+                  <span>
                   {new Date(start).toLocaleDateString("id-ID", {
                     weekday: "long",
                     day: "numeric",
                     month: "short",
                     timeZone: "Asia/Jakarta",
                   })}
+                  </span>
+                  {today && <small>Hari ini</small>}
                 </h2>
                 <div className="week-events">
                   {entries.length ? (
                     entries.map((l) => (
-                      <article className="week-event" key={l.id}>
-                        <div className="font-semibold text-cyan-800 text-sm">
+                      <article className={`week-event ${l.status === "TERJADWAL" ? "week-event-upcoming" : ""}`} key={l.id}>
+                        <div className="week-event-time">
                           {timeLabel(l.starts_at)}–{timeLabel(l.ends_at)} WIB
                         </div>
-                        <h3 className="font-semibold mt-2">{l.program_name}</h3>
-                        <p className="text-sm text-slate-500 mt-1">
+                        <h3 className="week-event-title">{l.program_name}</h3>
+                        <p className="week-event-teacher">
                           {l.teacher_name}
                         </p>
-                        <p className="text-sm text-slate-500 mt-2">
+                        <p className="week-event-status">
                           {l.status.replaceAll("_", " ")}
                         </p>
                         {l.status === "TERJADWAL" && (
@@ -156,7 +183,7 @@ export function WeeklySchedule() {
                             href={l.meeting_url}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex gap-1 items-center mt-3 text-sm font-semibold text-cyan-700"
+                            className="week-event-join"
                           >
                             Gabung <ExternalLink size={12} />
                           </a>
@@ -164,7 +191,7 @@ export function WeeklySchedule() {
                       </article>
                     ))
                   ) : (
-                    <p className="text-sm text-slate-600 p-4">
+                    <p className="week-empty">
                       Tidak ada pertemuan
                     </p>
                   )}
