@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   useReactTable,
@@ -129,7 +130,7 @@ function FormEditor({
   ruleId?: string;
   defaults?: Row;
   createAccount?: boolean;
-  onSaved: () => void;
+  onSaved: (id?: string) => void;
   onCancel: () => void;
 }) {
   const meta = modules[moduleKey];
@@ -160,6 +161,7 @@ function FormEditor({
       initial?.[f.key] ?? defaults?.[f.key] ??
         (!initial && f.key === "start_date" ? jakartaDate() : undefined) ??
         (!initial && moduleKey === "santri" && f.key === "status" ? "AKTIF" : undefined) ??
+        (!initial && moduleKey === "jurnal" && f.key === "status" ? "DRAFT" : undefined) ??
         f.default ??
         (f.type === "checkbox"
           ? false
@@ -183,6 +185,18 @@ function FormEditor({
     formState: { isSubmitting },
   } = useForm<Row>({ defaultValues: initialValues });
   const reading = watch("reading_type");
+  const sessionId = watch("session_id");
+  const [roster, setRoster] = useState<{ session: string; rows: Row[]; error?: string } | null>(null);
+  useEffect(() => {
+    if (moduleKey !== "jurnal" || initial || !sessionId) return;
+    let live = true;
+    api(`/api/lessons/${sessionId}`).then((result) => {
+      if (live) setRoster({ session: String(sessionId), rows: result.rows as Row[] });
+    }).catch(() => {
+      if (live) setRoster({ session: String(sessionId), rows: [], error: "Peserta belum dapat dimuat. Pilih ulang pertemuan." });
+    });
+    return () => { live = false; };
+  }, [moduleKey, initial, sessionId]);
   useEffect(() => {
     let alive = true;
     const sources = [
@@ -247,6 +261,7 @@ function FormEditor({
         </fieldset>
       );
     }
+    const journalStudent = moduleKey === "jurnal" && !initial && field.key === "student_id";
     const full = ["textarea", "multiselect", "json"].includes(field.type ?? "");
     if (field.type === "checkbox")
       return (
@@ -301,7 +316,8 @@ function FormEditor({
           <select
             multiple={field.type === "multiselect"}
             required={field.required}
-            {...register(field.key)}
+            disabled={journalStudent && (!sessionId || roster?.session !== String(sessionId) || Boolean(roster?.error))}
+            {...register(field.key, { onChange: () => { if (moduleKey === "jurnal" && !initial && field.key === "session_id") setValue("student_id", ""); } })}
           >
             {field.type !== "multiselect" && (
               <option value="">Pilih {field.label.toLowerCase()}</option>
@@ -315,7 +331,7 @@ function FormEditor({
               );
             })}
             {field.source &&
-              options[field.source]?.map((row) => (
+              (journalStudent ? (roster?.session === String(sessionId) ? roster.rows.map((row) => ({ ...row, id: row.student_id })) : []) : options[field.source])?.map((row) => (
                 <option value={String(row.id)} key={String(row.id)}>
                   {String(
                     row.name ??
@@ -349,6 +365,7 @@ function FormEditor({
             }
           />
         )}
+        {journalStudent && <small>{!sessionId ? "Pilih pertemuan terlebih dahulu." : roster?.session !== String(sessionId) ? "Memuat peserta…" : roster.error ?? "Hanya peserta pertemuan ini yang ditampilkan."}</small>}
         {field.hint && <small>{field.hint}</small>}
         {field.type === "multiselect" && (
           <small>
@@ -388,19 +405,21 @@ function FormEditor({
             .filter(Boolean);
         if (moduleKey === "pembayaran") data.idempotency_key = paymentRequestId;
         try {
+          let savedId: string | undefined;
           if (createAccount) {
-            await api(`/api/data/${moduleKey}?register=1`, "POST", {
+            const result = await api(`/api/data/${moduleKey}?register=1`, "POST", {
               account: { name: data.account_name, username: data.account_username, password: data.account_password, email: data.account_email, whatsapp: data.account_whatsapp },
               profile: Object.fromEntries(meta.fields.filter((f) => f.key !== "user_id").map((f) => [f.key, data[f.key]])),
               teacher_id: data.teacher_id, parent_id: data.parent_id, student_id: data.student_id,
             });
+            savedId = String(result.id);
           } else await api(
             ruleId ? `/api/schedule-rules/${ruleId}` : `/api/data/${moduleKey}`,
             initial ? "PATCH" : "POST",
             initial && !ruleId ? { id: initial.id, data } : data,
           );
           toast.success("Data berhasil disimpan");
-          onSaved();
+          onSaved(savedId);
         } catch (e) {
           setError(e instanceof Error ? e.message : "Gagal menyimpan");
         }
@@ -418,6 +437,20 @@ function FormEditor({
             <h3 className="form-section-title">3. Hubungkan pengguna (opsional)</h3>
             <div className="form-grid">{fields.filter((f) => ["teacher_id", "parent_id", "student_id"].includes(f.key)).map(renderField)}</div>
           </>
+        ) : moduleKey === "jurnal" ? (
+          <>
+            <h3 className="form-section-title">1. Pertemuan & kehadiran</h3>
+            <div className="form-grid">{fields.filter((f) => ["session_id", "student_id", "attendance", "attendance_notes"].includes(f.key)).map(renderField)}</div>
+            <h3 className="form-section-title">2. Bacaan & perkembangan</h3>
+            <div className="form-grid">{fields.filter((f) => ["material", "reading_type", "iqra_volume", "page_start", "page_end", "surah", "juz", "ayah_start", "ayah_end", "last_reading", "category"].includes(f.key)).map(renderField)}</div>
+            <details className="workflow-extra" open={initial ? true : undefined}>
+              <summary>Catatan tambahan & penilaian (opsional)</summary>
+              <div className="form-grid">{fields.filter((f) => ["memorization", "tajwid", "mistakes", "improvement", "homework", "next_target", "scores"].includes(f.key)).map(renderField)}</div>
+            </details>
+            <h3 className="form-section-title">3. Simpan catatan</h3>
+            <p className="text-sm">Draft hanya terlihat oleh pengelola dan pengajar. Published dapat dilihat santri dan wali.</p>
+            <div className="form-grid">{fields.filter((f) => f.key === "status").map(renderField)}</div>
+          </>
         ) : <div className="form-grid">{fields.map(renderField)}</div>
       )}
       {error && (
@@ -429,7 +462,7 @@ function FormEditor({
         <Button variant="outline" type="button" onClick={onCancel}>
           Batal
         </Button>
-        <Button type="submit" disabled={loading || isSubmitting}>
+        <Button type="submit" disabled={loading || isSubmitting || (moduleKey === "jurnal" && !initial && (!sessionId || roster?.session !== String(sessionId) || Boolean(roster?.error)))}>
           {isSubmitting ? (
             <LoaderCircle size={17} className="animate-spin" />
           ) : (
@@ -455,6 +488,7 @@ export function ModulePage({
   preset?: Row;
 }) {
   const meta = modules[moduleKey];
+  const router = useRouter();
   const [result, setResult] = useState<{
       rows: Row[];
       total: number;
@@ -1410,9 +1444,10 @@ export function ModulePage({
             defaults={form.initial ? undefined : preset ?? (studentId ? { student_id: studentId, student_ids: [studentId] } : undefined)}
             createAccount={combinedProfile && !form.initial && !existingAccount}
             onCancel={() => setForm(null)}
-            onSaved={() => {
+            onSaved={(id) => {
               setForm(null);
               reload();
+              if (id && moduleKey === "santri") router.push(`/dashboard/santri/${id}`);
             }}
           />
         )}
