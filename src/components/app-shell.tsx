@@ -55,11 +55,16 @@ const groups = [
     ],
   },
   {
-    label: "Administrasi",
+    label: "Keuangan",
     items: [
       ["tagihan", "Tagihan SPP", Wallet],
       ["pembayaran", "Pembayaran", CreditCard],
       ["rekening", "Rekening", CreditCard],
+    ],
+  },
+  {
+    label: "Program & kelas",
+    items: [
       ["program", "Program belajar", BookOpen],
       ["paket", "Paket mengaji", Layers],
       ["kelas", "Kelas", School],
@@ -142,7 +147,9 @@ export function AppShell({
   }, [open, mobileViewport]);
   const moduleKey = pathname.split("/")[2] ?? "";
   const title =
-    modules[moduleKey]?.title ??
+    pathname === "/dashboard/jadwal/mingguan"
+      ? "Jadwal mingguan"
+      : modules[moduleKey]?.title ??
     (moduleKey === "pengaturan"
       ? "Pengaturan lembaga"
       : moduleKey === "profil"
@@ -171,11 +178,12 @@ export function AppShell({
         ] as const);
   return (
     <div className="app-shell">
-      <a href="#main" className="skip-link">
+      <a href="#main" className="skip-link" inert={mobileViewport && open}>
         Lewati ke konten
       </a>
       <button
         aria-label="Tutup navigasi"
+        tabIndex={-1}
         className={`mobile-overlay ${open ? "open" : ""}`}
         onClick={() => setOpen(false)}
       />
@@ -229,6 +237,7 @@ export function AppShell({
             <Link
               className={`nav-link ${moduleKey === "pengaturan" ? "active" : ""}`}
               href="/dashboard/pengaturan"
+              aria-current={moduleKey === "pengaturan" ? "page" : undefined}
               onClick={() => setOpen(false)}
             >
               <Settings />
@@ -238,6 +247,7 @@ export function AppShell({
           <Link
             className={`nav-link ${moduleKey === "profil" ? "active" : ""}`}
             href="/dashboard/profil"
+            aria-current={moduleKey === "profil" ? "page" : undefined}
             onClick={() => setOpen(false)}
           >
             <UserRound />
@@ -283,8 +293,12 @@ export function AppShell({
               <CalendarDays size={15} />
               {dateLabel(new Date())}
             </span>
-            <Link href="/dashboard/profil" className="user-pill">
-              <span className="avatar">
+            <Link
+              href="/dashboard/profil"
+              className="user-pill"
+              aria-label={`Profil saya: ${actor.name}`}
+            >
+              <span className="avatar" aria-hidden="true">
                 {actor.name
                   .split(" ")
                   .slice(0, 2)
@@ -299,7 +313,7 @@ export function AppShell({
             </Link>
           </div>
         </header>
-        <main id="main" className="dashboard-main">
+        <main id="main" className="dashboard-main" tabIndex={-1}>
           {children}
         </main>
       </div>
