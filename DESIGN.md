@@ -2,7 +2,7 @@
 
 ## Direction
 
-A readable learning journal and a practical institutional workspace. The interface should feel calm, specific to Qur'an education, and useful during real teaching and administration. Cyan remains the recognizable brand accent; it does not fill every surface.
+A readable learning journal and a practical institutional workspace. The interface should feel calm, specific to Qur'an education, and useful during real teaching and administration. Brand blue #00A6FB and pure white #FFFFFF define the interface. Use dark ink on the bright blue for readable controls.
 
 The public site uses editorial composition: a direct introduction, a properly attributed Arabic reading passage, a program index, a guide to the learning workflow, and account help. The application prioritizes upcoming sessions, published notes, meaningful summaries and searchable records.
 
@@ -27,15 +27,15 @@ Canonical values are CSS variables in `src/app/globals.css`.
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--ink` | `#183844` | Main text, application primary buttons, learning-guide surface |
-| `--cyan` | `#04daff` | Brand mark and main public entry action |
-| `--teal` | `#006e85` | Accessible links, active state, focus, chart stroke |
-| `--accent-soft` | `#e9f6f9` | Selected/supporting information |
-| `--bg` / `--surface` | `#f7f9fa` / `#ffffff` | Page and working surface |
-| `--nav-bg` | `#f0f4f5` | Sidebar and neutral status |
-| `--muted` | `#586b74` | Secondary copy |
-| `--line` / `--line-strong` | `#dce3e6` / `#bac8ce` | Dividers and section rules |
-| `--control-line` | `#7c929d` | Input and outlined-button boundaries; 3.25:1 against white |
+| `--ink` | `#102A43` | Main text and button label |
+| `--cyan` | `#00A6FB` | Brand blue; compatibility alias for --brand |
+| `--teal` | `#0068A8` | Accessible darker blue; compatibility alias for --brand-link |
+| `--accent-soft` | `#EAF7FF` | Selected/supporting information |
+| `--bg` / `--surface` | `#FFFFFF` / `#FFFFFF` | Page and working surface |
+| `--nav-bg` | `#FFFFFF` | Sidebar and neutral status |
+| `--muted` | `#475569` | Secondary copy |
+| `--line` / `--line-strong` | `#E2E8F0` / `#CBD5E1` | Dividers and section rules |
+| `--control-line` | `#64748B` | Input and outlined-button boundaries |
 | `--success` / `--warning` / `--danger` | `#216344` / `#845314` / `#a33434` | Real states with explicit text |
 | `--radius` / `--radius-lg` | 6px / 8px | Controls and dialogs/data surfaces |
 | `--shadow-dialog` | One restrained elevation shadow | Modal only |
@@ -52,11 +52,11 @@ Typography: the existing locally packaged Plus Jakarta Sans handles the product.
 - Records: title and primary action first; quieter report downloads; search and status controls; grouped date/entity filters; table; pagination. Wide tables scroll locally instead of stretching the page. Schedules use an agenda list on phones.
 - Settings: descriptions in a narrow left column and fields in the wider right column. Group identity, contact and billing preferences. Keep existing save behavior and field names.
 - Attendance: one named roster entry per student, with aligned status and notes fields. Show loading, empty and error feedback.
-- Buttons: ink for the principal action, outlined secondary actions, quiet text controls for exports. Avoid hover movement. On phones, frequently used targets are at least 44px high.
+- Buttons: brand blue with dark ink label for the principal action, outlined secondary actions, quiet text controls for exports. Avoid hover movement. On phones, frequently used targets are at least 44px high.
 - Forms: visible labels, 44px controls, clear required/error feedback. Keep full-width fields where the content demands it. Do not replace browser semantics with decorative controls.
 - Dialogs: modest radius, clear title and description, visible 44px close control; Radix supplies modal focus behavior. Constrain width and height and allow internal scrolling.
 - Status: compact rectangular labels, semantic text and color. Do not style unrelated category metadata as successful completion.
-- Charts: dark teal stroke, flat restrained fill, readable axis labels, real data only. Animation is disabled for data charts.
+- Charts: dark blue stroke, flat restrained fill, readable axis labels, real data only. Animation is disabled for data charts.
 - Empty states explain what is absent and where records come from. Avoid ornamental illustrations or motivational filler.
 - Public offline fallback and PDFs share the refined palette. The service worker caches only the existing public allowlist; private content remains network-only.
 
@@ -91,3 +91,7 @@ Screenshots are test artifacts under `.local/visual/`, not production data. Revi
 - Unchanged week selection must not trigger loading. Failed requests clear stale entries and offer retry.
 - Keep explicit accessible profile labels, current-page indicators, 44px mobile navigation targets and safe-area spacing.
 - Recheck all six viewport sizes before visual approval.
+
+## Brand refresh — blue and white
+
+Canonical colors: `--brand: #00A6FB`, `--surface: #FFFFFF`, `--brand-link: #0068A8`, `--ink: #102A43`, `--accent-soft: #EAF7FF`. Background and sidebar are white; semantic statuses retain their distinct colors. Bright blue is not used as small text on white or paired with white button text. Keep existing layouts, forms and workflows.
