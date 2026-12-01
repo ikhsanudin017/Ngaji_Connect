@@ -3,14 +3,15 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { requireActor, checkOrigin, rateLimit } from "@/lib/auth";
 import { body, errorResponse, fail } from "@/lib/errors";
-import { listModule, writeCatalog, removeRelation, registerProfile } from "@/services/catalog";
+import { listModule, writeCatalog, removeRecord, registerProfile } from "@/services/catalog";
 import {
   createSchedule,
+  changeLesson,
   saveJournal,
   saveEvaluation,
   publishReport,
 } from "@/services/academic";
-import { createInvoice, recordPayment } from "@/services/finance";
+import { createInvoice, recordPayment, editInvoice, editPayment, cancelInvoice, verifyPayment } from "@/services/finance";
 export const runtime = "nodejs";
 export async function GET(
   request: Request,
@@ -87,8 +88,12 @@ export async function PATCH(
     const input = z
       .object({ id: z.uuid(), data: z.unknown() })
       .parse(await body(request));
+    await rateLimit(`write:${actor.id}`, 150, 5);
     return Response.json(
-      module === "jurnal"
+      module === "rapor" ? await publishReport(actor, { ...z.record(z.string(), z.unknown()).parse(input.data), id: input.id })
+      : module === "tagihan" ? await editInvoice(actor, input.id, input.data)
+      : module === "pembayaran" ? await editPayment(actor, input.id, input.data)
+      : module === "jurnal"
         ? await saveJournal(actor, input.data, input.id)
         : module === "evaluasi"
           ? await saveEvaluation(actor, input.data, input.id)
@@ -107,7 +112,13 @@ export async function DELETE(
     const actor = await requireActor();
     const { module } = await context.params;
     const input = z.object({ id: z.uuid() }).parse(await body(request));
-    return Response.json(await removeRelation(actor, module, input.id));
+    await rateLimit(`write:${actor.id}`, 150, 5);
+    return Response.json(
+      module === "jadwal" ? await changeLesson(actor, { id: input.id, action: "CANCEL" })
+      : module === "tagihan" ? await cancelInvoice(actor, input.id)
+      : module === "pembayaran" ? await verifyPayment(actor, input.id, false)
+      : await removeRecord(actor, module, input.id),
+    );
   } catch (error) {
     return errorResponse(error);
   }
