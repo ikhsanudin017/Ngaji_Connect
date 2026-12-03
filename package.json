@@ -17,6 +17,8 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "db:admin": "tsx scripts/admin.ts",
     "db:seed": "tsx scripts/seed.ts",
+    "demo": "tsx scripts/demo.ts",
+    "demo:prepare": "tsx scripts/demo.ts --prepare",
     "test:integration": "tsx scripts/integration.ts"
   },
   "dependencies": {

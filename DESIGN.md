@@ -2,7 +2,7 @@
 
 ## Direction
 
-A readable learning journal and a practical institutional workspace. The interface should feel calm, specific to Qur'an education, and useful during real teaching and administration. Brand blue #00A6FB and pure white #FFFFFF define the interface. Use dark ink on the bright blue for readable controls.
+A readable learning journal and a practical institutional workspace. The interface should feel calm, specific to Qur'an education, and useful during real teaching and administration. The visual direction is Modern Islamic Minimalist: white and cool paper surfaces, deep ink typography, brand blue #00A6FB, and a single restrained geometric grid motif. Geometric detail belongs at page edges and framing areas, never behind dense records or form fields.
 
 The public site uses editorial composition: a direct introduction, a properly attributed Arabic reading passage, a program index, a guide to the learning workflow, and account help. The application prioritizes upcoming sessions, published notes, meaningful summaries and searchable records.
 
@@ -52,7 +52,7 @@ Typography: the existing locally packaged Plus Jakarta Sans handles the product.
 - Records: title and primary action first; quieter report downloads; search and status controls; grouped date/entity filters; table; pagination. Wide tables scroll locally instead of stretching the page. Schedules use an agenda list on phones.
 - Settings: descriptions in a narrow left column and fields in the wider right column. Group identity, contact and billing preferences. Keep existing save behavior and field names.
 - Attendance: one named roster entry per student, with aligned status and notes fields. Show loading, empty and error feedback.
-- Buttons: brand blue with dark ink label for the principal action, outlined secondary actions, quiet text controls for exports. Avoid hover movement. On phones, frequently used targets are at least 44px high.
+- Buttons: brand blue with dark ink text for primary actions. Use outlined secondary actions and quiet text controls for exports. Avoid hover movement. On phones, frequently used targets are at least 44px high.
 - Forms: visible labels, 44px controls, clear required/error feedback. Keep full-width fields where the content demands it. Do not replace browser semantics with decorative controls.
 - Dialogs: modest radius, clear title and description, visible 44px close control; Radix supplies modal focus behavior. Constrain width and height and allow internal scrolling.
 - Status: compact rectangular labels, semantic text and color. Do not style unrelated category metadata as successful completion.
@@ -94,7 +94,7 @@ Screenshots are test artifacts under `.local/visual/`, not production data. Revi
 
 ## Brand refresh — blue and white
 
-Canonical colors: `--brand: #00A6FB`, `--surface: #FFFFFF`, `--brand-link: #0068A8`, `--ink: #102A43`, `--accent-soft: #EAF7FF`. Background and sidebar are white; semantic statuses retain their distinct colors. Bright blue is not used as small text on white or paired with white button text. Keep existing layouts, forms and workflows.
+Canonical colors: `--brand: #00A6FB`, `--surface: #FFFFFF`, `--brand-link: #0068A8`, `--ink: #102A43`, `--ink-deep: #0B2E4B`, `--paper: #F7FAFC`, `--accent-soft: #EAF7FF`. Primary actions use brand blue with dark ink text. The sidebar and data surfaces remain white; the workspace canvas uses cool paper. Semantic statuses retain their distinct colors. The repeated vector in `public/islamic-grid.svg` is the only geometric motif and appears at low contrast in limited framing areas. Keep existing layouts, forms and workflows.
 
 ## Task-first workflows
 

@@ -1,4 +1,3 @@
-import { BookOpen } from "lucide-react";
 import Image from "next/image";
 export function Brand({
   name = "NgajiConnect",
@@ -21,9 +20,7 @@ export function Brand({
           className="brand-logo"
         />
       ) : (
-        <span className="brand-mark">
-          <BookOpen size={24} strokeWidth={1.8} />
-        </span>
+        <Image src="/Logo.png" width={43} height={43} alt="Logo NgajiConnect" className="brand-logo" />
       )}
       {!compact && (
         <span>

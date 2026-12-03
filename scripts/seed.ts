@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { Pool } from "pg";
+import { databaseUrlForPg } from "../src/lib/database-url";
 async function main() {
   if (
     process.env.NODE_ENV === "production" ||
@@ -11,7 +12,10 @@ async function main() {
     );
   if (!process.env.DATABASE_URL)
     throw new Error("Database belum dikonfigurasi");
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+  const url = new URL(process.env.DATABASE_URL);
+  if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
+    throw new Error("Seed hanya boleh memakai PostgreSQL lokal, bukan Neon atau host jarak jauh.");
+  const pool = new Pool({ connectionString: databaseUrlForPg(process.env.DATABASE_URL), max: 1 });
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -42,7 +46,9 @@ async function main() {
     await pool.end();
   }
 }
-main().catch(() => {
-  console.error("Seed gagal. Periksa konfigurasi database development.");
+main().catch((error: unknown) => {
+  console.error(error instanceof Error && error.message.startsWith("Seed hanya boleh")
+    ? error.message
+    : "Seed gagal. Periksa konfigurasi database development.");
   process.exitCode = 1;
 });

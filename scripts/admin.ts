@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { Pool } from "pg";
+import { databaseUrlForPg } from "../src/lib/database-url";
 import { hash } from "bcryptjs";
 import { userSchema } from "../src/lib/validation";
 async function main() {
@@ -13,7 +14,7 @@ async function main() {
   });
   if (!process.env.DATABASE_URL)
     throw new Error("DATABASE_URL belum dikonfigurasi");
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+  const pool = new Pool({ connectionString: databaseUrlForPg(process.env.DATABASE_URL), max: 1 });
   const client = await pool.connect();
   try {
     await client.query("BEGIN");

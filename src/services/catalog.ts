@@ -21,6 +21,17 @@ import { dateSchema, rupiahSchema } from "@/lib/domain";
 const schemas: Record<string, z.ZodType> = {
   pengguna: userSchema,
   santri: studentSchema,
+  pendaftar: z.object({
+    name: text,
+    whatsapp: optionalPhone,
+    email: z.email().nullable().optional(),
+    program_interest: optionalText,
+    level: optionalText,
+    availability: note,
+    notes: note,
+    status: z.enum(["BARU", "DITINJAU", "DITERIMA", "DITOLAK"]),
+    admin_note: note,
+  }),
   pengajar: z.object({
     user_id: uuid,
     specialization: optionalText,
@@ -103,6 +114,7 @@ const schemas: Record<string, z.ZodType> = {
 const tables: Record<string, string> = {
   pengguna: "users",
   santri: "student_profiles",
+  pendaftar: "student_applications",
   pengajar: "teacher_profiles",
   wali: "parent_profiles",
   program: "programs",
@@ -134,7 +146,11 @@ export function checkModule(actor: Actor, key: string, write = false) {
     fail(403, "Modul tidak dapat diakses");
   return meta;
 }
-export function queryModule(actor: Actor, key: string) {
+export function queryModule(
+  actor: Actor,
+  key: string,
+  includeArchived = false,
+) {
   checkModule(actor, key);
   let select: SQL = sql`r.*`,
     from: SQL = sql`${sql.identifier(tables[key])} r`,
@@ -151,6 +167,9 @@ export function queryModule(actor: Actor, key: string) {
           ? sql`r.id,r.student_code,r.nickname,r.gender,r.start_date,r.end_date,r.level,r.status,r.notes,r.created_at,u.name`
           : sql`r.*,u.name,u.username`;
     where = studentScope(actor, sql`r.id`);
+  }
+  if (key === "pendaftar") {
+    select = sql`r.id,r.name,r.whatsapp,r.email,r.program_interest,r.level,r.availability,r.notes,r.status,r.admin_note,r.created_at,r.reviewed_at`;
   }
   if (key === "pengajar" || key === "wali") {
     from = sql`${sql.identifier(tables[key])} r join users u on u.id=r.user_id`;
@@ -224,6 +243,19 @@ export function queryModule(actor: Actor, key: string) {
     from = sql`audit_logs r left join users u on u.id=r.actor_id`;
     select = sql`r.*,u.name as actor_name`;
   }
+  if (!includeArchived) {
+    if (key === "pengguna") where = sql`${where} and r.active`;
+    if (key === "santri") where = sql`${where} and r.status<>'NONAKTIF' and u.active`;
+    if (key === "pengajar" || key === "wali") where = sql`${where} and u.active`;
+    if (["program", "paket", "kelas", "rekening"].includes(key))
+      where = sql`${where} and r.active`;
+    if (key === "template") where = sql`${where} and r.enabled`;
+    if (["relasi-wali", "relasi-pengajar", "anggota-kelas"].includes(key))
+      where = sql`${where} and s.status<>'NONAKTIF' and su.active`;
+    if (key === "relasi-wali") where = sql`${where} and pu.active`;
+    if (key === "relasi-pengajar") where = sql`${where} and tu.active`;
+    if (key === "pengajar-kelas") where = sql`${where} and u.active and c.active`;
+  }
   return { select, from, where };
 }
 export async function listModule(
@@ -232,7 +264,8 @@ export async function listModule(
   params: URLSearchParams,
   exportAll = false,
 ) {
-  const { select, from, where: base } = queryModule(actor, key);
+  const includeArchived = params.get("archived") === "1" || params.get("status") === "NONAKTIF";
+  const { select, from, where: base } = queryModule(actor, key, includeArchived);
   let where = base;
   const id = params.get("id");
   if (id) where = sql`${where} and r.id=${uuid.parse(id)}`;
@@ -388,6 +421,10 @@ export async function writeCatalog(
       ? userSchema.omit({ password: true, role: true })
       : schemas[key];
   const data = validator.parse(input) as Record<string, unknown>;
+  if (key === "pendaftar") {
+    data.reviewed_by = actor.id;
+    data.reviewed_at = new Date().toISOString();
+  }
   return getDb().transaction(async (tx) => {
     if (key === "rekening")
       await tx.execute(
@@ -554,7 +591,7 @@ export async function removeRecord(actor: Actor, key: string, id: string) {
   const relations = ["relasi-wali", "relasi-pengajar", "anggota-kelas", "pengajar-kelas"];
   if (relations.includes(key)) return removeRelation(actor, key, id);
   const archivable = ["pengguna", "santri", "pengajar", "wali", "program", "paket", "kelas", "rekening", "template"];
-  const removable = ["hari-libur", "tugas", "jurnal", "evaluasi", "rapor"];
+  const removable = ["hari-libur", "tugas", "jurnal", "evaluasi", "rapor", "pendaftar"];
   if (!archivable.includes(key) && !removable.includes(key))
     fail(403, "Riwayat ini tidak dapat dihapus");
   const table = tables[key];
@@ -570,6 +607,8 @@ export async function removeRecord(actor: Actor, key: string, id: string) {
     }
     const row = (await tx.execute(sql`select * from ${sql.identifier(table)} where id=${id} for update`)).rows[0];
     if (!row) fail(404, "Data tidak ditemukan");
+    if (key === "pendaftar" && row.status !== "DITOLAK")
+      fail(400, "Pendaftar hanya dapat dihapus setelah ditolak");
     if (archivable.includes(key)) {
       if (key === "pengguna" || ["santri", "pengajar", "wali"].includes(key)) {
         const user = key === "pengguna" ? id : String(row.user_id);

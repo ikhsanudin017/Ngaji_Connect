@@ -28,6 +28,12 @@ export const studentStatus = pgEnum("student_status", [
   "NONAKTIF",
   "LULUS",
 ]);
+export const applicationStatus = pgEnum("student_application_status", [
+  "BARU",
+  "DITINJAU",
+  "DITERIMA",
+  "DITOLAK",
+]);
 export const sessionStatus = pgEnum("lesson_status", [
   "TERJADWAL",
   "BERLANGSUNG",
@@ -194,6 +200,25 @@ export const studentProfiles = pgTable(
     ),
     index("student_status_idx").on(t.status),
   ],
+);
+export const studentApplications = pgTable(
+  "student_applications",
+  {
+    id: id(),
+    name: varchar("name", { length: 160 }).notNull(),
+    whatsapp: varchar("whatsapp", { length: 16 }).notNull(),
+    email: varchar("email", { length: 254 }),
+    programInterest: varchar("program_interest", { length: 100 }),
+    level: varchar("level", { length: 100 }),
+    availability: text("availability"),
+    notes: text("notes"),
+    status: applicationStatus("status").notNull().default("BARU"),
+    adminNote: text("admin_note"),
+    reviewedBy: uuid("reviewed_by").references(() => users.id),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    ...times(),
+  },
+  (t) => [index("student_application_status_idx").on(t.status)],
 );
 export const parentStudents = pgTable(
   "parent_students",

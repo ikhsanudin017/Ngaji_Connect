@@ -1,5 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
+import { createHmac } from "node:crypto";
+import { Client } from "pg";
 import { modules } from "../../src/lib/modules";
 import type { Role } from "../../src/lib/domain";
 
@@ -8,9 +10,25 @@ test.skip(
   process.env.VISUAL_QA !== "1",
   "Set VISUAL_QA=1 with npm run test:e2e",
 );
-const widths = [1920, 1440, 1024, 768, 430, 390, 360, 320];
+const widths = [1920, 1440, 1024, 768, 617, 430, 390, 360, 320];
 const password = process.env.E2E_PASSWORD!;
 const ids = JSON.parse(process.env.E2E_IDS ?? "{}");
+
+async function resetVisualLoginLimit() {
+  const databaseUrl = process.env.DATABASE_URL;
+  const secret = process.env.AUTH_SECRET;
+  if (!databaseUrl || !secret || !["localhost", "127.0.0.1"].includes(new URL(databaseUrl).hostname)) {
+    throw new Error("Visual audit requires the isolated local PostgreSQL harness");
+  }
+  const client = new Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    const key = createHmac("sha256", secret).update("login:ip:local").digest("hex");
+    await client.query("delete from login_limits where key = $1", [key]);
+  } finally {
+    await client.end();
+  }
+}
 
 async function login(page: Page, role: string) {
   const response = await page.request.post("/api/auth/login", {
@@ -56,6 +74,7 @@ for (const width of widths) {
     page.on("pageerror", (error) => errors.push(error.message));
     for (const [name, route] of [
       ["landing", "/"],
+      ["registration", "/daftar"],
       ["login", "/login"],
       ["recovery", "/lupa-password"],
       ["not-found", "/not-a-page"],
@@ -64,6 +83,7 @@ for (const width of widths) {
       await page.goto(route);
       await capture(page, width, name);
     }
+    await resetVisualLoginLimit();
     await login(page, "admin");
     const routes = [
       ["admin", "/dashboard"],
@@ -178,6 +198,7 @@ test("dashboard error, empty and loading feedback; reduced motion", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await resetVisualLoginLimit();
   await login(page, "admin");
   await page.route("**/api/dashboard?*", (route) =>
     route.fulfill({

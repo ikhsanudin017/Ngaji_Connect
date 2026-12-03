@@ -14,6 +14,9 @@ export default defineConfig([
   },
   globalIgnores([
     ".next/**",
+    ".next-demo/**",
+    ".agents/**",
+    ".codex/**",
     "drizzle/**",
     ".local/**",
     "playwright-report/**",

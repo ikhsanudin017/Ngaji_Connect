@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
+  agentRules: false,
+  ...(process.env.NGAJI_DEMO_MODE === "1" ? { distDir: ".next-demo" } : {}),
   poweredByHeader: false,
+  devIndicators: false,
   serverExternalPackages: ["pg", "@react-pdf/renderer", "exceljs"],
   async headers() {
     return [

@@ -40,10 +40,20 @@ import { modules, labels, type Field } from "@/lib/modules";
 import { api } from "@/lib/client";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
-import { Empty } from "./dashboard";
 import { AttendanceForm } from "./attendance-form";
 import { ReminderPreview } from "./reminder-preview";
 type Row = Record<string, unknown>;
+const archiveModules = [
+  "pengguna",
+  "santri",
+  "pengajar",
+  "wali",
+  "program",
+  "paket",
+  "kelas",
+  "rekening",
+  "template",
+];
 type Confirmation = {
   title: string;
   description: string;
@@ -63,8 +73,9 @@ export function Status({ value }: { value: unknown }) {
     "SENT",
     "DELIVERED",
     "SELESAI",
+    "DITERIMA",
   ];
-  const bad = ["ALFA", "FAILED", "REJECTED", "DIBATALKAN", "JATUH_TEMPO"];
+  const bad = ["ALFA", "FAILED", "REJECTED", "DIBATALKAN", "JATUH_TEMPO", "DITOLAK"];
   return (
     <span
       className={`tag ${good.includes(v) ? "success" : bad.includes(v) ? "danger" : "warning"}`}
@@ -559,7 +570,8 @@ export function ModulePage({
     [confirmError, setConfirmError] = useState(""),
     [calendar, setCalendar] = useState(false),
     [day, setDay] = useState<Date | undefined>(),
-    [importing, setImporting] = useState(false);
+    [importing, setImporting] = useState(false),
+    [showArchived, setShowArchived] = useState(false);
   const [attendanceLesson, setAttendanceLesson] = useState<string | null>(null),
     [reminderInvoice, setReminderInvoice] = useState<string | null>(null);
   const [reportFilters, setReportFilters] = useState<Record<string, string>>(
@@ -635,6 +647,7 @@ export function ModulePage({
       if (value) p.set(key, value);
     if (fromDate) p.set("from", fromDate);
     if (toDate) p.set("to", toDate);
+    if (showArchived) p.set("archived", "1");
     return p.toString();
   }, [
     page,
@@ -645,9 +658,12 @@ export function ModulePage({
     fromDate,
     toDate,
     reportFilters,
+    showArchived,
   ]);
   useEffect(() => {
     let alive = true;
+    setLoading(true);
+    setError("");
     api(`/api/data/${moduleKey}?${params}`)
       .then((data) => {
         if (alive) {
@@ -658,6 +674,7 @@ export function ModulePage({
       })
       .catch((e) => {
         if (alive) {
+          setResult({ rows: [], total: 0, pageSize: 20 });
           setError(e.message);
           setLoading(false);
         }
@@ -685,8 +702,31 @@ export function ModulePage({
             jakartaDate(new Date(String(r.starts_at))) === jakartaDate(day),
         )
       : result.rows;
+  const hasListFilters = Boolean(query || status || fromDate || toDate || studentId || (calendar && day) || showArchived || Object.values(reportFilters).some(Boolean));
+  const emptyTitle = hasListFilters ? "Tidak ada hasil yang cocok" : `Belum ada ${meta.title.toLowerCase()}`;
+  const emptyDescription = hasListFilters
+    ? "Ubah pencarian atau hapus filter untuk melihat data lain."
+    : canWrite
+      ? moduleKey === "santri" ? "Daftarkan santri untuk mulai mencatat jadwal, jurnal, dan tagihan."
+        : moduleKey === "pengajar" ? "Daftarkan pengajar agar kelas dan catatan belajar memiliki pendamping."
+        : moduleKey === "pendaftar" ? "Pendaftaran dari halaman publik akan muncul di sini."
+        : `Gunakan tombol di atas untuk menambahkan ${meta.title.toLowerCase()}.`
+      : "Catatan akan tampil setelah pengelola atau pengajar menambahkannya.";
+  const errorDetail = error.startsWith("Permintaan belum berhasil")
+    ? "Periksa koneksi Anda. Jika masalah berlanjut, hubungi pengelola."
+    : error;
+  const clearListFilters = () => {
+    setSearch("");
+    setQuery("");
+    setStatus("");
+    setFromDate("");
+    setToDate("");
+    setDay(undefined);
+    setReportFilters({});
+    setShowArchived(false);
+    setPage(1);
+  };
   const relations = ["relasi-wali", "relasi-pengajar", "anggota-kelas", "pengajar-kelas"];
-  const archiveModules = ["pengguna", "santri", "pengajar", "wali", "program", "paket", "kelas", "rekening", "template"];
   function canEditRow(row: Row) {
     if (moduleKey === "absensi") return teaching;
     if (!canWrite) return false;
@@ -702,6 +742,7 @@ export function ModulePage({
     if (moduleKey === "pengguna") return row.id !== actor.id && row.active === true;
     if (moduleKey === "santri") return row.status !== "NONAKTIF";
     if (moduleKey === "template") return row.enabled === true;
+    if (moduleKey === "pendaftar") return row.status === "DITOLAK";
     if (archiveModules.includes(moduleKey)) return row.active === true;
     if (relations.includes(moduleKey) || moduleKey === "hari-libur") return true;
     if (moduleKey === "jadwal") return ["TERJADWAL", "BERLANGSUNG"].includes(String(row.status));
@@ -1241,6 +1282,19 @@ export function ModulePage({
                 ))}
               </select>
             )}
+            {canWrite && archiveModules.includes(moduleKey) && (
+              <Button
+                size="sm"
+                variant="outline"
+                aria-pressed={showArchived}
+                onClick={() => {
+                  setShowArchived((visible) => !visible);
+                  setPage(1);
+                }}
+              >
+                {showArchived ? "Sembunyikan arsip" : "Tampilkan arsip"}
+              </Button>
+            )}
           </div>
           <div className="report-date-filters">
             {filterSources.map((source) => {
@@ -1324,8 +1378,11 @@ export function ModulePage({
             </small>
           </div>
           {error ? (
-            <div className="status-error m-5" role="alert">
-              <p>{error}</p>
+            <div className="module-state module-state-error" role="alert">
+              <div>
+                <h3>{meta.title} belum dapat dimuat</h3>
+                <p>{errorDetail}</p>
+              </div>
               <Button onClick={reload} variant="outline">
                 Coba lagi
               </Button>
@@ -1333,16 +1390,15 @@ export function ModulePage({
           ) : loading ? (
             <div className="skeleton large m-5" />
           ) : !rows.length ? (
-            <Empty
-              title={query ? "Data tidak ditemukan" : "Belum ada data"}
-              description={
-                query
-                  ? "Coba kata pencarian atau filter lainnya."
-                  : canWrite
-                    ? "Mulai dengan menambahkan data melalui tombol di atas."
-                    : "Informasi akan tampil setelah dicatat oleh pengelola atau pengajar."
-              }
-            />
+            <div className="module-state module-state-empty">
+              <div>
+                <h3>{emptyTitle}</h3>
+                <p>{emptyDescription}</p>
+              </div>
+              {hasListFilters ? (
+                <Button variant="outline" onClick={clearListFilters}>Hapus filter</Button>
+              ) : null}
+            </div>
           ) : (
             <>
               <div

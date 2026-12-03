@@ -39,7 +39,12 @@ export async function rateLimit(key: string, limit = 8, minutes = 15) {
 export function checkOrigin(request: Request) {
   const expected = process.env.NEXT_PUBLIC_APP_URL;
   if (!expected) fail(503, "Alamat aplikasi belum dikonfigurasi");
-  if (request.headers.get("origin") !== new URL(expected).origin)
+  const origin = request.headers.get("origin");
+  const expectedOrigin = new URL(expected).origin;
+  const localDemoOrigins = process.env.NGAJI_DEMO_MODE === "1"
+    ? new Set(["http://localhost:3000", "http://127.0.0.1:3000"])
+    : null;
+  if (origin !== expectedOrigin && !localDemoOrigins?.has(origin ?? ""))
     fail(403, "Asal permintaan tidak diizinkan");
 }
 export async function login(

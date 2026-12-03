@@ -1,6 +1,7 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool, types } from "pg";
 import * as schema from "./schema";
+import { databaseUrlForPg } from "../lib/database-url";
 
 let instance: ReturnType<typeof drizzle<typeof schema>> | undefined;
 let connectionPool: Pool | undefined;
@@ -9,7 +10,7 @@ export function getDb() {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_NOT_CONFIGURED");
   if (!instance) {
     const pool = new Pool({
-      connectionString: process.env.DATABASE_URL,
+      connectionString: databaseUrlForPg(process.env.DATABASE_URL),
       max: 5,
       idleTimeoutMillis: 10000,
       connectionTimeoutMillis: 10000,

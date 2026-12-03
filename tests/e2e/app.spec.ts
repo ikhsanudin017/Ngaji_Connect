@@ -13,13 +13,67 @@ async function login(page: Page, user: string) {
 test("public landing, login and PWA assets", async ({ page, request }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
-    "Belajar mengaji",
+    "Mulai belajar Al-Qur’an",
   );
+  await page.goto("/daftar");
+  await expect(
+    page.getByRole("heading", { name: "Ingin mulai mengaji?" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Kirim pendaftaran" }),
+  ).toBeVisible();
+  const application = await request.post("/api/applications", {
+    headers: { origin: "http://localhost:3100" },
+    data: {
+      name: "Calon Santri E2E",
+      whatsapp: "081234567890",
+      program_interest: "TAHSIN",
+      consent: true,
+    },
+  });
+  expect(application.status()).toBe(201);
   await expect(page.locator("body")).not.toContainText("test.student");
   expect((await request.get("/manifest.webmanifest")).ok()).toBeTruthy();
   expect((await request.get("/icons/icon-192.png")).ok()).toBeTruthy();
   expect((await request.get("/api/data/santri")).status()).toBe(401);
   expect((await request.get("/api/cron/daily")).status()).toBe(401);
+});
+test("public registration remains usable on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/daftar");
+  await expect(
+    page.getByRole("heading", { name: "Ingin mulai mengaji?" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Nama calon santri")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Kirim pendaftaran" })).toBeVisible();
+  const controls = page.locator(".application-form-grid input:not([type=checkbox]), .application-form-grid select, .application-form-grid textarea");
+  for (const control of await controls.all()) {
+    const fontSize = await control.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+    expect(fontSize).toBeGreaterThanOrEqual(16);
+  }
+  const submit = await page.getByRole("button", { name: "Kirim pendaftaran" }).boundingBox();
+  const form = await page.locator(".application-form").boundingBox();
+  expect(submit && form && Math.abs(submit.width - form.width) < 1).toBe(true);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).toBe(true);
+});
+test("public header and footer remain compact on Android widths", async ({ page }) => {
+  for (const width of [320, 390, 617, 767]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const route of ["/", "/daftar"]) {
+      await page.goto(route);
+      const header = page.locator(route === "/" ? ".landing-nav" : ".registration-nav");
+      const logo = await header.locator(".landing-logo-link").boundingBox();
+      const login = await header.getByRole("link", { name: "Masuk" }).boundingBox();
+      const headerBox = await header.boundingBox();
+      const footerBox = await page.locator(".landing-footer").boundingBox();
+      expect(headerBox && headerBox.width >= width - 1 && headerBox.height <= 84).toBe(true);
+      expect(logo && login && logo.x + logo.width + 8 <= login.x).toBe(true);
+      expect(footerBox && footerBox.height <= 116).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+  }
 });
 for (const user of ["admin", "teacher", "student", "parent", "finance"])
   test(`login and logout ${user}`, async ({ page }) => {
@@ -184,6 +238,10 @@ test("mobile navigation and no viewport overflow", async ({ page }) => {
   await expect(
     page.getByRole("navigation", { name: "Navigasi cepat" }),
   ).toBeVisible();
+  const quickTargets = await page.locator(".bottom-nav a").evaluateAll((links) =>
+    links.map((link) => ({ width: link.getBoundingClientRect().width, height: link.getBoundingClientRect().height })),
+  );
+  expect(quickTargets.every(({ width, height }) => width >= 44 && height >= 44)).toBe(true);
   await page.getByRole("button", { name: "Buka menu" }).click();
   await page
     .locator(".sidebar")
@@ -207,6 +265,11 @@ test("weekly agenda remains scoped and works on mobile", async ({ page }) => {
   await page.goto("/dashboard/jadwal/mingguan");
   await page.getByLabel("Pilih minggu").fill("2026-12-07");
   await expect(page.locator(".week-event").first()).toBeVisible();
+  const join = page.locator(".week-event-join").first();
+  if (await join.count()) {
+    const target = await join.boundingBox();
+    expect(target && target.height >= 44).toBe(true);
+  }
   expect(await page.locator(".week-day").count()).toBe(7);
   expect(
     await page.evaluate(
@@ -357,8 +420,10 @@ test("row actions allow safe archiving and protect student permissions", async (
   await expect(dialog.getByRole("heading", { name: "Arsipkan data?" })).toBeVisible();
   await dialog.getByRole("button", { name: "Konfirmasi" }).click();
   await expect(dialog).toBeHidden();
+  await expect(row).toHaveCount(0);
+  await page.getByRole("button", { name: "Tampilkan arsip" }).click();
   await expect(row.getByRole("button", { name: "Hapus data" })).toBeDisabled();
-  const programs = await (await page.request.get("/api/data/program?q=Program%20uji%20arsip")).json();
+  const programs = await (await page.request.get("/api/data/program?q=Program%20uji%20arsip&archived=1")).json();
   expect(programs.rows[0].active).toBe(false);
   await page.goto("/dashboard/rapor");
   const published = page.getByRole("row").filter({ hasText: "PUBLISHED" }).first();

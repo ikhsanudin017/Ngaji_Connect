@@ -21,6 +21,7 @@ import {
   Layers,
   School,
   UserRound,
+  UserPlus,
   Heart,
   Link2,
   Target,
@@ -38,6 +39,7 @@ const groups = [
     label: "Utama",
     items: [
       ["", "Beranda", LayoutDashboard],
+      ["pendaftar", "Pendaftar santri", UserPlus],
       ["santri", "Data santri", Users],
       ["pengajar", "Pengajar", UserRound],
       ["wali", "Orang tua & wali", Heart],

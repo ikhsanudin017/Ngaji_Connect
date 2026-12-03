@@ -1,5 +1,6 @@
 node_modules/
 .next/
+.next-demo/
 .env*
 !.env.example
 coverage/
@@ -8,5 +9,8 @@ test-results/
 *.tsbuildinfo
 .local/
 .vercel/
+.agents/
+.codex/
+Logo.png
 
 .vercel

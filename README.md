@@ -25,7 +25,13 @@ npm run dev
 
 Buka `http://localhost:3000`. Admin pertama wajib mengganti password saat masuk. Bootstrap menolak jika sudah ada super admin. Akun lain dibuat melalui **Pengguna & akses**. Tidak ada password default, registrasi publik, atau seed otomatis saat build.
 
-Opsional, untuk membuat daftar program umum pada database development: set `SEED_DEVELOPMENT=true`, lalu jalankan `npm run db:seed`. Seed ini tidak membuat akun atau data pribadi santri.
+Opsional, untuk membuat daftar program umum pada PostgreSQL lokal: set `SEED_DEVELOPMENT=true`, lalu jalankan `npm run db:seed`. Perintah ini menolak host database jarak jauh.
+
+### Demo lokal dengan data contoh
+
+Jalankan `npm run demo` untuk membuka aplikasi di `http://127.0.0.1:3101`. Untuk melihat data contoh pada port pengembangan biasa, hentikan `npm run dev` lalu jalankan `npm run demo -- --port 3000`. Perintah demo membuat PostgreSQL terpisah di `.local/demo-pg`, menjalankan migration, lalu mengisi contoh santri, pengajar, wali, kelas, jadwal (termasuk hari penyiapan), absensi, jurnal, tugas, evaluasi, rapor, pendaftaran, tagihan, dan pembayaran. Contoh rekening sengaja nonaktif dan template WhatsApp dinonaktifkan agar tidak dianggap sebagai instruksi transfer atau pesan yang siap dikirim. Akun tersedia sebagai `demo.admin`, `demo.maryam`, `demo.ahmad`, `demo.santri1` sampai `demo.santri5`, `demo.rahma`, `demo.hasan`, dan `demo.bendahara`. Kata sandi acak bersama akun demo ada di properti `loginPassword` pada `.local/demo-access.json` (berkas ini diabaikan Git). Tekan Ctrl+C untuk menutup server demo; data lokal tetap tersedia untuk sesi berikutnya. `npm run demo:prepare` hanya menyiapkan database tanpa membuka aplikasi.
+
+Perintah `npm run demo` berjalan pada database dan port terpisah dari aplikasi biasa; proses demo tidak memakai URL Neon pada `.env`. Jika pemilik mengisi data contoh langsung pada Neon, data itu terlihat melalui akun admin utama dan dipisahkan dari database demo lokal. URL koneksi `sslmode=require` dinormalkan secara internal menjadi `sslmode=verify-full` agar verifikasi sertifikat dan nama host tetap eksplisit serta peringatan driver tidak muncul.
 
 ## Alur penggunaan
 
@@ -111,6 +117,7 @@ Daftar lengkap ada di [.env.example](.env.example).
 - [Keamanan, backup, dan pemulihan](docs/SECURITY.md)
 - [Cakupan, hasil uji, dan keterbatasan](docs/STATUS.md)
 - [Identitas visual dan design system](DESIGN.md)
+- [Alat bantu audit dan desain UI/UX](docs/UIUX-TOOLS.md)
 - [Aturan pengembangan antarmuka](AGENTS.md)
 - [Audit redesign, daftar file, dan hasil QA](docs/REDESIGN-QA.md)
 

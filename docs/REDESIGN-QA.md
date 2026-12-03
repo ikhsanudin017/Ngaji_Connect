@@ -63,3 +63,37 @@ Build pengujian dijalankan dengan `NEXT_PUBLIC_APP_URL=http://localhost:3100` pa
 Pengujian browser dilakukan pada Chromium desktop dengan emulasi viewport, bukan perangkat Android/iPhone fisik. Safari, Firefox, pembaca layar dan seluruh kombinasi data produksi belum diuji secara manual. Pemeriksaan ini bukan sertifikasi aksesibilitas menyeluruh.
 
 Skema database, layanan bisnis, endpoint, roles, konfigurasi Neon dan environment produksi tidak diubah. Tidak ada dependency aplikasi baru. Tidak ada data uji yang dimasukkan ke Neon. Integrasi WhatsApp mengikuti konfigurasi sebelumnya.
+
+## Pembaruan tema — 2 Desember 2026
+
+Tema Modern Islamic Minimalist memakai satu motif vektor geometri di tepi hero, panel ayat, pengantar pendaftaran, login, sidebar, halaman bantuan akun, dan fallback offline. Area tabel, formulir, serta isi dashboard tetap polos agar informasi mudah dibaca. Aksi utama ruang kerja memakai ink gelap; biru terang tetap menjadi penanda identitas dan fokus. Footer publik dirapikan menjadi baris identitas dan navigasi yang ringkas, termasuk pada ponsel. Logo unggahan dipakai sebagai fallback merek aplikasi.
+
+Verifikasi setelah perubahan: ESLint, TypeScript, 26 unit test, production build, 29 pemeriksaan integrasi PostgreSQL terisolasi, dan 31 Playwright test lulus. Audit visual mencakup 1920, 1440, 1024, 768, 430, 390, 360, dan 320px. Screenshot landing, pendaftaran, login, dashboard admin, dan halaman offline diperiksa manual pada ukuran desktop dan ponsel. Batas login hanya direset oleh suite visual terhadap database uji pada host lokal; proteksi login aplikasi tidak diubah. Tidak ada push atau deployment pada pembaruan ini.
+
+## Audit kenyamanan HP
+
+Form pendaftaran diperiksa kembali pada 390 dan 320px. Teks input dan pilihan menjadi minimal 16px pada viewport ponsel agar fokus input tidak memicu zoom di Safari iPhone. Keterangan opsional tampil sebaris dengan label, dan tombol kirim memenuhi lebar form pada layar sempit. Aksi yang sering disentuh di ruang kerja—navigasi bawah, tautan gabung agenda, tautan bagian, tombol kecil, dan pagination—memiliki area sentuh minimal 44px pada viewport mobile.
+
+Pemeriksaan browser memastikan tidak ada overflow dokumen atau konten mobile yang terpotong pada delapan viewport, dan mengukur ukuran input pendaftaran serta target navigasi/agenda. Screenshot manual meliputi pendaftaran, dashboard santri, pengaturan, daftar pendaftar, dialog absensi dan jurnal, agenda mingguan, serta footer pada 320–430px. Setelah pembaruan ini, ESLint, TypeScript, 26 unit test, build, 29 pemeriksaan integrasi terisolasi, dan 31 Playwright test kembali lulus. Pengujian masih memakai emulasi Chromium; perangkat iPhone/Android fisik belum diuji.
+
+## Perbaikan header dan footer ponsel
+
+Header publik dan pendaftaran memakai satu baris pada lebar 767px ke bawah: logo di kiri dan tombol Masuk di kanan. Navigasi desktop disembunyikan pada ponsel; tautan program tetap tersedia di hero. Halaman pendaftaran memakai lebar penuh agar header tidak mengerut ke tengah. Footer menempatkan identitas dan tautan dalam satu baris, lalu hak cipta pada baris pendek di bawahnya. Indikator pengembangan Next.js dinonaktifkan agar tidak menutupi tombol Masuk saat pengembangan lokal.
+
+Verifikasi: ESLint, TypeScript, 26 unit test, production build, 29 pemeriksaan integrasi PostgreSQL terisolasi, dan 33 Playwright test lulus. Audit visual mencakup 1920, 1440, 1024, 768, 617, 430, 390, 360, dan 320px. Screenshot header dan footer publik serta pendaftaran diperiksa manual pada 617, 430, 390, 360, dan 320px. Pengujian memakai emulasi viewport Chromium; belum diuji pada perangkat Android fisik. Tidak ada push atau deployment.
+
+## Audit alat desain dan penyempurnaan antarmuka — 3 Desember 2026
+
+Build Web Apps, UI/UX Pro Max, dan Impeccable dipasang melalui metode resmi yang dijelaskan di [UIUX-TOOLS.md](UIUX-TOOLS.md). Pemeriksaan kompatibilitas memastikan Node 22 dan stack Next.js yang ada tetap digunakan; tidak ada dependensi runtime aplikasi, perubahan skema, atau data contoh yang dikirim ke Neon.
+
+Audit menemukan panduan tujuh langkah admin masih tampil ketika lembaga sudah memiliki santri, aksen garis samping berulang pada beberapa komponen, teks publik yang terlalu panjang, serta checkbox persetujuan yang terpisah dari label pada ponsel. Panduan admin sekarang hanya muncul sebelum data santri pertama; halaman publik memakai judul tanpa label dekoratif, copy lebih singkat, dan tombol utama biru merek dengan teks gelap. Aksen samping diganti dengan batas atau latar yang utuh. Checkbox dan teks persetujuan sejajar pada 320–430px.
+
+Hasil akhir: ESLint, TypeScript/build produksi, 28 unit test, 29 pemeriksaan integrasi PostgreSQL terisolasi, dan 33 pengujian browser lulus. Audit visual final tambahan: 10 pengujian lulus pada 1920, 1440, 1024, 768, 617, 430, 390, 360, dan 320px, termasuk keadaan error/kosong dan reduced motion. Screenshot beranda, pendaftaran, dan dashboard diperiksa langsung pada desktop serta ponsel. Impeccable `detect` menghasilkan nol temuan untuk `src/`, beranda, dan pendaftaran. Hook otomatis Impeccable telah dipasang tetapi tetap mengikuti mekanisme kepercayaan proyek Codex; pemindaian manual telah diverifikasi.
+
+## Data demo dan keadaan modul — 3 Desember 2026
+
+`localhost:3000` sebelumnya menjalankan `next dev` dengan database Neon dari `.env`. Pemeriksaan baca-saja menemukan satu akun, nol profil santri/pengajar, dan tabel `student_applications` belum ada. Migration proyek `0001_magenta_stick.sql` dijalankan untuk membuat tabel pendaftaran; pemeriksaan layanan setelahnya berhasil untuk modul pendaftar, santri, pengajar, dan jadwal. Tidak ada data contoh yang ditulis ke Neon.
+
+Server pengembangan pada port 3000 kemudian diganti sementara dengan `npm run demo -- --port 3000`, memakai PostgreSQL lokal terisolasi di `.local/demo-pg`. Data demo berisi lima santri, dua pengajar, dua wali, tiga program, dua kelas, sepuluh pertemuan, serta contoh absensi, jurnal, tugas, evaluasi, rapor, pendaftaran, tagihan, dan pembayaran. Rekening simulasi dan template WhatsApp tetap nonaktif. Login lima peran, halaman modul admin, dan keseimbangan tagihan/pembayaran diperiksa. Menjalankan `npm run dev` lagi akan memakai Neon dari `.env` dan menampilkan datanya yang masih kosong.
+
+Keadaan kosong pada modul kini menyebut jenis data dan langkah berikutnya; keadaan error menampilkan pemulihan yang ringkas. Permintaan ulang menunjukkan loading dan hasil lama dibersihkan saat gagal. Screenshot keadaan kosong/error pada 390 dan 1440px ditinjau langsung tanpa overflow. Lint, typecheck, 28 unit test, build produksi, 29 pemeriksaan integrasi, dan 33 browser test termasuk audit visual 1920–320px lulus. Pengujian tetap memakai Chromium emulasi, bukan perangkat fisik. Tidak ada push atau deployment.
