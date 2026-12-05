@@ -17,7 +17,7 @@ export function LandingMotion() {
         section.dataset.motion = "visible";
         observer.disconnect();
       },
-      { threshold: 0.55 },
+      { threshold: 0.25 },
     );
     observer.observe(section);
 

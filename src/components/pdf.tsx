@@ -88,7 +88,7 @@ export function ReportPdf({
                   style={{
                     width: `${Number(v) * 20}%`,
                     height: 8,
-                    backgroundColor: "#0068A8",
+                    backgroundColor: "#0E63C4",
                   }}
                 />
               </View>

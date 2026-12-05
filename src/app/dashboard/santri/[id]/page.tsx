@@ -1,8 +1,26 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireActor } from "@/lib/auth";
+import { dateLabel, money, timeLabel } from "@/lib/domain";
 import { listModule } from "@/services/catalog";
 import { labels, modules } from "@/lib/modules";
+
+function formatDetailValue(key: string, value: unknown) {
+  if (key === "monthly_fee") return money(Number(value));
+  if (key === "gender") {
+    if (value === "LAKI_LAKI") return "Laki-laki";
+    if (value === "PEREMPUAN") return "Perempuan";
+  }
+  if (["start_date", "end_date", "birth_date"].includes(key)) {
+    return dateLabel(String(value));
+  }
+  if (key === "created_at") {
+    return `${dateLabel(String(value))} · ${timeLabel(String(value))} WIB`;
+  }
+  if (key === "status") return String(value).replaceAll("_", " ");
+  return String(value);
+}
+
 export default async function StudentDetail({
   params,
 }: {
@@ -67,7 +85,9 @@ export default async function StudentDetail({
               ([k, v]) =>
                 !k.endsWith("_id") &&
                 k !== "id" &&
+                k !== "updated_at" &&
                 v !== null &&
+                v !== "" &&
                 typeof v !== "object",
             )
             .map(([k, v]) => (
@@ -77,7 +97,7 @@ export default async function StudentDetail({
                     modules.santri.fields.find((f) => f.key === k)?.label ??
                     k}
                 </dt>
-                <dd>{String(v)}</dd>
+                <dd>{formatDetailValue(k, v)}</dd>
               </div>
             ))}
         </dl>

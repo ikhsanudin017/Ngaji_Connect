@@ -2,7 +2,7 @@
 
 ## Direction
 
-A readable learning journal and a practical institutional workspace. The interface should feel calm, specific to Qur'an education, and useful during real teaching and administration. The visual direction is Modern Islamic Minimalist: white and cool paper surfaces, deep ink typography, brand blue #00A6FB, and a single restrained geometric grid motif. Geometric detail belongs at page edges and framing areas, never behind dense records or form fields.
+A readable learning journal and a practical institutional workspace. The interface should feel calm, specific to Qur'an education, and useful during real teaching and administration. The visual direction is Modern Islamic Minimalist with a bright Dodger Blue and pure white palette: white and airy ice-blue surfaces, deep navy-ink typography, brand blue `#1E90FF`, and a single restrained geometric grid motif. Geometric detail belongs at page edges and framing areas, never behind dense records or form fields.
 
 The public site uses editorial composition: a direct introduction, a properly attributed Arabic reading passage, a program index, a guide to the learning workflow, and account help. The application prioritizes upcoming sessions, published notes, meaningful summaries and searchable records.
 
@@ -27,15 +27,15 @@ Canonical values are CSS variables in `src/app/globals.css`.
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--ink` | `#102A43` | Main text and button label |
-| `--cyan` | `#00A6FB` | Brand blue; compatibility alias for --brand |
-| `--teal` | `#0068A8` | Accessible darker blue; compatibility alias for --brand-link |
-| `--accent-soft` | `#EAF7FF` | Selected/supporting information |
+| `--ink` | `#0F2744` | Main text and button label |
+| `--cyan` | `#1E90FF` | Primary brand blue; compatibility alias for --brand |
+| `--teal` | `#0E63C4` | Accessible darker blue; compatibility alias for --brand-link |
+| `--accent-soft` | `#E8F1FF` | Selected/supporting information |
 | `--bg` / `--surface` | `#FFFFFF` / `#FFFFFF` | Page and working surface |
 | `--nav-bg` | `#FFFFFF` | Sidebar and neutral status |
-| `--muted` | `#475569` | Secondary copy |
-| `--line` / `--line-strong` | `#E2E8F0` / `#CBD5E1` | Dividers and section rules |
-| `--control-line` | `#64748B` | Input and outlined-button boundaries |
+| `--muted` | `#475B75` | Secondary copy |
+| `--line` / `--line-strong` | `#DCE7F7` / `#C1D5F0` | Dividers and section rules |
+| `--control-line` | `#687E99` | Input and outlined-button boundaries |
 | `--success` / `--warning` / `--danger` | `#216344` / `#845314` / `#a33434` | Real states with explicit text |
 | `--radius` / `--radius-lg` | 6px / 8px | Controls and dialogs/data surfaces |
 | `--shadow-dialog` | One restrained elevation shadow | Modal only |
@@ -94,14 +94,14 @@ Screenshots are test artifacts under `.local/visual/`, not production data. Revi
 
 ## Brand refresh — blue and white
 
-Canonical colors: `--brand: #00A6FB`, `--surface: #FFFFFF`, `--brand-link: #0068A8`, `--ink: #102A43`, `--ink-deep: #0B2E4B`, `--paper: #F7FAFC`, `--accent-soft: #EAF7FF`. Primary actions use brand blue with dark ink text. The sidebar and data surfaces remain white; the workspace canvas uses cool paper. Semantic statuses retain their distinct colors. The repeated vector in `public/islamic-grid.svg` is the only geometric motif and appears at low contrast in limited framing areas. Keep existing layouts, forms and workflows.
+Canonical colors: `--brand: #1E90FF`, `--brand-hover: #47A6FF`, `--surface: #FFFFFF`, `--brand-link: #0E63C4`, `--ink: #0F2744`, `--ink-deep: #0B2240`, `--paper: #F4F8FF`, `--accent-soft: #E8F1FF`. Primary actions use brand blue `#1E90FF` with deep navy-ink text. The sidebar and data surfaces remain white; the workspace canvas uses airy ice blue. Semantic statuses retain their distinct colors. The repeated vector in `public/islamic-grid.svg` is the only geometric motif and appears at low contrast in limited framing areas. Keep existing layouts, forms and workflows.
 
 ## Task-first workflows
 
 - Keep login/profile creation together by default for student, teacher and guardian registration. Preserve the existing-account option. Registration with selected relationships is atomic and server-authorized.
 - Present next-step actions on the student profile and role-specific dashboard; preselect relevant records from contextual links. Advanced relationship and system menus remain accessible in collapsible navigation groups.
 - Use checkboxes and searchable participants for recurring lessons. Journals list participants of the selected lesson, group optional notes, and default new records to draft.
-- Offer payment confirmation from the invoice and report creation from published evaluation. Keep amounts editable and retain existing verification and publishing rules. Use brand blue #00A6FB and white #FFFFFF surfaces.
+- Offer payment confirmation from the invoice and report creation from published evaluation. Keep amounts editable and retain existing verification and publishing rules. Use brand blue #1E90FF and white #FFFFFF surfaces.
 
 ## Row actions
 

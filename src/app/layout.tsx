@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   icons: { icon: "/icon.svg", apple: "/icons/icon-192.png" },
 };
 export const viewport: Viewport = {
-  themeColor: "#00A6FB",
+  themeColor: "#1E90FF",
   width: "device-width",
   initialScale: 1,
 };
