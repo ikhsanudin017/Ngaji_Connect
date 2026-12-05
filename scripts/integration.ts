@@ -791,7 +791,11 @@ async function main() {
         [
           "node_modules/@playwright/test/cli.js",
           "test",
-          ...(process.argv.includes("--visual-only") ? ["tests/e2e/visual.spec.ts"] : []),
+          ...(process.argv.includes("--visual-only")
+            ? ["tests/e2e/visual.spec.ts"]
+            : process.argv.includes("--mobile-only")
+              ? ["tests/e2e/mobile-devices.spec.ts"]
+              : []),
         ],
         { env, stdio: "inherit", windowsHide: true },
       );

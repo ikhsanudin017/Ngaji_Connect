@@ -14,8 +14,11 @@ export function ApplicationForm() {
         setState("sending");
         setMessage("");
         const form = event.currentTarget;
-        const data = Object.fromEntries(new FormData(form).entries());
-        data.consent = data.consent === "on" ? "true" : "false";
+        const formData = new FormData(form);
+        const data = {
+          ...Object.fromEntries(formData.entries()),
+          consent: formData.has("consent"),
+        };
         try {
           const response = await fetch("/api/applications", {
             method: "POST",

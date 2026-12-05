@@ -43,6 +43,7 @@ import { Dialog } from "./ui/dialog";
 import { AttendanceForm } from "./attendance-form";
 import { ReminderPreview } from "./reminder-preview";
 type Row = Record<string, unknown>;
+const monetaryColumns = new Set(["amount", "paid", "remaining", "monthly_fee"]);
 const archiveModules = [
   "pengguna",
   "santri",
@@ -703,6 +704,7 @@ export function ModulePage({
         )
       : result.rows;
   const hasListFilters = Boolean(query || status || fromDate || toDate || studentId || (calendar && day) || showArchived || Object.values(reportFilters).some(Boolean));
+  const showGettingStarted = Boolean(guidance && !loading && !error && result.total === 0 && !hasListFilters);
   const emptyTitle = hasListFilters ? "Tidak ada hasil yang cocok" : `Belum ada ${meta.title.toLowerCase()}`;
   const emptyDescription = hasListFilters
     ? "Ubah pencarian atau hapus filter untuk melihat data lain."
@@ -808,12 +810,15 @@ export function ModulePage({
           <div className="row-crud-actions" role="group" aria-label="Lihat, edit dan hapus">
             <Button size="icon" variant="ghost" title="Lihat detail" aria-label="Lihat detail" onClick={() => setDetail(r)}>
               <Eye size={16} />
+              <span className="mobile-action-label">Lihat</span>
             </Button>
             <Button size="icon" variant="ghost" title={canEditRow(r) ? "Edit data" : "Data terkunci atau akses terbatas"} aria-label="Edit data" disabled={!canEditRow(r)} onClick={() => editRow(r)}>
               <Pencil size={16} />
+              <span className="mobile-action-label">Edit</span>
             </Button>
             <Button size="icon" variant="ghost" className="row-delete" title={canRemoveRow(r) ? (archiveModules.includes(moduleKey) ? "Hapus / arsipkan" : "Hapus / batalkan") : "Riwayat dilindungi atau akses terbatas"} aria-label="Hapus data" disabled={!canRemoveRow(r)} onClick={() => removeRow(r)}>
               <Trash2 size={16} />
+              <span className="mobile-action-label">Hapus</span>
             </Button>
           </div>
           {moduleKey === "jadwal" &&
@@ -1106,6 +1111,24 @@ export function ModulePage({
     columns,
     getCoreRowModel: getCoreRowModel(),
   });
+  const reportDownloads = () => ["csv", "xlsx", "pdf"].map((format) => (
+    <Button key={format} asChild variant="outline" size="sm">
+      <a
+        href={`/api/export/${moduleKey}?${params}&format=${format}`}
+        target={format === "pdf" ? "_blank" : undefined}
+        rel="noreferrer"
+      >
+        <Download size={14} />
+        {format === "xlsx" ? "Excel" : format.toUpperCase()}
+      </a>
+    </Button>
+  ));
+  const importControl = () => moduleKey === "santri" && canWrite ? (
+    <Button variant="outline" size="sm" onClick={() => setImporting(true)}>
+      <Upload size={14} />
+      Import CSV / Excel
+    </Button>
+  ) : null;
   return (
     <>
       <div className="page-heading">
@@ -1138,7 +1161,7 @@ export function ModulePage({
           )}
         </div>
       </div>
-      {guidance && (
+      {showGettingStarted && guidance && (
         <section className="workflow-guide" aria-label="Langkah penggunaan">
           <div><strong>Alur penggunaan</strong><p>{!canWrite && !teaching && moduleKey !== "tagihan" && moduleKey !== "pembayaran" ? "Lihat informasi yang tersedia dan buka menu terkait untuk mengikuti perkembangan belajar." : guidance.hint}</p></div>
           <div className="workflow-links">
@@ -1158,31 +1181,12 @@ export function ModulePage({
         </div>
       )}
       <div className="export-row">
-        <span className="export-label">Unduh laporan</span>
-        {["csv", "xlsx", "pdf"].map((format) => (
-          <Button key={format} asChild variant="outline" size="sm">
-            <a
-              href={`/api/export/${moduleKey}?${params}&format=${format}`}
-              target={format === "pdf" ? "_blank" : undefined}
-              rel="noreferrer"
-            >
-              <Download size={14} />
-              {format === "xlsx" ? "Excel" : format.toUpperCase()}
-            </a>
-          </Button>
-        ))}
-        {moduleKey === "santri" && canWrite && (
-          <>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setImporting(true)}
-            >
-              <Upload size={14} />
-              Import CSV / Excel
-            </Button>
-          </>
-        )}
+        <span className="export-label export-desktop">Unduh laporan</span>
+        <div className="export-desktop export-controls">{reportDownloads()}{importControl()}</div>
+        <details className="mobile-export">
+          <summary><Download size={16} /> Laporan &amp; impor <ChevronRight size={16} className="mobile-export-chevron" /></summary>
+          <div className="export-controls">{reportDownloads()}{importControl()}</div>
+        </details>
         {moduleKey === "tagihan" && finance && (
           <Button
             variant="outline"
@@ -1416,7 +1420,7 @@ export function ModulePage({
                     {table.getHeaderGroups().map((group) => (
                       <tr key={group.id}>
                         {group.headers.map((header) => (
-                          <th key={header.id}>
+                          <th key={header.id} className={monetaryColumns.has(header.column.id) ? "numeric-cell" : undefined}>
                             {flexRender(
                               header.column.columnDef.header,
                               header.getContext(),
@@ -1430,7 +1434,7 @@ export function ModulePage({
                     {table.getRowModel().rows.map((row) => (
                       <tr key={row.id}>
                         {row.getVisibleCells().map((cell) => (
-                          <td key={cell.id}>
+                          <td key={cell.id} className={monetaryColumns.has(cell.column.id) ? "numeric-cell" : undefined}>
                             {flexRender(
                               cell.column.columnDef.cell,
                               cell.getContext(),
@@ -1455,7 +1459,7 @@ export function ModulePage({
                       </header>
                       <dl className="mobile-record-fields">
                         {cells.filter((cell) => !["actions", identity, "status"].includes(cell.column.id)).map((cell) => (
-                          <div key={cell.id}>
+                          <div key={cell.id} className={monetaryColumns.has(cell.column.id) ? "numeric-cell" : undefined}>
                             <dt>{labels[cell.column.id] ?? cell.column.id}</dt>
                             <dd>{flexRender(cell.column.columnDef.cell, cell.getContext())}</dd>
                           </div>

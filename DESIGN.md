@@ -49,7 +49,7 @@ Typography: the existing locally packaged Plus Jakarta Sans handles the product.
 ## Composition and components
 
 - Dashboard: short introduction, period selector, compact summary, agenda, chart, published notes and action list. Role-specific data remains supplied by the existing service. Never display invented growth percentages or placeholder activity as real data.
-- Records: title and primary action first; quieter report downloads; search and status controls; grouped date/entity filters; table; pagination. Wide tables scroll locally instead of stretching the page. Schedules use an agenda list on phones.
+- Records: title and primary action first; quieter report downloads; search and status controls; grouped date/entity filters; table; pagination. At 1199px and below, record lists keep every field and row action visible when the workspace is narrowed by a sidebar. Larger tables scroll locally instead of stretching the page. Schedules use an agenda list on phones.
 - Settings: descriptions in a narrow left column and fields in the wider right column. Group identity, contact and billing preferences. Keep existing save behavior and field names.
 - Attendance: one named roster entry per student, with aligned status and notes fields. Show loading, empty and error feedback.
 - Buttons: brand blue with dark ink text for primary actions. Use outlined secondary actions and quiet text controls for exports. Avoid hover movement. On phones, frequently used targets are at least 44px high.
@@ -65,13 +65,13 @@ Typography: the existing locally packaged Plus Jakarta Sans handles the product.
 - 1024px and above: persistent 244px sidebar. Main content is bounded at 1440px.
 - Below 1024px: modal navigation drawer and four-item bottom navigation with safe-area padding.
 - Below 768px: dashboard sections and account entry stack; statistics use two columns; settings labels move above their fields.
-- Below 600px: single-column forms, spacious touch controls, compact local-scroll tables, schedule entries instead of a desktop schedule table.
+- Below 600px: single-column forms, spacious touch controls, single-column record details at the narrowest widths, schedule entries instead of a desktop schedule table.
 - Weekly schedule becomes a day-by-day agenda below 1200px to preserve readable event details.
 - Maintain visible focus, logical DOM order, `aria-current`, labelled controls, semantic statuses, and reduced-motion support. Prevent document overflow through layout constraints, not global `overflow-x: hidden`.
 
 ## Quality assurance
 
-Use `tests/e2e/visual.spec.ts` through the isolated test harness with `VISUAL_QA=1`. It covers all registered admin modules, public/account pages, profile/settings, student detail, role dashboards and representative dialogs at six viewport widths. It checks page overflow and browser errors, plus mobile drawer focus and error/loading/empty states. The functional suite continues to cover authorization, exports, authentication, CRUD, journals, schedules and imports.
+Use `tests/e2e/visual.spec.ts` through the isolated test harness with `VISUAL_QA=1`. It covers all registered admin modules, public/account pages, profile/settings, student detail, role dashboards and representative dialogs at nine viewport widths. It checks page overflow and browser errors, plus mobile drawer focus and error/loading/empty states. The functional suite continues to cover authorization, exports, authentication, CRUD, journals, schedules and imports.
 
 PowerShell example (process environment only):
 
@@ -90,7 +90,7 @@ Screenshots are test artifacts under `.local/visual/`, not production data. Revi
 - Weekly agenda uses aligned date and navigation controls, a single-column event list on phones, neutral past-event surfaces and explicit current-day text.
 - Unchanged week selection must not trigger loading. Failed requests clear stale entries and offer retry.
 - Keep explicit accessible profile labels, current-page indicators, 44px mobile navigation targets and safe-area spacing.
-- Recheck all six viewport sizes before visual approval.
+- Recheck all nine viewport sizes before visual approval.
 
 ## Brand refresh — blue and white
 
@@ -105,8 +105,8 @@ Canonical colors: `--brand: #00A6FB`, `--surface: #FFFFFF`, `--brand-link: #0068
 
 ## Row actions
 
-Every data table displays a consistent eye, pencil, and trash control with accessible names Lihat detail, Edit data, and Hapus data. Keep protected actions visible but disabled when the role or record state prohibits them. Confirm all removals. Archive identities/master data, cancel lessons and unpaid invoices, reject pending payments as finance, reset attendance, and only physically delete eligible relationships, holidays, incomplete tasks or draft learning records. Preserve published reports, verified payments and immutable logs. Keep role and ownership validation on the server; the icons are not authorization.
+Every data table displays a consistent eye, pencil, and trash control with accessible names Lihat detail, Edit data, and Hapus data. Record-list layouts also show visible Lihat, Edit, and Hapus labels on touch-sized controls. Keep protected actions visible but disabled when the role or record state prohibits them. Confirm all removals. Archive identities/master data, cancel lessons and unpaid invoices, reject pending payments as finance, reset attendance, and only physically delete eligible relationships, holidays, incomplete tasks or draft learning records. Preserve published reports, verified payments and immutable logs. Keep role and ownership validation on the server; the icons are not authorization.
 
 ## Mobile experience
 
-At widths below 600px render the shared module data as a readable record list, not a wide table. Include every displayed column, record status and the same authorized row actions as desktop. Keep action touch targets at least 44×44 CSS px. Use single-column form fields, 16px input text, wrapping controls, safe-area padding and compact calendars. At 320–359px use single-column record details and statistics. Do not hide page overflow to conceal broken layouts. Visual QA covers 320, 360, 390 and 430px phone widths, 768px tablet and 1024–1920px desktop, all accessible role modules on phones, and common dialogs. Real-device Safari/Android testing remains a separate release check.
+At widths below 1200px render the shared module data as a readable record list, not a compressed table. Include every displayed column, record status and the same authorized row actions as desktop. Keep action touch targets at least 44×44 CSS px. Use single-column form fields, 16px input text, wrapping controls, safe-area padding and compact calendars on phones. At 320–359px use single-column record details and statistics. Do not hide page overflow to conceal broken layouts. Visual QA covers 320, 360, 375, 390, 414 and 430px phone widths, 768px tablet and 1024/1440px desktop, all accessible role modules on phones, and common dialogs. Real-device Safari/Android testing remains a separate release check.

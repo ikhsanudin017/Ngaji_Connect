@@ -13,8 +13,10 @@ async function login(page: Page, user: string) {
 test("public landing, login and PWA assets", async ({ page, request }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
-    "Mulai belajar Al-Qur’an",
+    "Mulai mengaji. Sesuai tahap Anda.",
   );
+  await expect(page.locator(".arabic-verse")).toHaveText("وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا");
+  await expect(page.getByText("QS. Al-Muzzammil: 4")).toBeVisible();
   await page.goto("/daftar");
   await expect(
     page.getByRole("heading", { name: "Ingin mulai mengaji?" }),

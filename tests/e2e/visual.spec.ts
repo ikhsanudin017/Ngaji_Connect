@@ -10,7 +10,7 @@ test.skip(
   process.env.VISUAL_QA !== "1",
   "Set VISUAL_QA=1 with npm run test:e2e",
 );
-const widths = [1920, 1440, 1024, 768, 617, 430, 390, 360, 320];
+const widths = [1440, 1024, 768, 430, 414, 390, 375, 360, 320];
 const password = process.env.E2E_PASSWORD!;
 const ids = JSON.parse(process.env.E2E_IDS ?? "{}");
 
@@ -45,6 +45,15 @@ async function capture(page: Page, width: number, name: string) {
     () => document.documentElement.scrollWidth - innerWidth,
   );
   expect(overflow, `${name} overflows at ${width}px`).toBeLessThanOrEqual(1);
+  if (name === "santri" && width <= 1199) {
+    await expect(page.locator(".mobile-record").first()).toBeVisible();
+    await expect(page.locator(".desktop-records")).toBeHidden();
+  }
+  if (name === "login" && width < 600) {
+    expect(
+      await page.locator(".auth-form h2").evaluate((el) => getComputedStyle(el).textAlign),
+    ).toBe("center");
+  }
   if (width < 600) {
     const problems = await page.evaluate(() => {
       const visible = (el: HTMLElement) => el.getClientRects().length > 0;
@@ -125,6 +134,7 @@ for (const width of widths) {
       for (const action of ["Lihat detail", "Edit data", "Hapus data"]) {
         const button = record.getByRole("button", { name: action });
         await expect(button).toBeVisible();
+        await expect(button.locator(".mobile-action-label")).toBeVisible();
         const box = await button.boundingBox();
         expect(box?.width).toBeGreaterThanOrEqual(44);
         expect(box?.height).toBeGreaterThanOrEqual(44);
