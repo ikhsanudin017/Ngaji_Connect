@@ -1,6 +1,10 @@
 .local
+.env
+.env.*
+.vercel
 .agents
 .codex
+.playwright-mcp
 node_modules
 .next
 .next-demo
