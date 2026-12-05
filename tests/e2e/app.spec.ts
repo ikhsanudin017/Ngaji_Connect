@@ -17,6 +17,7 @@ test("public landing, login and PWA assets", async ({ page, request }) => {
   );
   await expect(page.locator(".arabic-verse")).toHaveText("وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا");
   await expect(page.getByText("QS. Al-Muzzammil: 4")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Hubungi pengelola" })).toHaveAttribute("href", "https://wa.me/6285236774235");
   await page.goto("/daftar");
   await expect(
     page.getByRole("heading", { name: "Ingin mulai mengaji?" }),

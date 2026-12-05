@@ -141,21 +141,19 @@ export default async function Home() {
           </div>
         </section>
 
-        {Boolean(org.whatsapp) && (
-          <section className="contact-section wrap">
-            <div className="contact-banner">
-              <div className="contact-copy">
-                <h2>Ada pertanyaan?</h2>
-                <p>Hubungi pengelola untuk berkonsultasi mengenai program, penyesuaian jadwal, atau proses pendaftaran.</p>
-              </div>
-              <Button asChild>
-                <a href={`https://wa.me/${String(org.whatsapp).replace(/\D/g, "")}`} target="_blank" rel="noreferrer">
-                  <MessageCircle size={18} aria-hidden="true" /> Hubungi pengelola
-                </a>
-              </Button>
+        <section className="contact-section wrap">
+          <div className="contact-banner">
+            <div className="contact-copy">
+              <h2>Ada pertanyaan?</h2>
+              <p>Hubungi pengelola untuk berkonsultasi mengenai program, penyesuaian jadwal, atau proses pendaftaran.</p>
             </div>
-          </section>
-        )}
+            <Button asChild>
+              <a href="https://wa.me/6285236774235" target="_blank" rel="noreferrer">
+                <MessageCircle size={18} aria-hidden="true" /> Hubungi pengelola
+              </a>
+            </Button>
+          </div>
+        </section>
       </main>
 
       <LandingMotion />

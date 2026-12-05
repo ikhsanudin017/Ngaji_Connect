@@ -18,17 +18,15 @@ export default async function Forgot() {
         Jangan bagikan password melalui formulir umum atau kepada orang lain.
       </p>
       <div className="flex gap-3 flex-wrap">
-        {Boolean(org.whatsapp) && (
-          <Button asChild>
-            <a
-              href={`https://wa.me/${String(org.whatsapp).replace(/\D/g, "")}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Hubungi admin
-            </a>
-          </Button>
-        )}
+        <Button asChild>
+          <a
+            href={`https://wa.me/${String(org.whatsapp || "6285236774235").replace(/\D/g, "")}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Hubungi admin
+          </a>
+        </Button>
         <Button asChild variant="outline">
           <Link href="/login">Kembali ke login</Link>
         </Button>
