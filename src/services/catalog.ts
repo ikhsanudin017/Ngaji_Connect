@@ -169,7 +169,7 @@ export function queryModule(
     where = studentScope(actor, sql`r.id`);
   }
   if (key === "pendaftar") {
-    select = sql`r.id,r.name,r.whatsapp,r.email,r.program_interest,r.level,r.availability,r.notes,r.status,r.admin_note,r.created_at,r.reviewed_at`;
+    select = sql`r.id,r.name,r.whatsapp,r.email,r.program_interest,r.level,r.availability,r.notes,r.status,r.admin_note,r.created_at,r.reviewed_at,(select sp.id from student_profiles sp join users u on u.id=sp.user_id where u.active and lower(u.name)=lower(r.name) and (sp.whatsapp=r.whatsapp or sp.whatsapp is null or r.whatsapp is null) order by sp.created_at desc limit 1) as account_student_id`;
   }
   if (key === "pengajar" || key === "wali") {
     from = sql`${sql.identifier(tables[key])} r join users u on u.id=r.user_id`;
@@ -547,6 +547,7 @@ export async function registerProfile(actor: Actor, key: string, input: unknown)
     teacher_id: uuid.nullable().optional(),
     parent_id: uuid.nullable().optional(),
     student_id: uuid.nullable().optional(),
+    application_id: uuid.nullable().optional(),
   }).parse(input);
   const { password, ...account } = request.account;
   const password_hash = await hashPassword(password);
@@ -578,6 +579,16 @@ export async function registerProfile(actor: Actor, key: string, input: unknown)
         student_id: request.student_id,
       });
       await audit(tx, actor.id, "CREATED", table, String(link.id));
+    }
+    if (key === "santri" && request.application_id) {
+      const updated = (
+        await tx.execute(
+          sql`update student_applications set status='DITERIMA', reviewed_by=${actor.id}, reviewed_at=now(), updated_at=now() where id=${request.application_id} returning id`,
+        )
+      ).rows[0];
+      if (updated) {
+        await audit(tx, actor.id, "UPDATED", "student_applications", request.application_id);
+      }
     }
     return { id: profile.id, user_id: user.id };
   });

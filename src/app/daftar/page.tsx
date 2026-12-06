@@ -28,8 +28,8 @@ export default async function RegistrationPage() {
             <p>Isi data singkat. Pengelola akan menghubungi Anda untuk membahas program dan jadwal.</p>
             <ol className="registration-points">
               <li><b>Kirim minat belajar</b><span>Nama dan nomor WhatsApp sudah cukup untuk memulai.</span></li>
-              <li><b>Diskusikan pilihan</b><span>Program dan waktu belajar disesuaikan bersama.</span></li>
-              <li><b>Dapatkan akun</b><span>Admin membuat akun setelah pendaftaran disetujui.</span></li>
+              <li><b>Diskusikan pilihan</b><span>Program dan waktu belajar disesuaikan bersama pengelola.</span></li>
+              <li><b>Dapatkan akun via WhatsApp</b><span>Admin membuatkan akun resmi setelah disetujui, lalu mengirimkan username, password sementara, dan link masuk melalui WhatsApp.</span></li>
             </ol>
           </header>
           <section className="registration-form" aria-labelledby="form-title">

@@ -442,3 +442,65 @@ test("row actions allow safe archiving and protect student permissions", async (
   await expect(own.getByRole("button", { name: "Hapus data" })).toBeDisabled();
   expect((await page.request.delete("/api/data/rapor", { headers, data: { id: ids.report } })).status()).toBe(403);
 });
+
+test("applicant onboarding from /daftar to student login works end-to-end", async ({ page }) => {
+  await page.goto("/daftar");
+  await page.getByLabel("Nama calon santri").fill("Ikhsan Uji");
+  await page.getByLabel("WhatsApp").fill("085236774236");
+  await page.getByLabel("Program yang diminati").selectOption("TAHFIDZ");
+  await page.getByLabel(/Saya setuju dihubungi/).check();
+  await page.getByRole("button", { name: "Kirim pendaftaran" }).click();
+  await expect(page.getByRole("status")).toContainText("mengirimkan username, password sementara");
+
+  await login(page, "admin");
+  await page.goto("/dashboard/pendaftar");
+  const applicantRow = page.getByRole("row").filter({ hasText: "Ikhsan Uji" });
+  await expect(applicantRow.getByRole("link", { name: "Terima & buat akun" })).toBeVisible();
+  await applicantRow.getByRole("button", { name: "Edit data" }).click();
+  const editDialog = page.getByRole("dialog");
+  await editDialog.getByLabel("Status").selectOption("DITERIMA");
+  await editDialog.getByRole("button", { name: "Simpan data" }).click();
+  await expect(page.getByText("Pendaftar Ikhsan Uji disetujui (DITERIMA).")).toBeVisible();
+  await page.getByRole("link", { name: "Buat akun santri sekarang" }).click();
+
+  const createDialog = page.getByRole("dialog");
+  await expect(createDialog.getByLabel("Nama lengkap")).toHaveValue("Ikhsan Uji");
+  await expect(createDialog.getByLabel("Username untuk login")).toHaveValue("ikhsan.uji");
+  await expect(createDialog.getByLabel("WhatsApp wali/santri")).toHaveValue("+6285236774236");
+  await createDialog.getByRole("button", { name: "Buat password acak" }).click();
+  const tempPassword = await createDialog.getByLabel("Password sementara").inputValue();
+  expect(tempPassword.length).toBeGreaterThanOrEqual(12);
+  await createDialog.getByLabel("Jenis kelamin").selectOption("LAKI_LAKI");
+  await createDialog.getByRole("button", { name: "Daftarkan & buat akun" }).click();
+
+  await expect(page).toHaveURL(/\/dashboard\/santri\/[0-9a-f-]+$/);
+  await expect(page.getByText("Akun santri berhasil dibuat — siap dikirim ke WhatsApp")).toBeVisible();
+  const waHref = await page.getByRole("link", { name: "Kirim akun ke WhatsApp" }).getAttribute("href");
+  expect(waHref).toContain("https://wa.me/6285236774236?text=");
+  expect(decodeURIComponent(waHref ?? "")).toContain("ikhsan.uji");
+  expect(decodeURIComponent(waHref ?? "")).toContain(tempPassword);
+
+  await page.goto("/dashboard/pendaftar");
+  const linkedRow = page.getByRole("row").filter({ hasText: "Ikhsan Uji" });
+  await expect(linkedRow.getByRole("link", { name: "Lihat profil santri" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Keluar", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByLabel("Username atau email").fill("ikhsan.uji");
+  await page.getByLabel("Password", { exact: true }).fill(tempPassword);
+  await page.getByRole("button", { name: "Masuk ke aplikasi" }).click();
+  await expect(page).toHaveURL(/\/ganti-password$/);
+
+  const personalPassword = `${tempPassword}-Baru123`;
+  await page.getByLabel("Password saat ini").fill(tempPassword);
+  await page.getByLabel("Password baru", { exact: true }).fill(personalPassword);
+  await page.getByLabel("Ulangi password baru").fill(personalPassword);
+  await page.getByRole("button", { name: "Ganti password & masuk kembali" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+
+  await page.getByLabel("Username atau email").fill("ikhsan.uji");
+  await page.getByLabel("Password", { exact: true }).fill(personalPassword);
+  await page.getByRole("button", { name: "Masuk ke aplikasi" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("heading", { name: /Assalamu’alaikum, Ikhsan/ })).toBeVisible();
+});

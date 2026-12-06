@@ -38,8 +38,14 @@ import {
 } from "@/lib/domain";
 import { modules, labels, type Field } from "@/lib/modules";
 import { api } from "@/lib/client";
+import {
+  generateTemporaryPassword,
+  saveWelcomeDraft,
+  type WelcomeAccountInfo,
+} from "@/lib/welcome-draft";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
+import { AccountShareBanner } from "./account-share-banner";
 import { AttendanceForm } from "./attendance-form";
 import { ReminderPreview } from "./reminder-preview";
 type Row = Record<string, unknown>;
@@ -143,7 +149,10 @@ function FormEditor({
   ruleId?: string;
   defaults?: Row;
   createAccount?: boolean;
-  onSaved: (id?: string) => void;
+  onSaved: (
+    id?: string,
+    extra?: { account?: WelcomeAccountInfo; approvedApplicant?: { id: string; name: string } | null },
+  ) => void;
   onCancel: () => void;
 }) {
   const meta = modules[moduleKey];
@@ -419,6 +428,18 @@ function FormEditor({
             }
           />
         )}
+        {field.key === "account_password" && (
+          <div style={{ marginTop: "4px" }}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setValue("account_password", generateTemporaryPassword(), { shouldValidate: true })}
+            >
+              Buat password acak
+            </Button>
+          </div>
+        )}
         {journalStudent && <small>{!sessionId ? "Pilih pertemuan terlebih dahulu." : !roster || roster.session !== String(sessionId) ? "Memuat peserta…" : roster.error ?? "Hanya peserta pertemuan ini yang ditampilkan."}</small>}
         {field.hint && <small>{field.hint}</small>}
         {field.type === "multiselect" && (
@@ -465,20 +486,38 @@ function FormEditor({
         if (moduleKey === "pembayaran") data.idempotency_key = initial?.idempotency_key ?? paymentRequestId;
         try {
           let savedId: string | undefined;
+          let createdAccount: WelcomeAccountInfo | undefined;
           if (createAccount) {
             const result = await api(`/api/data/${moduleKey}?register=1`, "POST", {
               account: { name: data.account_name, username: data.account_username, password: data.account_password, email: data.account_email, whatsapp: data.account_whatsapp },
               profile: Object.fromEntries(meta.fields.filter((f) => f.key !== "user_id").map((f) => [f.key, data[f.key]])),
               teacher_id: data.teacher_id, parent_id: data.parent_id, student_id: data.student_id,
+              application_id: moduleKey === "santri" && defaults?.application_id ? String(defaults.application_id) : undefined,
             });
             savedId = String(result.id);
+            createdAccount = {
+              id: savedId,
+              roleLabel: moduleKey === "santri" ? "Santri" : moduleKey === "pengajar" ? "Pengajar" : "Orang tua & wali",
+              name: String(data.account_name ?? ""),
+              username: String(data.account_username ?? ""),
+              password: String(data.account_password ?? ""),
+              whatsapp: String(moduleKey === "santri" ? data.whatsapp ?? "" : data.account_whatsapp ?? "").trim() || null,
+            };
+            saveWelcomeDraft(createdAccount);
           } else await api(
             ruleId ? `/api/schedule-rules/${ruleId}` : `/api/data/${moduleKey}`,
             initial ? "PATCH" : "POST",
             initial && !ruleId ? { id: initial.id, data } : data,
           );
           toast.success("Data berhasil disimpan");
-          onSaved(savedId);
+          const approvedApplicant =
+            moduleKey === "pendaftar" &&
+            initial?.id &&
+            data.status === "DITERIMA" &&
+            !initial.account_student_id
+              ? { id: String(initial.id), name: String(data.name ?? initial.name ?? "") }
+              : null;
+          onSaved(savedId, { account: createdAccount, approvedApplicant });
         } catch (e) {
           setError(e instanceof Error ? e.message : "Gagal menyimpan");
         }
@@ -580,9 +619,12 @@ export function ModulePage({
   );
   const [filterOptions, setFilterOptions] = useState<Record<string, Row[]>>({});
   const [existingAccount, setExistingAccount] = useState(false);
+  const [recentAccount, setRecentAccount] = useState<WelcomeAccountInfo | null>(null);
+  const [approvedApplicant, setApprovedApplicant] = useState<{ id: string; name: string } | null>(null);
   const canWrite = meta.write.includes(actor.role);
   const combinedProfile = ["santri", "pengajar", "wali"].includes(moduleKey);
   const workflow: Record<string, { hint: string; links: [string, string][] }> = {
+    pendaftar: { hint: "Menyetujui status menjadi DITERIMA belum membuat akun login. Klik tombol Buat akun santri pada baris pendaftar agar otomatis masuk ke Data santri, lalu kirim username & password lewat WhatsApp.", links: [["santri", "Lihat data santri"]] },
     santri: { hint: "Daftarkan santri, tentukan pengajar, lalu buat jadwal dan tagihan.", links: [["pengajar", "Siapkan pengajar"], ["wali", "Daftarkan wali"], ["jadwal", "Buat jadwal"]] },
     pengajar: { hint: "Buat akun dan profil sekaligus. Hubungkan santri binaan untuk memberikan akses belajar.", links: [["relasi-pengajar", "Atur santri binaan"], ["jadwal", "Atur jadwal"]] },
     wali: { hint: "Buat akun wali, lalu hubungkan anak agar wali dapat melihat perkembangannya.", links: [["relasi-wali", "Hubungkan anak"], ["santri", "Data santri"]] },
@@ -1062,6 +1104,21 @@ export function ModulePage({
                 </Button>
               </>
             )}
+          {moduleKey === "pendaftar" && r.status !== "DITOLAK" && (
+            r.account_student_id ? (
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/dashboard/santri/${String(r.account_student_id)}`}>
+                  Lihat profil santri
+                </Link>
+              </Button>
+            ) : (
+              <Button asChild size="sm" variant={r.status === "DITERIMA" ? "default" : "outline"}>
+                <Link href={`/dashboard/santri?add=1&application_id=${String(r.id)}`}>
+                  {r.status === "DITERIMA" ? "Buat akun santri" : "Terima & buat akun"}
+                </Link>
+              </Button>
+            )
+          )}
           {moduleKey === "pengguna" && r.id !== actor.id && (
             <>
               <Button
@@ -1161,7 +1218,7 @@ export function ModulePage({
           )}
         </div>
       </div>
-      {showGettingStarted && guidance && (
+      {(showGettingStarted || moduleKey === "pendaftar") && guidance && (
         <section className="workflow-guide" aria-label="Langkah penggunaan">
           <div><strong>Alur penggunaan</strong><p>{!canWrite && !teaching && moduleKey !== "tagihan" && moduleKey !== "pembayaran" ? "Lihat informasi yang tersedia dan buka menu terkait untuk mengikuti perkembangan belajar." : guidance.hint}</p></div>
           <div className="workflow-links">
@@ -1170,6 +1227,29 @@ export function ModulePage({
             ))}
           </div>
         </section>
+      )}
+      {moduleKey === "pendaftar" && approvedApplicant && (
+        <section className="info-banner" role="status" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", borderRadius: "12px" }}>
+          <div>
+            <strong>Pendaftar {approvedApplicant.name} disetujui (DITERIMA).</strong>
+            <p style={{ margin: "2px 0 0" }}>Klik tombol di samping untuk langsung membuat akun login dan memasukkannya ke Data santri.</p>
+          </div>
+          <Button asChild size="sm">
+            <Link href={`/dashboard/santri?add=1&application_id=${approvedApplicant.id}`}>
+              Buat akun santri sekarang
+            </Link>
+          </Button>
+        </section>
+      )}
+      {recentAccount && moduleKey !== "santri" && (
+        <AccountShareBanner
+          id={recentAccount.id}
+          roleLabel={recentAccount.roleLabel}
+          name={recentAccount.name}
+          username={recentAccount.username}
+          whatsapp={recentAccount.whatsapp}
+          onClose={() => setRecentAccount(null)}
+        />
       )}
       {moduleKey === "notifikasi" && (
         <div className="info-banner">
@@ -1577,9 +1657,11 @@ export function ModulePage({
             defaults={form.initial ? undefined : preset}
             createAccount={combinedProfile && !form.initial && !existingAccount}
             onCancel={() => setForm(null)}
-            onSaved={(id) => {
+            onSaved={(id, extra) => {
               setForm(null);
               reload();
+              if (extra?.approvedApplicant) setApprovedApplicant(extra.approvedApplicant);
+              if (extra?.account && moduleKey !== "santri") setRecentAccount(extra.account);
               if (id && moduleKey === "santri") router.push(`/dashboard/santri/${id}`);
             }}
           />
