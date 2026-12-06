@@ -10,9 +10,8 @@ export default async function Forgot() {
       <Brand />
       <h1>Pulihkan akses akun</h1>
       <p>
-        Hubungi administrator lembaga untuk verifikasi identitas dan reset
-        password. Setelah menerima password sementara, Anda wajib menggantinya
-        saat masuk.
+        Hubungi administrator lembaga untuk verifikasi identitas dan melihat atau
+        mengatur ulang password akun Anda melalui WhatsApp.
       </p>
       <p>
         Jangan bagikan password melalui formulir umum atau kepada orang lain.

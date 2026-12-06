@@ -6,6 +6,7 @@ import {
   requireActor,
   audit,
   hashPassword,
+  encryptPassword,
   rateLimit,
 } from "@/lib/auth";
 import { body, errorResponse, fail } from "@/lib/errors";
@@ -77,6 +78,7 @@ export async function POST(
           id: uuid,
           password: passwordSchema.optional(),
           active: z.boolean().optional(),
+          must_change_password: z.boolean().optional(),
         })
         .parse(input);
       if (data.id === actor.id)
@@ -89,9 +91,10 @@ export async function POST(
         ).rows[0];
         if (!target) fail(404, "Pengguna tidak ditemukan");
         if (action === "reset-password") {
-          if (!data.password) fail(400, "Password sementara diperlukan");
+          if (!data.password) fail(400, "Password baru diperlukan");
+          const mustChange = Boolean(data.must_change_password);
           await tx.execute(
-            sql`update users set password_hash=${await hashPassword(data.password)},must_change_password=true,updated_at=now() where id=${data.id}`,
+            sql`update users set password_hash=${await hashPassword(data.password)},password_encrypted=${encryptPassword(data.password)},must_change_password=${mustChange},updated_at=now() where id=${data.id}`,
           );
         } else {
           if (data.active === undefined) fail(400, "Status diperlukan");

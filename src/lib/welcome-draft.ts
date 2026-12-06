@@ -44,28 +44,50 @@ export function buildAccountShareMessage({
   username,
   password,
   loginUrl,
+  mustChangePassword,
 }: {
   name: string;
   roleLabel: string;
   username: string;
   password?: string;
   loginUrl: string;
+  mustChangePassword?: boolean;
 }) {
   const lines = [
-    `Assalamu'alaikum ${name},`,
+    "*Assalamu’alaikum Warahmatullahi Wabarakatuh* 🌙",
     "",
-    `Akun ${roleLabel} NgajiConnect Anda sudah aktif. Silakan masuk melalui:`,
-    `Link masuk: ${loginUrl}`,
-    `Username: ${username}`,
+    `Ahlan wa sahlan, *${name}*.`,
+    `Alhamdulillah, akun *${roleLabel} NgajiConnect* Anda telah aktif dan siap digunakan untuk mengakses jadwal mengaji, catatan perkembangan, dan layanan lembaga.`,
+    "",
+    "🔐 *Detail Akses Masuk Portal*",
+    `• Link Masuk : ${loginUrl}`,
+    `• Username   : *${username}*`,
   ];
   if (password) {
-    lines.push(`Password sementara: ${password}`);
+    lines.push(`• Password   : *${password}*`);
     lines.push("");
-    lines.push("Demi keamanan, Anda akan diminta mengganti password saat pertama kali masuk.");
+    if (mustChangePassword) {
+      lines.push(
+        "📌 *Catatan:* Demi keamanan, Anda akan diminta mengganti password saat pertama kali masuk.",
+      );
+    } else {
+      lines.push(
+        "📌 *Catatan:* Anda dapat langsung masuk ke dashboard menggunakan username dan password di atas. Jika ingin mengganti password kapan saja, silakan buka menu *Profil Saya*.",
+      );
+    }
   } else {
     lines.push("");
-    lines.push("Gunakan password yang sebelumnya dikirimkan pengelola. Jika lupa, hubungi admin untuk reset password.");
+    lines.push(
+      "📌 *Catatan:* Silakan masuk menggunakan password Anda yang aktif. Jika lupa password, silakan hubungi pengelola lembaga untuk bantuan pengaturan ulang.",
+    );
   }
+  lines.push("");
+  lines.push(
+    "_Semoga Allah Subhanahu wa Ta’ala senantiasa memudahkan langkah kita dalam mempelajari dan mencintai Al-Qur’an._ 🤲",
+  );
+  lines.push("");
+  lines.push("*Wassalamu’alaikum Warahmatullahi Wabarakatuh*");
+  lines.push("_Pengelola NgajiConnect_");
   return lines.join("\n");
 }
 

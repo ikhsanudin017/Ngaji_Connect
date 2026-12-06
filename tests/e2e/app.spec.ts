@@ -311,7 +311,7 @@ test("admin reset, forced password change, and old password invalidation", async
   const created = await account.json();
   const reset = await page.request.post("/api/actions/reset-password", {
     headers: { Origin: "http://localhost:3100" },
-    data: { id: created.id, password: temporary },
+    data: { id: created.id, password: temporary, must_change_password: true },
   });
   expect(reset.ok()).toBeTruthy();
   await page.getByRole("button", { name: "Keluar", exact: true }).click();
@@ -384,7 +384,7 @@ test("admin registers a student with login and profile in one form", async ({ pa
   await expect(dialog.getByLabel("Akun santri", { exact: true })).toHaveCount(0);
   await dialog.getByLabel("Nama lengkap").fill("Santri Pendaftaran Terpadu");
   await dialog.getByLabel("Username untuk login").fill("test.pendaftaran");
-  await dialog.getByLabel("Password sementara").fill(password);
+  await dialog.getByLabel("Password akun").fill(password);
   await dialog.getByLabel("Jenis kelamin").selectOption("PEREMPUAN");
   await dialog.getByLabel("Level mengaji").fill("Iqra 1");
   await dialog.getByRole("button", { name: "Daftarkan & buat akun" }).click();
@@ -393,7 +393,8 @@ test("admin registers a student with login and profile in one form", async ({ pa
   const accounts = await (await page.request.get("/api/data/pengguna?q=test.pendaftaran")).json();
   expect(accounts.total).toBe(1);
   expect(accounts.rows[0].role).toBe("SANTRI");
-  expect(accounts.rows[0].must_change_password).toBe(true);
+  expect(accounts.rows[0].must_change_password).toBe(false);
+  expect(accounts.rows[0].current_password).toBe(password);
 });
 test("combined registration rolls back invalid profile and denies non-admin", async ({ page }) => {
   await login(page, "admin");
@@ -450,7 +451,7 @@ test("applicant onboarding from /daftar to student login works end-to-end", asyn
   await page.getByLabel("Program yang diminati").selectOption("TAHFIDZ");
   await page.getByLabel(/Saya setuju dihubungi/).check();
   await page.getByRole("button", { name: "Kirim pendaftaran" }).click();
-  await expect(page.getByRole("status")).toContainText("mengirimkan username, password sementara");
+  await expect(page.getByRole("status")).toContainText("mengirimkan username, password akun");
 
   await login(page, "admin");
   await page.goto("/dashboard/pendaftar");
@@ -468,7 +469,7 @@ test("applicant onboarding from /daftar to student login works end-to-end", asyn
   await expect(createDialog.getByLabel("Username untuk login")).toHaveValue("ikhsan.uji");
   await expect(createDialog.getByLabel("WhatsApp wali/santri")).toHaveValue("+6285236774236");
   await createDialog.getByRole("button", { name: "Buat password acak" }).click();
-  const tempPassword = await createDialog.getByLabel("Password sementara").inputValue();
+  const tempPassword = await createDialog.getByLabel("Password akun").inputValue();
   expect(tempPassword.length).toBeGreaterThanOrEqual(5);
   await createDialog.getByLabel("Jenis kelamin").selectOption("LAKI_LAKI");
   await createDialog.getByRole("button", { name: "Daftarkan & buat akun" }).click();
@@ -477,8 +478,10 @@ test("applicant onboarding from /daftar to student login works end-to-end", asyn
   await expect(page.getByText("Akun santri siap digunakan — dapat dilihat & dikirim ke WhatsApp")).toBeVisible();
   const waHref = await page.getByRole("link", { name: "Kirim akun ke WhatsApp" }).getAttribute("href");
   expect(waHref).toContain("https://wa.me/6285236774236?text=");
-  expect(decodeURIComponent(waHref ?? "")).toContain("ikhsan.uji");
-  expect(decodeURIComponent(waHref ?? "")).toContain(tempPassword);
+  const decodedWa = decodeURIComponent(waHref ?? "");
+  expect(decodedWa).toContain("Assalamu’alaikum Warahmatullahi Wabarakatuh");
+  expect(decodedWa).toContain("ikhsan.uji");
+  expect(decodedWa).toContain(tempPassword);
 
   await page.goto("/dashboard/pendaftar");
   const linkedRow = page.getByRole("row").filter({ hasText: "Ikhsan Uji" });
@@ -489,9 +492,11 @@ test("applicant onboarding from /daftar to student login works end-to-end", asyn
   await page.getByLabel("Username atau email").fill("ikhsan.uji");
   await page.getByLabel("Password", { exact: true }).fill(tempPassword);
   await page.getByRole("button", { name: "Masuk ke aplikasi" }).click();
-  await expect(page).toHaveURL(/\/ganti-password$/);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("heading", { name: /Assalamu’alaikum, Ikhsan/ })).toBeVisible();
 
-  const personalPassword = `${tempPassword}-Baru123`;
+  await page.goto("/dashboard/profil");
+  const personalPassword = "12345";
   await page.getByLabel("Password saat ini").fill(tempPassword);
   await page.getByLabel("Password baru", { exact: true }).fill(personalPassword);
   await page.getByLabel("Ulangi password baru").fill(personalPassword);
@@ -503,6 +508,16 @@ test("applicant onboarding from /daftar to student login works end-to-end", asyn
   await page.getByRole("button", { name: "Masuk ke aplikasi" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("heading", { name: /Assalamu’alaikum, Ikhsan/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Keluar", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await login(page, "admin");
+  await page.goto("/dashboard/santri");
+  const studentRow = page.getByRole("row").filter({ hasText: "Ikhsan Uji" });
+  await studentRow.getByRole("button", { name: "Lihat detail" }).click();
+  const studentDetailDialog = page.getByRole("dialog");
+  await studentDetailDialog.getByRole("button", { name: "Tampilkan password" }).click();
+  await expect(studentDetailDialog.getByText(personalPassword, { exact: true })).toBeVisible();
 });
 
 test("sticky headers, password visibility toggles, and student detail/edit password control work", async ({ page }) => {
@@ -533,17 +548,17 @@ test("sticky headers, password visibility toggles, and student detail/edit passw
   const firstRow = page.getByRole("row").nth(1);
   await firstRow.getByRole("button", { name: "Edit data" }).click();
   const editDialog = page.getByRole("dialog");
-  const editPw = editDialog.getByLabel("Password sementara baru (opsional)");
+  const editPw = editDialog.getByLabel("Ubah password (opsional)");
   const customShortPassword = "ngaji";
   await editPw.fill(customShortPassword);
   expect(customShortPassword.length).toBe(5);
-  await editDialog.getByRole("button", { name: "Lihat password" }).click();
+  await editDialog.getByRole("button", { name: "Lihat password", exact: true }).click();
   await expect(editPw).toHaveAttribute("type", "text");
   await editDialog.getByRole("button", { name: "Simpan data" }).click();
   await expect(page.getByRole("link", { name: "Kirim akun ke WhatsApp" })).toBeVisible();
 
   await firstRow.getByRole("button", { name: "Lihat detail" }).click();
   const detailDialog = page.getByRole("dialog");
-  await detailDialog.getByRole("button", { name: "Tampilkan password sementara" }).click();
-  await expect(detailDialog.getByText(customShortPassword)).toBeVisible();
+  await detailDialog.getByRole("button", { name: "Tampilkan password" }).click();
+  await expect(detailDialog.getByText(customShortPassword, { exact: true })).toBeVisible();
 });

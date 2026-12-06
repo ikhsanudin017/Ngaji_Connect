@@ -90,6 +90,7 @@ export const users = pgTable(
     username: varchar("username", { length: 80 }).notNull(),
     email: varchar("email", { length: 254 }),
     passwordHash: text("password_hash").notNull(),
+    passwordEncrypted: text("password_encrypted"),
     role: roleEnum("role").notNull(),
     active: boolean("active").default(true).notNull(),
     mustChangePassword: boolean("must_change_password").default(true).notNull(),

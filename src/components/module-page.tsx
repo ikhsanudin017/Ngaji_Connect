@@ -20,6 +20,7 @@ import {
   List,
   Check,
   Eye,
+  EyeOff,
   Pencil,
   Trash2,
   ChevronLeft,
@@ -162,7 +163,8 @@ function FormEditor({
     const account: Field[] = [
       { key: "account_name", label: "Nama lengkap", required: true },
       { key: "account_username", label: "Username untuk login", required: true, hint: "3–50 karakter: huruf, angka, titik, garis bawah atau strip." },
-      { key: "account_password", label: "Password sementara", type: "password", required: true, hint: "Minimal 5 karakter. Wajib diganti pada login pertama." },
+      { key: "account_password", label: "Password akun", type: "password", required: true, hint: "Minimal 5 karakter. Pengguna langsung masuk ke dashboard tanpa wajib ganti password." },
+      { key: "must_change_password", label: "Wajibkan ganti password saat masuk pertama", type: "checkbox" },
       { key: "account_email", label: "Email (opsional)", type: "email" },
     ];
     const relations: Field[] = moduleKey === "santri"
@@ -177,7 +179,8 @@ function FormEditor({
   const [paymentRequestId] = useState(() => crypto.randomUUID());
   const [options, setOptions] = useState<Record<string, Row[]>>({}),
     [loading, setLoading] = useState(true),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const initialValues: Row = Object.fromEntries(
     fields.map((f) => [
       f.key,
@@ -507,6 +510,7 @@ function FormEditor({
             const result = await api(`/api/data/${moduleKey}?register=1`, "POST", {
               account: { name: data.account_name, username: data.account_username, password: data.account_password, email: data.account_email, whatsapp: data.account_whatsapp },
               profile: Object.fromEntries(meta.fields.filter((f) => f.key !== "user_id").map((f) => [f.key, data[f.key]])),
+              must_change_password: Boolean(data.must_change_password),
               teacher_id: data.teacher_id, parent_id: data.parent_id, student_id: data.student_id,
               application_id: moduleKey === "santri" && defaults?.application_id ? String(defaults.application_id) : undefined,
             });
@@ -522,12 +526,13 @@ function FormEditor({
             saveWelcomeDraft(createdAccount);
           } else {
             const newPw =
-              moduleKey === "santri" &&
+              ["santri", "pengajar", "wali"].includes(moduleKey) &&
               initial &&
               typeof data.new_password === "string"
                 ? data.new_password.trim()
                 : "";
             if (data.new_password === "") delete data.new_password;
+            if (!newPw) delete data.must_change_password;
             await api(
               ruleId ? `/api/schedule-rules/${ruleId}` : `/api/data/${moduleKey}`,
               initial ? "PATCH" : "POST",
@@ -536,7 +541,12 @@ function FormEditor({
             if (newPw && initial?.id) {
               createdAccount = {
                 id: String(initial.id),
-                roleLabel: "Santri",
+                roleLabel:
+                  moduleKey === "santri"
+                    ? "Santri"
+                    : moduleKey === "pengajar"
+                      ? "Pengajar"
+                      : "Orang tua & wali",
                 name: String(initial.name ?? ""),
                 username: String(initial.username ?? ""),
                 password: newPw,
@@ -588,20 +598,80 @@ function FormEditor({
         ) : (
           <>
             <div className="form-grid">{fields.map(renderField)}</div>
-            {moduleKey === "santri" && Boolean(initial) && (
+            {["santri", "pengajar", "wali"].includes(moduleKey) &&
+              Boolean(initial) &&
+              typeof initial?.username === "string" && (
               <>
                 <h3 className="form-section-title">Keamanan & password akun</h3>
-                <p className="text-sm">
-                  Username: <strong>{String(initial?.username ?? "—")}</strong> ·{" "}
-                  {initial?.must_change_password
-                    ? "Masih memakai password sementara"
-                    : "Sudah memakai password pribadi"}
-                  . Kosongkan kolom di bawah jika tidak ingin mengubah password.
-                </p>
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    gap: "12px 24px",
+                    padding: "10px 14px",
+                    marginBottom: "14px",
+                    background: "var(--surface-muted, #f8fafc)",
+                    border: "1px solid var(--line)",
+                    borderRadius: "8px",
+                    fontSize: "0.875rem",
+                  }}
+                >
+                  <div>
+                    <span style={{ color: "var(--muted)", display: "block", fontSize: "0.75rem" }}>
+                      Username
+                    </span>
+                    <strong>{String(initial.username)}</strong>
+                  </div>
+                  <div>
+                    <span style={{ color: "var(--muted)", display: "block", fontSize: "0.75rem" }}>
+                      Password aktif saat ini
+                    </span>
+                    {typeof initial.current_password === "string" &&
+                    initial.current_password ? (
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                        <strong>
+                          {showCurrentPassword
+                            ? initial.current_password
+                            : "••••••••"}
+                        </strong>
+                        <button
+                          type="button"
+                          aria-label={
+                            showCurrentPassword
+                              ? "Sembunyikan password saat ini"
+                              : "Lihat password saat ini"
+                          }
+                          onClick={() =>
+                            setShowCurrentPassword((prev) => !prev)
+                          }
+                          style={{
+                            background: "none",
+                            border: 0,
+                            cursor: "pointer",
+                            color: "var(--brand-link)",
+                            padding: "2px",
+                            display: "inline-flex",
+                          }}
+                        >
+                          {showCurrentPassword ? (
+                            <EyeOff size={15} />
+                          ) : (
+                            <Eye size={15} />
+                          )}
+                        </button>
+                      </span>
+                    ) : (
+                      <span className="muted">
+                        Belum tersinkron (isi password baru di bawah untuk menyinkronkan)
+                      </span>
+                    )}
+                  </div>
+                </div>
                 <div className="form-grid">
                   <div className="field full">
                     <label htmlFor="santri-edit-new-password">
-                      Password sementara baru (opsional)
+                      Ubah password (opsional)
                     </label>
                     <PasswordInput
                       id="santri-edit-new-password"
@@ -611,7 +681,7 @@ function FormEditor({
                       autoComplete="new-password"
                       {...register("new_password")}
                     />
-                    <div style={{ marginTop: "4px" }}>
+                    <div style={{ marginTop: "4px", display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
                       <Button
                         type="button"
                         size="sm"
@@ -625,10 +695,12 @@ function FormEditor({
                         Buat password acak
                       </Button>
                     </div>
+                    <label className="check-field" style={{ marginTop: "8px" }}>
+                      <input type="checkbox" {...register("must_change_password")} />
+                      <span>Wajibkan pengguna mengganti password saat login berikutnya (opsional)</span>
+                    </label>
                     <small>
-                      Password lama tersimpan terenkripsi. Jika diisi minimal 5
-                      karakter, password sementara baru langsung aktif dan dapat
-                      Anda lihat atau kirim via WhatsApp.
+                      Jika santri mengganti password lewat menu Profil, password aktif di atas otomatis ikut berubah.
                     </small>
                   </div>
                 </div>
@@ -1153,7 +1225,7 @@ export function ModulePage({
               <a
                 target="_blank"
                 rel="noreferrer"
-                href={`https://wa.me/?text=${encodeURIComponent(`Rapor tersedia di portal pribadi. Silakan masuk: ${typeof window !== "undefined" ? window.location.origin : ""}/dashboard/rapor`)}`}
+                href={`https://wa.me/?text=${encodeURIComponent(`*Assalamu’alaikum Warahmatullahi Wabarakatuh* 🌙\n\nAlhamdulillah, Rapor Belajar *NgajiConnect* telah tersedia dan dapat diakses melalui portal:\n${typeof window !== "undefined" ? window.location.origin : ""}/dashboard/rapor\n\n_Semoga menjadi penyemangat dalam terus belajar dan mencintai Al-Qur’an._ 🤲`)}`}
               >
                 Bagikan
               </a>
@@ -1212,12 +1284,13 @@ export function ModulePage({
                 variant="ghost"
                 onClick={() =>
                   confirm(
-                    "Reset password",
-                    "Berikan password sementara kepada pemilik akun setelah memverifikasi identitas.",
+                    "Atur ulang password",
+                    "Masukkan password baru (minimal 5 karakter) untuk pemilik akun ini.",
                     (f) =>
                       api("/api/actions/reset-password", "POST", {
                         id: r.id,
                         password: f.get("password"),
+                        must_change_password: f.get("must_change_password") === "on",
                       }),
                     "password",
                   )
@@ -1768,6 +1841,7 @@ export function ModulePage({
                 ([key, v]) =>
                   !key.endsWith("_id") &&
                   key !== "id" &&
+                  key !== "current_password" &&
                   v !== null &&
                   typeof v !== "object",
               )
@@ -1801,19 +1875,37 @@ export function ModulePage({
             Preview template: {String(detail.body)}
           </div>
         )}
-        {detail && moduleKey === "santri" && actor.role === "SUPER_ADMIN" && (
-          <div className="mt-5">
-            <AccountShareBanner
-              id={String(detail.id)}
-              userId={String(detail.user_id)}
-              mustChangePassword={Boolean(detail.must_change_password)}
-              roleLabel="Santri"
-              name={String(detail.name ?? "")}
-              username={String(detail.username ?? "")}
-              whatsapp={detail.whatsapp ? String(detail.whatsapp) : null}
-            />
-          </div>
-        )}
+        {detail &&
+          ["santri", "pengajar", "wali", "pengguna"].includes(moduleKey) &&
+          actor.role === "SUPER_ADMIN" && (
+            <div className="mt-5">
+              <AccountShareBanner
+                id={String(detail.id)}
+                userId={String(
+                  moduleKey === "pengguna" ? detail.id : detail.user_id,
+                )}
+                currentPassword={
+                  detail.current_password
+                    ? String(detail.current_password)
+                    : null
+                }
+                mustChangePassword={Boolean(detail.must_change_password)}
+                roleLabel={
+                  moduleKey === "santri"
+                    ? "Santri"
+                    : moduleKey === "pengajar"
+                      ? "Pengajar"
+                      : moduleKey === "wali"
+                        ? "Orang tua & wali"
+                        : String(detail.role ?? "Pengguna")
+                }
+                name={String(detail.name ?? "")}
+                username={String(detail.username ?? "")}
+                whatsapp={detail.whatsapp ? String(detail.whatsapp) : null}
+                onPasswordChanged={reload}
+              />
+            </div>
+          )}
       </Dialog>
       <Dialog
         open={Boolean(confirmation)}
@@ -1843,16 +1935,22 @@ export function ModulePage({
           }}
         >
           {confirmation?.kind === "password" && (
-            <div className="field mt-5">
-              <label htmlFor="confirm-reset-password">Password sementara</label>
-              <PasswordInput
-                id="confirm-reset-password"
-                name="password"
-                minLength={5}
-                maxLength={72}
-                required
-                autoComplete="new-password"
-              />
+            <div className="mt-5" style={{ display: "grid", gap: "10px" }}>
+              <div className="field">
+                <label htmlFor="confirm-reset-password">Password baru (minimal 5 karakter)</label>
+                <PasswordInput
+                  id="confirm-reset-password"
+                  name="password"
+                  minLength={5}
+                  maxLength={72}
+                  required
+                  autoComplete="new-password"
+                />
+              </div>
+              <label className="check-field">
+                <input type="checkbox" name="must_change_password" />
+                <span>Wajibkan ganti password saat masuk berikutnya (opsional)</span>
+              </label>
             </div>
           )}
           {confirmation?.kind === "period" && (

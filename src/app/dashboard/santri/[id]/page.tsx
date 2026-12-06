@@ -19,7 +19,7 @@ function formatDetailValue(key: string, value: unknown) {
     return `${dateLabel(String(value))} · ${timeLabel(String(value))} WIB`;
   }
   if (key === "must_change_password") {
-    return value ? "Menunggu ganti password sementara" : "Sudah memakai password pribadi";
+    return value ? "Wajib ganti password saat masuk" : "Langsung masuk dashboard (aktif)";
   }
   if (key === "status") return String(value).replaceAll("_", " ");
   return String(value);
@@ -54,6 +54,7 @@ export default async function StudentDetail({
           <AccountShareBanner
             id={id}
             userId={String(row.user_id)}
+            currentPassword={row.current_password ? String(row.current_password) : null}
             mustChangePassword={Boolean(row.must_change_password)}
             roleLabel="Santri"
             name={String(row.name)}
@@ -101,6 +102,7 @@ export default async function StudentDetail({
                 !k.endsWith("_id") &&
                 k !== "id" &&
                 k !== "updated_at" &&
+                k !== "current_password" &&
                 v !== null &&
                 v !== "" &&
                 typeof v !== "object",

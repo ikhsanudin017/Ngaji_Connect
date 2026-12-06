@@ -1,4 +1,10 @@
-import { randomBytes, createHmac, timingSafeEqual } from "node:crypto";
+import {
+  randomBytes,
+  createHmac,
+  timingSafeEqual,
+  createCipheriv,
+  createDecipheriv,
+} from "node:crypto";
 import { hash, compare } from "bcryptjs";
 import { cookies } from "next/headers";
 import { sql } from "drizzle-orm";
@@ -15,6 +21,41 @@ function digest(value: string) {
 }
 export async function hashPassword(value: string) {
   return hash(value, 12);
+}
+function vaultKey() {
+  const secret = process.env.AUTH_SECRET;
+  if (!secret || secret.length < 32)
+    throw new Error("AUTH_SECRET harus minimal 32 karakter");
+  return createHmac("sha256", secret)
+    .update("ngajiconnect:password-vault:v1")
+    .digest();
+}
+export function encryptPassword(value: string) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", vaultKey(), iv);
+  const encrypted = Buffer.concat([
+    cipher.update(value, "utf8"),
+    cipher.final(),
+  ]);
+  const tag = cipher.getAuthTag();
+  return `v1:${iv.toString("base64url")}:${tag.toString("base64url")}:${encrypted.toString("base64url")}`;
+}
+export function decryptPassword(stored: unknown) {
+  if (typeof stored !== "string" || !stored.startsWith("v1:")) return null;
+  const parts = stored.split(":");
+  if (parts.length !== 4) return null;
+  try {
+    const iv = Buffer.from(parts[1], "base64url");
+    const tag = Buffer.from(parts[2], "base64url");
+    const payload = Buffer.from(parts[3], "base64url");
+    const decipher = createDecipheriv("aes-256-gcm", vaultKey(), iv);
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(payload), decipher.final()]).toString(
+      "utf8",
+    );
+  } catch {
+    return null;
+  }
 }
 export async function audit(
   db: Executor,
@@ -153,7 +194,7 @@ export async function changePassword(
     if (await compare(newPassword, String(u.password_hash)))
       fail(400, "Password baru harus berbeda");
     await tx.execute(
-      sql`update users set password_hash=${await hashPassword(newPassword)},must_change_password=false,updated_at=now() where id=${actor.id}`,
+      sql`update users set password_hash=${await hashPassword(newPassword)},password_encrypted=${encryptPassword(newPassword)},must_change_password=false,updated_at=now() where id=${actor.id}`,
     );
     await tx.execute(sql`delete from auth_sessions where user_id=${actor.id}`);
     await audit(tx, actor.id, "PASSWORD_CHANGED", "users", actor.id);

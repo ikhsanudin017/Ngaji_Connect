@@ -29,7 +29,7 @@ export function ApplicationForm() {
           if (!response.ok) throw new Error(result.error || "Pendaftaran belum berhasil dikirim.");
           form.reset();
           setState("success");
-          setMessage("Data sudah diterima. Admin akan meninjau pendaftaran Anda dan mengirimkan username, password sementara, serta link masuk melalui WhatsApp.");
+          setMessage("Data sudah diterima. Admin akan meninjau pendaftaran Anda dan mengirimkan username, password akun, serta link masuk melalui WhatsApp.");
         } catch (error) {
           setState("error");
           setMessage(error instanceof Error ? error.message : "Pendaftaran belum berhasil dikirim.");

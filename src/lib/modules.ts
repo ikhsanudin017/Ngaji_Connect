@@ -98,10 +98,10 @@ export const modules: Record<string, Module> = {
       { key: "whatsapp", label: "WhatsApp" },
       {
         key: "password",
-        label: "Password sementara",
+        label: "Password akun",
         type: "password",
         required: true,
-        hint: "Minimal 5 karakter; wajib diganti saat pertama masuk.",
+        hint: "Minimal 5 karakter. Pengguna dapat langsung masuk ke dashboard.",
       },
       active,
     ],

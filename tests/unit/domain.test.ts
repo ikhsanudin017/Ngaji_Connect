@@ -11,6 +11,8 @@ import {
   parseDate,
 } from "../../src/lib/domain";
 import { verifyWebhook } from "../../src/services/notifications";
+import { encryptPassword, decryptPassword } from "../../src/lib/auth";
+import { buildAccountShareMessage } from "../../src/lib/welcome-draft";
 describe("kalender aktual dan WIB", () => {
   it("menormalkan timestamp PostgreSQL menjadi waktu ISO", () => {
     expect(parseDate("2026-12-14 14:00:00+07").toISOString()).toBe(
@@ -92,5 +94,24 @@ describe("validasi dan export", () => {
     expect(verifyWebhook(raw, sig, secret)).toBe(true);
     expect(verifyWebhook(raw + " ", sig, secret)).toBe(false);
     expect(verifyWebhook(raw, "sha256=bad", secret)).toBe(false);
+  });
+  it("mengenkripsi dan mendekripsi password aktif serta merangkai pesan WA Islami", () => {
+    process.env.AUTH_SECRET = "0123456789abcdef0123456789abcdef";
+    const cipher = encryptPassword("12345");
+    expect(cipher.startsWith("v1:")).toBe(true);
+    expect(cipher).not.toContain("12345");
+    expect(decryptPassword(cipher)).toBe("12345");
+    expect(decryptPassword("tampered")).toBeNull();
+    const wa = buildAccountShareMessage({
+      name: "Okeey",
+      roleLabel: "Santri",
+      username: "okeey",
+      password: "12345",
+      loginUrl: "https://ngajiconnect.vercel.app/login",
+    });
+    expect(wa).toContain("Assalamu’alaikum Warahmatullahi Wabarakatuh");
+    expect(wa).toContain("okeey");
+    expect(wa).toContain("12345");
+    expect(wa).toContain("Wassalamu’alaikum Warahmatullahi Wabarakatuh");
   });
 });

@@ -5,7 +5,7 @@ import { type Actor } from "@/lib/domain";
 import { modules } from "@/lib/modules";
 import { studentScope, requireStudent, teacherId, requireLesson } from "@/lib/access";
 import { fail } from "@/lib/errors";
-import { audit, hashPassword } from "@/lib/auth";
+import { audit, decryptPassword, encryptPassword, hashPassword } from "@/lib/auth";
 import { insertRow, updateRow } from "@/lib/sql";
 import {
   text,
@@ -174,7 +174,7 @@ export function queryModule(
   }
   if (key === "pengajar" || key === "wali") {
     from = sql`${sql.identifier(tables[key])} r join users u on u.id=r.user_id`;
-    select = sql`r.*,u.name,u.username,u.whatsapp,u.active`;
+    select = sql`r.*,u.name,u.username,u.whatsapp,u.active,u.must_change_password`;
     if (actor.role === "PENGAJAR") where = sql`r.user_id=${actor.id}`;
   }
   if (key === "kelas") {
@@ -380,11 +380,41 @@ export async function listModule(
   const result = await getDb().execute(
     sql`select * from (${query}) data order by ${sql.identifier(dateColumn)} desc,id desc limit ${pageSize} offset ${exportAll ? 0 : (page - 1) * pageSize}`,
   );
+  const passwordByUser = new Map<string, string | null>();
+  if (
+    actor.role === "SUPER_ADMIN" &&
+    !exportAll &&
+    ["santri", "pengajar", "wali", "pengguna"].includes(key) &&
+    result.rows.length > 0
+  ) {
+    const userIds = [
+      ...new Set(
+        result.rows
+          .map((row) => String(key === "pengguna" ? row.id : row.user_id ?? ""))
+          .filter(Boolean),
+      ),
+    ];
+    if (userIds.length > 0) {
+      const secrets = await getDb().execute(
+        sql`select id, password_encrypted from users where id in (${sql.join(
+          userIds.map((u) => sql`${u}::uuid`),
+          sql`, `,
+        )})`,
+      );
+      for (const secretRow of secrets.rows) {
+        passwordByUser.set(
+          String(secretRow.id),
+          decryptPassword(secretRow.password_encrypted),
+        );
+      }
+    }
+  }
   return {
-    rows: result.rows.map((row) =>
-      Object.fromEntries(
-        Object.entries(row).map(([key, value]) => [
-          key,
+    rows: result.rows.map((row): Record<string, unknown> => {
+      const targetUserId = String(key === "pengguna" ? row.id : row.user_id ?? "");
+      const mapped: Record<string, unknown> = Object.fromEntries(
+        Object.entries(row).map(([colKey, value]) => [
+          colKey,
           [
             "starts_at",
             "ends_at",
@@ -396,12 +426,16 @@ export async function listModule(
             "sent_at",
             "locked_at",
             "verified_at",
-          ].includes(key) && value
+          ].includes(colKey) && value
             ? new Date(String(value)).toISOString()
             : value,
         ]),
-      ),
-    ),
+      );
+      if (passwordByUser.size > 0) {
+        mapped.current_password = passwordByUser.get(targetUserId) ?? null;
+      }
+      return mapped;
+    }),
     total: Number(total.rows[0].count),
     page,
     pageSize,
@@ -422,18 +456,23 @@ export async function writeCatalog(
       ? { ...(input as Record<string, unknown>) }
       : input;
   let newPassword: string | undefined;
-  if (
-    key === "santri" &&
-    id &&
-    rawInput &&
-    typeof rawInput === "object" &&
-    "new_password" in rawInput
-  ) {
-    const candidate = rawInput.new_password;
-    delete rawInput.new_password;
-    if (typeof candidate === "string" && candidate.trim().length > 0) {
-      if (actor.role !== "SUPER_ADMIN") fail(403, "Akses admin diperlukan");
-      newPassword = passwordSchema.parse(candidate);
+  let forcePasswordChange = false;
+  if (rawInput && typeof rawInput === "object") {
+    if ("must_change_password" in rawInput) {
+      forcePasswordChange = rawInput.must_change_password === true;
+      delete rawInput.must_change_password;
+    }
+    if (
+      ["santri", "pengajar", "wali"].includes(key) &&
+      id &&
+      "new_password" in rawInput
+    ) {
+      const candidate = rawInput.new_password;
+      delete rawInput.new_password;
+      if (typeof candidate === "string" && candidate.trim().length > 0) {
+        if (actor.role !== "SUPER_ADMIN") fail(403, "Akses admin diperlukan");
+        newPassword = passwordSchema.parse(candidate);
+      }
     }
   }
   const validator =
@@ -465,6 +504,8 @@ export async function writeCatalog(
       const password = String(data.password);
       delete data.password;
       data.password_hash = await hashPassword(password);
+      data.password_encrypted = encryptPassword(password);
+      data.must_change_password = forcePasswordChange;
     }
     if (key === "pengguna" && id) {
       if (id === actor.id && data.active === false)
@@ -529,7 +570,7 @@ export async function writeCatalog(
       if (targetUserId === actor.id)
         fail(400, "Gunakan halaman profil untuk akun sendiri");
       await tx.execute(
-        sql`update users set password_hash=${await hashPassword(newPassword)},must_change_password=true,updated_at=now() where id=${targetUserId}`,
+        sql`update users set password_hash=${await hashPassword(newPassword)},password_encrypted=${encryptPassword(newPassword)},must_change_password=${forcePasswordChange},updated_at=now() where id=${targetUserId}`,
       );
       await tx.execute(
         sql`delete from auth_sessions where user_id=${targetUserId}`,
@@ -576,6 +617,7 @@ export async function registerProfile(actor: Actor, key: string, input: unknown)
   const request = z.object({
     account: userSchema.omit({ role: true, active: true }),
     profile: z.record(z.string(), z.unknown()),
+    must_change_password: z.boolean().optional(),
     teacher_id: uuid.nullable().optional(),
     parent_id: uuid.nullable().optional(),
     student_id: uuid.nullable().optional(),
@@ -583,9 +625,15 @@ export async function registerProfile(actor: Actor, key: string, input: unknown)
   }).parse(input);
   const { password, ...account } = request.account;
   const password_hash = await hashPassword(password);
+  const password_encrypted = encryptPassword(password);
   return getDb().transaction(async (tx) => {
     const user = await insertRow(tx, "users", {
-      ...account, role, active: true, must_change_password: true, password_hash,
+      ...account,
+      role,
+      active: true,
+      must_change_password: Boolean(request.must_change_password),
+      password_hash,
+      password_encrypted,
     });
     await audit(tx, actor.id, "CREATED", "users", String(user.id));
     const data = schemas[key].parse({ ...request.profile, user_id: user.id }) as Record<string, unknown>;

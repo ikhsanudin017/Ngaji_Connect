@@ -4,6 +4,7 @@ import {
   checkOrigin,
   requireActor,
   hashPassword,
+  encryptPassword,
   audit,
   rateLimit,
 } from "@/lib/auth";
@@ -65,10 +66,11 @@ export async function POST(request: Request) {
     await getDb().transaction(async (tx) => {
       for (const [i, row] of rows.entries()) {
         const { password, ...account } = row.account;
-        void password;
         const user = await insertRow(tx, "users", {
           ...account,
           password_hash: hashes[i],
+          password_encrypted: encryptPassword(password),
+          must_change_password: false,
         });
         await insertRow(tx, "student_profiles", {
           ...row.profile,

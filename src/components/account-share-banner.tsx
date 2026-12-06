@@ -21,20 +21,24 @@ const subscribeWindow = () => () => {};
 export function AccountShareBanner({
   id,
   userId,
+  currentPassword,
   mustChangePassword,
   roleLabel,
   name,
   username,
   whatsapp,
+  onPasswordChanged,
   onClose,
 }: {
   id: string;
   userId?: string;
+  currentPassword?: string | null;
   mustChangePassword?: boolean;
   roleLabel: string;
   name: string;
   username: string;
   whatsapp?: string | null;
+  onPasswordChanged?: () => void;
   onClose?: () => void;
 }) {
   const draft = useSyncExternalStore(
@@ -51,18 +55,22 @@ export function AccountShareBanner({
   const [copied, setCopied] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [nextPassword, setNextPassword] = useState("");
+  const [forceChange, setForceChange] = useState(false);
+  const [savedPassword, setSavedPassword] = useState<string | null>(null);
   const [savingReset, setSavingReset] = useState(false);
   const [resetError, setResetError] = useState("");
   const resetInputId = useId();
 
   const effectiveWhatsapp = draft?.whatsapp ?? whatsapp ?? null;
+  const effectivePassword = savedPassword || currentPassword || draft?.password || undefined;
   const loginUrl = `${origin}/login`;
   const message = buildAccountShareMessage({
     name: draft?.name ?? name,
     roleLabel: draft?.roleLabel ?? roleLabel,
     username: draft?.username ?? username,
-    password: draft?.password,
+    password: effectivePassword,
     loginUrl,
+    mustChangePassword: draft ? false : mustChangePassword,
   });
   const waHref = whatsappShareUrl(effectiveWhatsapp, message);
 
@@ -86,6 +94,7 @@ export function AccountShareBanner({
       await api("/api/actions/reset-password", "POST", {
         id: userId,
         password: nextPassword,
+        must_change_password: forceChange,
       });
       saveWelcomeDraft({
         id,
@@ -95,10 +104,13 @@ export function AccountShareBanner({
         password: nextPassword,
         whatsapp: effectiveWhatsapp,
       });
+      setSavedPassword(nextPassword);
       setShowPassword(true);
       setResetOpen(false);
       setNextPassword("");
-      toast.success("Password sementara baru berhasil disimpan");
+      setForceChange(false);
+      onPasswordChanged?.();
+      toast.success("Password baru berhasil disimpan & disinkronkan");
     } catch (err) {
       setResetError(err instanceof Error ? err.message : "Gagal menyimpan password baru");
     } finally {
@@ -125,14 +137,14 @@ export function AccountShareBanner({
         </strong>
         <p style={{ margin: 0 }}>
           {draft
-            ? "Kirimkan link masuk, username, dan password sementara ini ke pemilik akun. Password sementara ini tersimpan sementara di sesi browser saat ini."
-            : mustChangePassword
-              ? "Akun masih memakai password sementara terenkripsi yang dibuat sebelumnya. Untuk melihat dan mengirim ulang password, buat password sementara baru di bawah ini."
-              : "Password pribadi santri tersimpan terenkripsi demi keamanan dan tidak dapat dibuka ulang. Anda dapat menetapkan password sementara baru bila santri lupa."}
+            ? "Kirimkan link masuk, username, dan password di bawah ke pemilik akun. Pengguna dapat langsung masuk ke dashboard tanpa dipaksa ganti password."
+            : effectivePassword
+              ? "Password aktif tersimpan terenkripsi dan otomatis tersinkronisasi jika pemilik akun mengubahnya. Klik ikon mata untuk melihat atau kirim lewat WhatsApp."
+              : "Akun ini belum memiliki salinan password tersinkron. Tetapkan password baru di bawah agar dapat dilihat dan dikirim ulang via WhatsApp."}
         </p>
       </div>
 
-      {draft && (
+      {effectivePassword && (
         <div
           style={{
             display: "flex",
@@ -149,17 +161,17 @@ export function AccountShareBanner({
             <span style={{ color: "var(--muted)", display: "block", fontSize: "0.75rem" }}>
               Username
             </span>
-            <strong>{draft.username}</strong>
+            <strong>{draft?.username ?? username}</strong>
           </div>
           <div>
             <span style={{ color: "var(--muted)", display: "block", fontSize: "0.75rem" }}>
-              Password sementara
+              Password aktif
             </span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-              <strong>{showPassword ? draft.password : "••••••••••••"}</strong>
+              <strong>{showPassword ? effectivePassword : "••••••••"}</strong>
               <button
                 type="button"
-                aria-label={showPassword ? "Sembunyikan password sementara" : "Tampilkan password sementara"}
+                aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
                 onClick={() => setShowPassword(!showPassword)}
                 style={{
                   background: "none",
@@ -196,18 +208,26 @@ export function AccountShareBanner({
           }}
         >
           <div className="field">
-            <label htmlFor={resetInputId}>Password sementara baru (minimal 5 karakter)</label>
+            <label htmlFor={resetInputId}>Password baru (minimal 5 karakter)</label>
             <PasswordInput
               id={resetInputId}
               value={nextPassword}
               onChange={(e) => setNextPassword(e.target.value)}
-              placeholder="Minimal 5 karakter"
+              placeholder="Ketik password baru, mis. 12345"
               minLength={5}
               maxLength={72}
               autoComplete="new-password"
               required
             />
           </div>
+          <label className="check-field" style={{ fontSize: "0.85rem" }}>
+            <input
+              type="checkbox"
+              checked={forceChange}
+              onChange={(e) => setForceChange(e.target.checked)}
+            />
+            <span>Wajibkan ganti password saat masuk berikutnya (opsional)</span>
+          </label>
           {resetError && <p role="alert" className="form-error">{resetError}</p>}
           <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
             <Button
@@ -253,12 +273,12 @@ export function AccountShareBanner({
             size="sm"
             variant="outline"
             onClick={() => {
-              if (!resetOpen && !nextPassword) setNextPassword(generateTemporaryPassword());
+              setResetError("");
               setResetOpen((prev) => !prev);
             }}
           >
             <KeyRound size={15} />
-            {draft ? "Ganti password baru" : "Atur & lihat password baru"}
+            {effectivePassword ? "Ubah password" : "Atur password baru"}
           </Button>
         )}
         {(draft || onClose) && (
