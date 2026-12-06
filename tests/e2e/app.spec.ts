@@ -469,7 +469,7 @@ test("applicant onboarding from /daftar to student login works end-to-end", asyn
   await expect(createDialog.getByLabel("WhatsApp wali/santri")).toHaveValue("+6285236774236");
   await createDialog.getByRole("button", { name: "Buat password acak" }).click();
   const tempPassword = await createDialog.getByLabel("Password sementara").inputValue();
-  expect(tempPassword.length).toBeGreaterThanOrEqual(12);
+  expect(tempPassword.length).toBeGreaterThanOrEqual(5);
   await createDialog.getByLabel("Jenis kelamin").selectOption("LAKI_LAKI");
   await createDialog.getByRole("button", { name: "Daftarkan & buat akun" }).click();
 
@@ -534,9 +534,9 @@ test("sticky headers, password visibility toggles, and student detail/edit passw
   await firstRow.getByRole("button", { name: "Edit data" }).click();
   const editDialog = page.getByRole("dialog");
   const editPw = editDialog.getByLabel("Password sementara baru (opsional)");
-  await editDialog.getByRole("button", { name: "Buat password acak" }).click();
-  const editedPassword = await editPw.inputValue();
-  expect(editedPassword.length).toBeGreaterThanOrEqual(12);
+  const customShortPassword = "ngaji";
+  await editPw.fill(customShortPassword);
+  expect(customShortPassword.length).toBe(5);
   await editDialog.getByRole("button", { name: "Lihat password" }).click();
   await expect(editPw).toHaveAttribute("type", "text");
   await editDialog.getByRole("button", { name: "Simpan data" }).click();
@@ -545,5 +545,5 @@ test("sticky headers, password visibility toggles, and student detail/edit passw
   await firstRow.getByRole("button", { name: "Lihat detail" }).click();
   const detailDialog = page.getByRole("dialog");
   await detailDialog.getByRole("button", { name: "Tampilkan password sementara" }).click();
-  await expect(detailDialog.getByText(editedPassword)).toBeVisible();
+  await expect(detailDialog.getByText(customShortPassword)).toBeVisible();
 });

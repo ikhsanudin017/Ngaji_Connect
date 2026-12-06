@@ -15,7 +15,7 @@ export const optionalText = z.string().trim().max(160).nullable().optional();
 export const optionalPhone = phoneSchema.nullable().optional();
 export const passwordSchema = z
   .string()
-  .min(12, "Minimal 12 karakter")
+  .min(5, "Minimal 5 karakter")
   .max(72, "Maksimal 72 karakter")
   .refine(
     (v) => Buffer.byteLength(v, "utf8") <= 72,

@@ -196,13 +196,13 @@ export function AccountShareBanner({
           }}
         >
           <div className="field">
-            <label htmlFor={resetInputId}>Password sementara baru (minimal 12 karakter)</label>
+            <label htmlFor={resetInputId}>Password sementara baru (minimal 5 karakter)</label>
             <PasswordInput
               id={resetInputId}
               value={nextPassword}
               onChange={(e) => setNextPassword(e.target.value)}
-              placeholder="Minimal 12 karakter"
-              minLength={12}
+              placeholder="Minimal 5 karakter"
+              minLength={5}
               maxLength={72}
               autoComplete="new-password"
               required

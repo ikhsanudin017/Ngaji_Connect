@@ -101,7 +101,7 @@ export const modules: Record<string, Module> = {
         label: "Password sementara",
         type: "password",
         required: true,
-        hint: "Minimal 12 karakter; wajib diganti saat pertama masuk.",
+        hint: "Minimal 5 karakter; wajib diganti saat pertama masuk.",
       },
       active,
     ],

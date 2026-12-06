@@ -162,7 +162,7 @@ function FormEditor({
     const account: Field[] = [
       { key: "account_name", label: "Nama lengkap", required: true },
       { key: "account_username", label: "Username untuk login", required: true, hint: "3–50 karakter: huruf, angka, titik, garis bawah atau strip." },
-      { key: "account_password", label: "Password sementara", type: "password", required: true, hint: "Minimal 12 karakter. Wajib diganti pada login pertama." },
+      { key: "account_password", label: "Password sementara", type: "password", required: true, hint: "Minimal 5 karakter. Wajib diganti pada login pertama." },
       { key: "account_email", label: "Email (opsional)", type: "email" },
     ];
     const relations: Field[] = moduleKey === "santri"
@@ -367,7 +367,7 @@ function FormEditor({
             {...register(field.key)}
             required={field.required}
             maxLength={72}
-            minLength={12}
+            minLength={5}
             autoComplete="new-password"
           />
           {field.key === "account_password" && (
@@ -606,7 +606,7 @@ function FormEditor({
                     <PasswordInput
                       id="santri-edit-new-password"
                       placeholder="Kosongkan jika tidak ingin mengubah password"
-                      minLength={12}
+                      minLength={5}
                       maxLength={72}
                       autoComplete="new-password"
                       {...register("new_password")}
@@ -626,7 +626,7 @@ function FormEditor({
                       </Button>
                     </div>
                     <small>
-                      Password lama tersimpan terenkripsi. Jika diisi minimal 12
+                      Password lama tersimpan terenkripsi. Jika diisi minimal 5
                       karakter, password sementara baru langsung aktif dan dapat
                       Anda lihat atau kirim via WhatsApp.
                     </small>
@@ -1848,7 +1848,7 @@ export function ModulePage({
               <PasswordInput
                 id="confirm-reset-password"
                 name="password"
-                minLength={12}
+                minLength={5}
                 maxLength={72}
                 required
                 autoComplete="new-password"

@@ -53,11 +53,11 @@ export function PasswordForm() {
           aria-describedby="password-hint"
           autoComplete="new-password"
           required
-          minLength={12}
+          minLength={5}
           maxLength={72}
         />
         <small id="password-hint">
-          Minimal 12 karakter. Gunakan frasa yang unik dan sulit ditebak.
+          Minimal 5 karakter. Gunakan frasa yang unik dan sulit ditebak.
         </small>
       </div>
       <div className="field">
@@ -67,7 +67,7 @@ export function PasswordForm() {
           name="confirm"
           autoComplete="new-password"
           required
-          minLength={12}
+          minLength={5}
           maxLength={72}
         />
       </div>
