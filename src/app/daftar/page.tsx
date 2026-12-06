@@ -12,13 +12,15 @@ export default async function RegistrationPage() {
   return (
     <div className="registration-page">
       <a className="skip-link" href="#content">Lewati ke konten</a>
-      <header className="registration-nav wrap">
-        <Link href="/" aria-label="Beranda NgajiConnect" className="landing-logo-link">
-          <Image src="/Logo.png" width={96} height={96} alt="NgajiConnect" className="landing-logo" priority />
-        </Link>
-        <div className="registration-nav-actions">
-          <Link href="/">Kembali ke beranda</Link>
-          <Button asChild variant="outline"><Link href="/login">Masuk</Link></Button>
+      <header className="sticky-nav-bar">
+        <div className="registration-nav wrap">
+          <Link href="/" aria-label="Beranda NgajiConnect" className="landing-logo-link">
+            <Image src="/Logo.png" width={96} height={96} alt="NgajiConnect" className="landing-logo" priority />
+          </Link>
+          <div className="registration-nav-actions">
+            <Link href="/">Kembali ke beranda</Link>
+            <Button asChild variant="outline"><Link href="/login">Masuk</Link></Button>
+          </div>
         </div>
       </header>
       <main id="content" className="registration-main wrap">

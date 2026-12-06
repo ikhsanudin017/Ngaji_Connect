@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Providers } from "@/components/providers";
 import "@fontsource-variable/plus-jakarta-sans";
+import "@fontsource-variable/playfair-display";
+import "@fontsource-variable/playfair-display/wght-italic.css";
 import "@fontsource/noto-naskh-arabic/400.css";
 import "./globals.css";
 export const metadata: Metadata = {

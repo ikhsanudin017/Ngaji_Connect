@@ -15,6 +15,7 @@ import {
   uuid,
   userSchema,
   studentSchema,
+  passwordSchema,
 } from "@/lib/validation";
 import { dateSchema, rupiahSchema } from "@/lib/domain";
 
@@ -165,7 +166,7 @@ export function queryModule(
         ? sql`r.id,r.student_code,u.name,r.status,r.created_at`
         : actor.role === "PENGAJAR"
           ? sql`r.id,r.student_code,r.nickname,r.gender,r.start_date,r.end_date,r.level,r.status,r.notes,r.created_at,u.name`
-          : sql`r.*,u.name,u.username`;
+          : sql`r.*,u.name,u.username,u.must_change_password`;
     where = studentScope(actor, sql`r.id`);
   }
   if (key === "pendaftar") {
@@ -416,11 +417,30 @@ export async function writeCatalog(
   if (!schemas[key]) fail(400, "Gunakan alur khusus modul ini");
   if (id && !meta.editable)
     fail(400, "Data ini tidak dapat diedit melalui formulir umum");
+  const rawInput =
+    typeof input === "object" && input !== null
+      ? { ...(input as Record<string, unknown>) }
+      : input;
+  let newPassword: string | undefined;
+  if (
+    key === "santri" &&
+    id &&
+    rawInput &&
+    typeof rawInput === "object" &&
+    "new_password" in rawInput
+  ) {
+    const candidate = rawInput.new_password;
+    delete rawInput.new_password;
+    if (typeof candidate === "string" && candidate.trim().length > 0) {
+      if (actor.role !== "SUPER_ADMIN") fail(403, "Akses admin diperlukan");
+      newPassword = passwordSchema.parse(candidate);
+    }
+  }
   const validator =
     key === "pengguna" && id
       ? userSchema.omit({ password: true, role: true })
       : schemas[key];
-  const data = validator.parse(input) as Record<string, unknown>;
+  const data = validator.parse(rawInput) as Record<string, unknown>;
   if (key === "pendaftar") {
     data.reviewed_by = actor.id;
     data.reviewed_at = new Date().toISOString();
@@ -504,6 +524,18 @@ export async function writeCatalog(
     const row = id
       ? await updateRow(tx, tables[key], id, data)
       : await insertRow(tx, tables[key], data);
+    if (newPassword && id) {
+      const targetUserId = String(data.user_id);
+      if (targetUserId === actor.id)
+        fail(400, "Gunakan halaman profil untuk akun sendiri");
+      await tx.execute(
+        sql`update users set password_hash=${await hashPassword(newPassword)},must_change_password=true,updated_at=now() where id=${targetUserId}`,
+      );
+      await tx.execute(
+        sql`delete from auth_sessions where user_id=${targetUserId}`,
+      );
+      await audit(tx, actor.id, "RESET-PASSWORD", "users", targetUserId);
+    }
     await audit(
       tx,
       actor.id,

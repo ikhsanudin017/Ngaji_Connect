@@ -49,25 +49,28 @@ export default async function Home() {
   return (
     <div className="landing">
       <a className="skip-link" href="#content">Lewati ke konten</a>
-      <header className="landing-nav wrap">
-        <Link href="/" aria-label="Beranda NgajiConnect" className="landing-logo-link">
-          <Image src="/Logo.png" width={96} height={96} alt="NgajiConnect" className="landing-logo" priority />
-        </Link>
-        <nav aria-label="Navigasi situs">
-          <a href="#program">Program</a>
-          <a href="#cara-belajar">Cara belajar</a>
-          <Link href="/daftar">Daftar</Link>
-        </nav>
-        <Button asChild variant="outline"><Link href="/login">Masuk</Link></Button>
+      <header className="sticky-nav-bar">
+        <div className="landing-nav wrap">
+          <Link href="/" aria-label="Beranda NgajiConnect" className="landing-logo-link">
+            <Image src="/Logo.png" width={96} height={96} alt="NgajiConnect" className="landing-logo" priority />
+          </Link>
+          <nav aria-label="Navigasi situs">
+            <a href="#program">Program</a>
+            <a href="#cara-belajar">Cara belajar</a>
+            <Link href="/daftar">Daftar</Link>
+          </nav>
+          <Button asChild variant="outline"><Link href="/login">Masuk</Link></Button>
+        </div>
       </header>
 
       <main id="content">
         <section className="hero-band">
           <div className="hero wrap">
             <div className="hero-copy">
+              <span className="eyebrow hero-eyebrow">Ruang Tumbuh Qurani</span>
               <h1>
                 <span className="hero-title-line">Mulai mengaji.</span>{" "}
-                <span className="hero-title-line hero-accent">Sesuai tahap Anda.</span>
+                <em className="hero-title-line hero-accent">Sesuai tahap Anda.</em>
               </h1>
               <p className="hero-lead">
                 Bimbingan Iqra, Tahsin, dan Tahfidz secara terarah dengan jadwal teratur serta catatan perkembangan yang mudah dipantau.

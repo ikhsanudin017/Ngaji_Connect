@@ -44,6 +44,7 @@ import {
   type WelcomeAccountInfo,
 } from "@/lib/welcome-draft";
 import { Button } from "./ui/button";
+import { PasswordInput } from "./ui/password-input";
 import { Dialog } from "./ui/dialog";
 import { AccountShareBanner } from "./account-share-banner";
 import { AttendanceForm } from "./attendance-form";
@@ -353,6 +354,38 @@ function FormEditor({
           <small>Kosongkan indikator yang tidak dinilai.</small>
         </div>
       );
+    if (field.type === "password") {
+      const passwordFieldId = `field-${moduleKey}-${field.key}`;
+      return (
+        <div key={field.key} className="field">
+          <label htmlFor={passwordFieldId}>
+            {field.label}
+            {field.required && <span className="text-cyan-700"> *</span>}
+          </label>
+          <PasswordInput
+            id={passwordFieldId}
+            {...register(field.key)}
+            required={field.required}
+            maxLength={72}
+            minLength={12}
+            autoComplete="new-password"
+          />
+          {field.key === "account_password" && (
+            <div style={{ marginTop: "4px" }}>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setValue("account_password", generateTemporaryPassword(), { shouldValidate: true })}
+              >
+                Buat password acak
+              </Button>
+            </div>
+          )}
+          {field.hint && <small>{field.hint}</small>}
+        </div>
+      );
+    }
     return (
       <label key={field.key} className={`field ${full ? "full" : ""}`}>
         <span>
@@ -420,25 +453,8 @@ function FormEditor({
             {...register(field.key)}
             required={field.required}
             min={field.type === "number" ? 0 : undefined}
-            maxLength={field.type === "password" ? 72 : undefined}
-            minLength={field.type === "password" ? 12 : undefined}
             step={field.type === "number" ? 1 : undefined}
-            autoComplete={
-              field.type === "password" ? "new-password" : undefined
-            }
           />
-        )}
-        {field.key === "account_password" && (
-          <div style={{ marginTop: "4px" }}>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setValue("account_password", generateTemporaryPassword(), { shouldValidate: true })}
-            >
-              Buat password acak
-            </Button>
-          </div>
         )}
         {journalStudent && <small>{!sessionId ? "Pilih pertemuan terlebih dahulu." : !roster || roster.session !== String(sessionId) ? "Memuat peserta…" : roster.error ?? "Hanya peserta pertemuan ini yang ditampilkan."}</small>}
         {field.hint && <small>{field.hint}</small>}
@@ -504,11 +520,31 @@ function FormEditor({
               whatsapp: String(moduleKey === "santri" ? data.whatsapp ?? "" : data.account_whatsapp ?? "").trim() || null,
             };
             saveWelcomeDraft(createdAccount);
-          } else await api(
-            ruleId ? `/api/schedule-rules/${ruleId}` : `/api/data/${moduleKey}`,
-            initial ? "PATCH" : "POST",
-            initial && !ruleId ? { id: initial.id, data } : data,
-          );
+          } else {
+            const newPw =
+              moduleKey === "santri" &&
+              initial &&
+              typeof data.new_password === "string"
+                ? data.new_password.trim()
+                : "";
+            if (data.new_password === "") delete data.new_password;
+            await api(
+              ruleId ? `/api/schedule-rules/${ruleId}` : `/api/data/${moduleKey}`,
+              initial ? "PATCH" : "POST",
+              initial && !ruleId ? { id: initial.id, data } : data,
+            );
+            if (newPw && initial?.id) {
+              createdAccount = {
+                id: String(initial.id),
+                roleLabel: "Santri",
+                name: String(initial.name ?? ""),
+                username: String(initial.username ?? ""),
+                password: newPw,
+                whatsapp: String(data.whatsapp ?? initial.whatsapp ?? "").trim() || null,
+              };
+              saveWelcomeDraft(createdAccount);
+            }
+          }
           toast.success("Data berhasil disimpan");
           const approvedApplicant =
             moduleKey === "pendaftar" &&
@@ -549,7 +585,57 @@ function FormEditor({
             <p className="text-sm">Draft hanya terlihat oleh pengelola dan pengajar. Published dapat dilihat santri dan wali.</p>
             <div className="form-grid">{fields.filter((f) => f.key === "status").map(renderField)}</div>
           </>
-        ) : <div className="form-grid">{fields.map(renderField)}</div>
+        ) : (
+          <>
+            <div className="form-grid">{fields.map(renderField)}</div>
+            {moduleKey === "santri" && Boolean(initial) && (
+              <>
+                <h3 className="form-section-title">Keamanan & password akun</h3>
+                <p className="text-sm">
+                  Username: <strong>{String(initial?.username ?? "—")}</strong> ·{" "}
+                  {initial?.must_change_password
+                    ? "Masih memakai password sementara"
+                    : "Sudah memakai password pribadi"}
+                  . Kosongkan kolom di bawah jika tidak ingin mengubah password.
+                </p>
+                <div className="form-grid">
+                  <div className="field full">
+                    <label htmlFor="santri-edit-new-password">
+                      Password sementara baru (opsional)
+                    </label>
+                    <PasswordInput
+                      id="santri-edit-new-password"
+                      placeholder="Kosongkan jika tidak ingin mengubah password"
+                      minLength={12}
+                      maxLength={72}
+                      autoComplete="new-password"
+                      {...register("new_password")}
+                    />
+                    <div style={{ marginTop: "4px" }}>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setValue("new_password", generateTemporaryPassword(), {
+                            shouldValidate: true,
+                          })
+                        }
+                      >
+                        Buat password acak
+                      </Button>
+                    </div>
+                    <small>
+                      Password lama tersimpan terenkripsi. Jika diisi minimal 12
+                      karakter, password sementara baru langsung aktif dan dapat
+                      Anda lihat atau kirim via WhatsApp.
+                    </small>
+                  </div>
+                </div>
+              </>
+            )}
+          </>
+        )
       )}
       {error && (
         <p role="alert" className="form-error mt-5">
@@ -1241,7 +1327,7 @@ export function ModulePage({
           </Button>
         </section>
       )}
-      {recentAccount && moduleKey !== "santri" && (
+      {recentAccount && (
         <AccountShareBanner
           id={recentAccount.id}
           roleLabel={recentAccount.roleLabel}
@@ -1658,11 +1744,12 @@ export function ModulePage({
             createAccount={combinedProfile && !form.initial && !existingAccount}
             onCancel={() => setForm(null)}
             onSaved={(id, extra) => {
+              const isNew = !form?.initial;
               setForm(null);
               reload();
               if (extra?.approvedApplicant) setApprovedApplicant(extra.approvedApplicant);
-              if (extra?.account && moduleKey !== "santri") setRecentAccount(extra.account);
-              if (id && moduleKey === "santri") router.push(`/dashboard/santri/${id}`);
+              if (extra?.account && (moduleKey !== "santri" || !isNew)) setRecentAccount(extra.account);
+              if (isNew && id && moduleKey === "santri") router.push(`/dashboard/santri/${id}`);
             }}
           />
         )}
@@ -1714,6 +1801,19 @@ export function ModulePage({
             Preview template: {String(detail.body)}
           </div>
         )}
+        {detail && moduleKey === "santri" && actor.role === "SUPER_ADMIN" && (
+          <div className="mt-5">
+            <AccountShareBanner
+              id={String(detail.id)}
+              userId={String(detail.user_id)}
+              mustChangePassword={Boolean(detail.must_change_password)}
+              roleLabel="Santri"
+              name={String(detail.name ?? "")}
+              username={String(detail.username ?? "")}
+              whatsapp={detail.whatsapp ? String(detail.whatsapp) : null}
+            />
+          </div>
+        )}
       </Dialog>
       <Dialog
         open={Boolean(confirmation)}
@@ -1743,17 +1843,17 @@ export function ModulePage({
           }}
         >
           {confirmation?.kind === "password" && (
-            <label className="field mt-5">
-              <span>Password sementara</span>
-              <input
+            <div className="field mt-5">
+              <label htmlFor="confirm-reset-password">Password sementara</label>
+              <PasswordInput
+                id="confirm-reset-password"
                 name="password"
-                type="password"
                 minLength={12}
                 maxLength={72}
                 required
                 autoComplete="new-password"
               />
-            </label>
+            </div>
           )}
           {confirmation?.kind === "period" && (
             <label className="field mt-5">

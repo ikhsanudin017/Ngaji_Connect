@@ -1,9 +1,13 @@
 "use client";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "./ui/button";
+import { PasswordInput } from "./ui/password-input";
 export function PasswordForm() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const oldId = useId();
+  const newId = useId();
+  const confirmId = useId();
   return (
     <form
       onSubmit={async (e) => {
@@ -32,22 +36,21 @@ export function PasswordForm() {
         }
       }}
     >
-      <label className="field">
-        <span>Password saat ini</span>
-        <input
+      <div className="field">
+        <label htmlFor={oldId}>Password saat ini</label>
+        <PasswordInput
+          id={oldId}
           name="old_password"
-          type="password"
           autoComplete="current-password"
           required
         />
-      </label>
-      <label className="field">
-        <span>Password baru</span>
-        <input
+      </div>
+      <div className="field">
+        <label htmlFor={newId}>Password baru</label>
+        <PasswordInput
+          id={newId}
           name="new_password"
-          aria-label="Password baru"
           aria-describedby="password-hint"
-          type="password"
           autoComplete="new-password"
           required
           minLength={12}
@@ -56,18 +59,18 @@ export function PasswordForm() {
         <small id="password-hint">
           Minimal 12 karakter. Gunakan frasa yang unik dan sulit ditebak.
         </small>
-      </label>
-      <label className="field">
-        <span>Ulangi password baru</span>
-        <input
+      </div>
+      <div className="field">
+        <label htmlFor={confirmId}>Ulangi password baru</label>
+        <PasswordInput
+          id={confirmId}
           name="confirm"
-          type="password"
           autoComplete="new-password"
           required
           minLength={12}
           maxLength={72}
         />
-      </label>
+      </div>
       {error && (
         <p role="alert" className="form-error">
           {error}

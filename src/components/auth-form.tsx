@@ -3,9 +3,10 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { Button } from "./ui/button";
+import { PasswordInput } from "./ui/password-input";
 const schema = z.object({
   identifier: z.string().min(3, "Masukkan username atau email"),
   password: z.string().min(1, "Masukkan password"),
@@ -13,6 +14,7 @@ const schema = z.object({
 });
 export function AuthForm({ configured }: { configured: boolean }) {
   const [error, setError] = useState("");
+  const passwordId = useId();
   const {
     register,
     handleSubmit,
@@ -62,10 +64,10 @@ export function AuthForm({ configured }: { configured: boolean }) {
             <small className="form-error">{errors.identifier.message}</small>
           )}
         </label>
-        <label className="field">
-          <span>Password</span>
-          <input
-            type="password"
+        <div className="field">
+          <label htmlFor={passwordId}>Password</label>
+          <PasswordInput
+            id={passwordId}
             autoComplete="current-password"
             placeholder="Masukkan password"
             {...register("password")}
@@ -73,7 +75,7 @@ export function AuthForm({ configured }: { configured: boolean }) {
           {errors.password && (
             <small className="form-error">{errors.password.message}</small>
           )}
-        </label>
+        </div>
         <div className="flex items-center justify-between gap-4">
           <label className="check-field">
             <input type="checkbox" {...register("remember")} />

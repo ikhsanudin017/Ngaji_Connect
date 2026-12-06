@@ -602,6 +602,7 @@ export const modules: Record<string, Module> = {
 export const labels: Record<string, string> = {
   name: "Nama",
   username: "Username",
+  must_change_password: "Wajib ganti password",
   role: "Peran",
   active: "Aktif",
   student_code: "ID santri",
