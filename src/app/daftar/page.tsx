@@ -6,11 +6,17 @@ import { getPublicPortalData } from "@/services/portal";
 
 export const dynamic = "force-dynamic";
 
-export default async function RegistrationPage() {
-  const [portalData, actor] = await Promise.all([
+export default async function RegistrationPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ program?: string }>;
+}) {
+  const [params, portalData, actor] = await Promise.all([
+    searchParams,
     getPublicPortalData(),
     process.env.DATABASE_URL ? getActor() : Promise.resolve(null),
   ]);
+  const initialProgramId = portalData.programs.find((p) => p.id === params.program)?.id;
   return (
     <PortalShell settings={portalData.settings} actor={actor}>
       <section className="py-8 sm:py-12 islamic-pattern min-h-[75vh]">
@@ -26,7 +32,7 @@ export default async function RegistrationPage() {
               ← Kembali ke Beranda
             </Link>
           </div>
-          <SantriAutoRegisterCard portalData={portalData} />
+          <SantriAutoRegisterCard portalData={portalData} initialProgramId={initialProgramId} />
         </div>
       </section>
     </PortalShell>

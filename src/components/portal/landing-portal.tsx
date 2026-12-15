@@ -27,12 +27,10 @@ type CreatedSantriState = {
 
 export function SantriAutoRegisterCard({
   portalData,
-  selectedProgramId,
-  onProgramChange,
+  initialProgramId,
 }: {
   portalData: PublicPortalData;
-  selectedProgramId?: string;
-  onProgramChange?: (id: string) => void;
+  initialProgramId?: string;
 }) {
   const brand = portalData.settings.name || "Ngaji Connect";
   const domainSlug = getBrandDomainSlug(brand);
@@ -42,8 +40,8 @@ export function SantriAutoRegisterCard({
   const [gender, setGender] = useState<UiGender>("Putra");
   const [ageCategory, setAgeCategory] = useState("Anak / Pelajar");
   const [learningMode, setLearningMode] = useState<"Online" | "Offline">("Online");
-  const [programId, setProgramId] = useState(programs[0]?.id ?? "");
-  const effectiveProgramId = selectedProgramId ?? programId;
+  const [programId, setProgramId] = useState(initialProgramId || programs[0]?.id || "");
+  const effectiveProgramId = programId;
   const [onlinePlatform, setOnlinePlatform] = useState("Google Meet");
   const [whatsapp, setWhatsapp] = useState("");
   const [domicile, setDomicile] = useState("");
@@ -216,10 +214,7 @@ export function SantriAutoRegisterCard({
               <select
                 id="pub-program"
                 value={effectiveProgramId}
-                onChange={(e) => {
-                  setProgramId(e.target.value);
-                  onProgramChange?.(e.target.value);
-                }}
+                onChange={(e) => setProgramId(e.target.value)}
                 className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm font-semibold"
               >
                 {programs.map((p) => (
@@ -472,14 +467,6 @@ export function LandingPortal({ portalData }: { portalData: PublicPortalData }) 
   const domainSlug = getBrandDomainSlug(brand);
   const bsi = portalData.bsi;
   const programs = portalData.programs;
-  const [selectedProgramId, setSelectedProgramId] = useState(programs[0]?.id ?? "");
-
-  function chooseProgram(id: string) {
-    setSelectedProgramId(id);
-    document
-      .getElementById("form-buat-akun-santri")
-      ?.scrollIntoView({ behavior: "smooth" });
-  }
 
   return (
     <>
@@ -509,13 +496,13 @@ export function LandingPortal({ portalData }: { portalData: PublicPortalData }) 
             </p>
 
             <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 mb-9">
-              <a
-                href="#form-buat-akun-santri"
+              <Link
+                href="/daftar"
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 theme-primary-bg hover:opacity-95 text-white font-heading font-bold px-6 py-3.5 sm:py-4 rounded-2xl shadow-soft-xl transition"
               >
                 <span>Buat Akun Santri Baru</span>
-                <span>↓</span>
-              </a>
+                <span>→</span>
+              </Link>
               <Link
                 href="/login"
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white dark:bg-slate-900 hover:bg-stone-50 dark:hover:bg-slate-800 text-slate-900 dark:text-white border border-stone-300 dark:border-slate-700 font-heading font-bold px-6 py-3.5 sm:py-4 rounded-2xl shadow-2xs transition"
@@ -678,13 +665,12 @@ export function LandingPortal({ portalData }: { portalData: PublicPortalData }) 
                       {money(prog.monthlyFee)}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => chooseProgram(prog.id)}
+                  <Link
+                    href={`/daftar?program=${encodeURIComponent(prog.id)}`}
                     className="px-3.5 py-2 rounded-xl theme-primary-bg hover:opacity-90 text-white text-xs font-bold transition"
                   >
                     Pilih →
-                  </button>
+                  </Link>
                 </div>
               </div>
             ))}
@@ -692,14 +678,32 @@ export function LandingPortal({ portalData }: { portalData: PublicPortalData }) 
         </div>
       </section>
 
-      {/* Embedded Create Santri Account Form */}
-      <section id="form-buat-akun-santri" className="py-16 relative islamic-pattern">
+      {/* Closing CTA redirecting to dedicated /daftar page */}
+      <section className="py-12 sm:py-16 islamic-pattern">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <SantriAutoRegisterCard
-            portalData={portalData}
-            selectedProgramId={selectedProgramId}
-            onProgramChange={setSelectedProgramId}
-          />
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-stone-200 dark:border-slate-800 shadow-soft-xl p-6 sm:p-10 text-center">
+            <h2 className="font-heading font-extrabold text-xl sm:text-3xl text-slate-900 dark:text-white">
+              Siap Mulai Mengaji Bersama {brand}?
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-2 max-w-xl mx-auto leading-relaxed">
+              Pendaftaran santri baru dilakukan di halaman khusus. Akun login dan tautan Grup WA Putra/Putri langsung aktif otomatis.
+            </p>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-6">
+              <Link
+                href="/daftar"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 theme-primary-bg hover:opacity-95 text-white font-heading font-bold px-6 py-3.5 rounded-2xl shadow-md transition"
+              >
+                <span>Buat Akun Santri Baru</span>
+                <span>→</span>
+              </Link>
+              <Link
+                href="/login"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-stone-50 dark:bg-slate-800 hover:bg-stone-100 dark:hover:bg-slate-700 text-slate-900 dark:text-white border border-stone-300 dark:border-slate-700 font-heading font-bold px-6 py-3.5 rounded-2xl transition"
+              >
+                <span>Masuk Portal Santri / Wali</span>
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
     </>

@@ -30,10 +30,18 @@ test("public landing, login and PWA assets", async ({ page, request }) => {
   );
   await expect(page.getByText("4 Program Ngaji Privat")).toBeVisible();
   await expect(page.getByText("Program 01")).toBeVisible();
+  await expect(page.locator("#pub-nama")).toHaveCount(0);
+  await expect(page.locator('main a[href="/daftar"]').first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Hubungi Pengelola" })).toHaveAttribute(
     "href",
     "https://wa.me/6285236774235",
   );
+  const programLink = page.locator('#program a[href^="/daftar?program="]').first();
+  const expectedProgramHref = (await programLink.getAttribute("href")) ?? "";
+  const expectedProgramId = new URLSearchParams(expectedProgramHref.split("?")[1] ?? "").get("program") ?? "";
+  await programLink.click();
+  await expect(page).toHaveURL(/\/daftar\?program=/);
+  await expect(page.locator("#pub-program")).toHaveValue(expectedProgramId);
   await page.goto("/daftar");
   await expect(
     page.getByRole("heading", { name: "Daftar & Buat Akun Santri Otomatis" }),
@@ -395,7 +403,7 @@ test("emerald and gold theme engine and dark mode work consistently", async ({ p
     expect(palette.bg).toBe("#faf8f5");
   }
   await page.goto("/");
-  const contrast = await page.evaluate(() => {
+  const landingContrast = await page.evaluate(() => {
     const toRgb = (cssColor: string): [number, number, number] => {
       const c = document.createElement("canvas");
       c.width = 1;
@@ -407,19 +415,30 @@ test("emerald and gold theme engine and dark mode work consistently", async ({ p
       return [r, g, b];
     };
     const headerLogin = document.querySelector('header a[href="/login"]') as HTMLElement;
-    const heroCta = document.querySelector('a[href="#form-buat-akun-santri"]') as HTMLElement;
-    const bannerPara = document.querySelector("#form-buat-akun-santri .theme-primary-bg p") as HTMLElement;
+    const heroCta = document.querySelector('main a[href="/daftar"]') as HTMLElement;
     return {
       headerLoginRgb: toRgb(getComputedStyle(headerLogin).color),
       heroCtaRgb: toRgb(getComputedStyle(heroCta).color),
-      bannerParaRgb: toRgb(getComputedStyle(bannerPara).color),
     };
   });
-  expect(contrast.headerLoginRgb).toEqual([255, 255, 255]);
-  expect(contrast.heroCtaRgb).toEqual([255, 255, 255]);
-  expect(contrast.bannerParaRgb[0]).toBeGreaterThanOrEqual(220);
-  expect(contrast.bannerParaRgb[1]).toBeGreaterThanOrEqual(220);
-  expect(contrast.bannerParaRgb[2]).toBeGreaterThanOrEqual(220);
+  expect(landingContrast.headerLoginRgb).toEqual([255, 255, 255]);
+  expect(landingContrast.heroCtaRgb).toEqual([255, 255, 255]);
+
+  await page.goto("/daftar");
+  const daftarBannerParaRgb = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 1;
+    c.height = 1;
+    const ctx = c.getContext("2d")!;
+    const bannerPara = document.querySelector("main .theme-primary-bg p") as HTMLElement;
+    ctx.fillStyle = getComputedStyle(bannerPara).color;
+    ctx.fillRect(0, 0, 1, 1);
+    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+    return [r, g, b];
+  });
+  expect(daftarBannerParaRgb[0]).toBeGreaterThanOrEqual(220);
+  expect(daftarBannerParaRgb[1]).toBeGreaterThanOrEqual(220);
+  expect(daftarBannerParaRgb[2]).toBeGreaterThanOrEqual(220);
 
   await page.getByRole("button", { name: "Ganti Mode Terang atau Gelap" }).click();
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
@@ -659,8 +678,10 @@ test("end-to-end index2 portal workflow: auto santri registration, BSI proof, te
     "base64",
   );
 
-  // 1. Public santri registers on `/` via Buat Akun Otomatis
+  // 1. Public santri navigates from `/` to `/daftar` via Buat Akun Santri Baru
   await page.goto("/");
+  await page.getByRole("link", { name: /Buat Akun Santri Baru/ }).first().click();
+  await expect(page).toHaveURL(/\/daftar$/);
   await page.locator("#pub-nama").fill("Rayyan Pratama");
   await page.locator("#pub-gender").selectOption("Putra");
   await page.locator("#pub-mode").selectOption("Online");

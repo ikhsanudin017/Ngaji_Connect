@@ -320,56 +320,88 @@ export function PortalShell({
       </main>
 
       {/* Bismillah Footer + Discreet Admin Key Trigger */}
-      <footer className="theme-primary-bg text-emerald-100 py-5 sm:py-6 mt-auto border-t border-black/15 no-print">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 text-xs">
-          <div className="flex items-center gap-3">
-            <span className="font-arabic text-xl text-amber-300" lang="ar" dir="rtl">
-              بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيم
+      <footer className="theme-primary-bg text-emerald-100 mt-auto border-t border-black/15 no-print">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3.5 sm:gap-6 text-xs">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <span className="font-arabic text-lg sm:text-xl text-amber-300 leading-none" lang="ar" dir="rtl">
+              بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ
             </span>
-            <span className="text-white/40">|</span>
-            <span className="font-heading font-bold text-white text-sm">{brand}</span>
+            <span className="h-4 w-px bg-white/25" aria-hidden="true" />
+            <span className="font-heading font-bold text-white text-sm tracking-tight whitespace-nowrap">
+              {brand}
+            </span>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-            <button
-              type="button"
-              onClick={toggleDarkMode}
-              className="text-amber-200 hover:text-white font-semibold transition"
-            >
-              Mode Gelap / Terang
-            </button>
-            <a
-              href={`https://wa.me/${waDigits}`}
-              target="_blank"
-              rel="noreferrer"
-              className="text-amber-300 hover:text-amber-200 underline font-medium transition"
-            >
-              Hubungi Pengelola
-            </a>
-            {actor && (
+
+          <div className="w-full sm:w-auto flex flex-col sm:flex-row items-center gap-3 sm:gap-5">
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+              <a
+                href={`https://wa.me/${waDigits}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-amber-300 hover:text-amber-200 hover:underline underline-offset-4 font-semibold transition"
+              >
+                Hubungi Pengelola
+              </a>
+              <span className="text-white/25" aria-hidden="true">
+                •
+              </span>
               <button
                 type="button"
-                onClick={() => {
-                  setPwError("");
-                  setChangePwOpen(true);
-                }}
-                className="sm:hidden text-amber-200 hover:text-white font-semibold transition"
+                onClick={toggleDarkMode}
+                className="text-white/80 hover:text-white font-medium transition"
               >
-                Ganti Password
+                Mode Gelap / Terang
               </button>
-            )}
-            <span className="text-white/80 select-none">
-              &copy; {new Date().getFullYear()} {brand}
-            </span>
-            <button
-              type="button"
-              id="discreet-admin-key-btn"
-              onClick={openAdminAccess}
-              title="Akses Admin"
-              aria-label="Akses Admin"
-              className="opacity-55 hover:opacity-100 focus:opacity-100 text-amber-200 hover:text-white px-2 py-1 rounded-md transition text-xs leading-none select-none min-w-[36px] min-h-[36px]"
-            >
-              🔑
-            </button>
+              {actor && (
+                <>
+                  <span className="sm:hidden text-white/25" aria-hidden="true">
+                    •
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPwError("");
+                      setChangePwOpen(true);
+                    }}
+                    className="sm:hidden text-white/85 hover:text-white font-medium transition"
+                  >
+                    Ganti Password
+                  </button>
+                </>
+              )}
+            </div>
+
+            <span className="hidden sm:block h-4 w-px bg-white/20" aria-hidden="true" />
+
+            <div className="w-full sm:w-auto pt-3 sm:pt-0 border-t border-white/10 sm:border-0 flex items-center justify-between sm:justify-end gap-3">
+              <span className="text-white/75 select-none whitespace-nowrap">
+                &copy; {new Date().getFullYear()} {brand}
+              </span>
+              <button
+                type="button"
+                id="discreet-admin-key-btn"
+                onClick={openAdminAccess}
+                title="Akses Admin"
+                aria-label="Akses Admin"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-white/55 hover:text-amber-200 hover:bg-white/10 focus-visible:text-white focus-visible:bg-white/15 transition shrink-0"
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="7.5" cy="15.5" r="5.5" />
+                  <path d="m21 2-9.6 9.6" />
+                  <path d="m15.5 7.5 3 3L22 7l-3-3" />
+                </svg>
+              </button>
+            </div>
           </div>
         </div>
       </footer>
