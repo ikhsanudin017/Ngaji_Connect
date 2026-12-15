@@ -4,6 +4,7 @@ import { requireActor } from "@/lib/auth";
 import { dateLabel, money, timeLabel } from "@/lib/domain";
 import { listModule } from "@/services/catalog";
 import { labels, modules } from "@/lib/modules";
+import { ModuleShell } from "@/components/module-shell";
 import { AccountShareBanner } from "@/components/account-share-banner";
 
 function formatDetailValue(key: string, value: unknown) {
@@ -37,7 +38,7 @@ export default async function StudentDetail({
     .rows[0];
   if (!row) notFound();
   return (
-    <>
+    <ModuleShell>
       <div className="page-heading">
         <div>
           <h1>{String(row.name)}</h1>
@@ -119,6 +120,6 @@ export default async function StudentDetail({
             ))}
         </dl>
       </section>
-    </>
+    </ModuleShell>
   );
 }

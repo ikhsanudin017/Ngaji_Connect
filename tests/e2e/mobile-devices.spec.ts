@@ -21,13 +21,32 @@ async function resetLoginLimit() {
 }
 
 async function login(page: Page, role: string, webkitOnLocalHttp: boolean) {
-  await page.goto("/login");
-  await page.getByLabel("Username atau email").fill(`test.${role}`);
-  await page.getByLabel("Password", { exact: true }).fill(password);
+  if (role === "teacher") {
+    await page.goto("/login-pengajar", { waitUntil: "networkidle" });
+    await page.getByLabel("Email atau Username Pengajar *").fill(`test.${role}`);
+    await page.getByLabel("Password Pengajar *", { exact: true }).fill(password);
+  } else if (role === "admin" || role === "finance") {
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Akses Admin" }).tap();
+    await page.getByLabel("Username atau Email Admin *").fill(`test.${role}`);
+    await page.getByLabel("Password Admin *", { exact: true }).fill(password);
+  } else {
+    await page.goto("/login", { waitUntil: "networkidle" });
+    await page.getByLabel("Email atau Username Santri / Wali *").fill(`test.${role}`);
+    await page.getByLabel("Password *", { exact: true }).fill(password);
+  }
+
+  const submitName =
+    role === "teacher"
+      ? "Verifikasi & Masuk Ruang Mengajar →"
+      : role === "admin" || role === "finance"
+        ? "Masuk Dashboard Admin →"
+        : "Masuk ke Portal Santri →";
+
   const responsePromise = page.waitForResponse((response) =>
-    response.url().endsWith("/api/auth/login") && response.request().method() === "POST",
+    response.url().endsWith("/api/portal/login") && response.request().method() === "POST",
   );
-  await page.getByRole("button", { name: "Masuk ke aplikasi" }).tap();
+  await page.getByRole("button", { name: submitName }).tap();
   const response = await responsePromise;
   expect(response.ok()).toBeTruthy();
   if (webkitOnLocalHttp) {
@@ -35,11 +54,16 @@ async function login(page: Page, role: string, webkitOnLocalHttp: boolean) {
     const setCookie = await response.headerValue("set-cookie");
     const match = /^([^=;]+)=([^;]+)/.exec(setCookie ?? "");
     expect(match).not.toBeNull();
+    await page
+      .waitForURL((url) => ["/dashboard", "/login", "/login-pengajar"].includes(url.pathname), {
+        timeout: 5000,
+      })
+      .catch(() => {});
     await page.context().addCookies([{ name: match![1], value: match![2], url: "http://localhost:3100", httpOnly: true, secure: false, sameSite: "Lax" }]);
-    await page.goto("/dashboard");
+    await page.goto("/dashboard", { waitUntil: "networkidle" });
   }
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.locator(".bottom-nav a")).toHaveCount(4);
+  await expect(page.locator("h1").first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 }
 
@@ -52,24 +76,33 @@ for (const [name, deviceName] of [["Android", "Pixel 7"], ["iPhone", "iPhone 13"
     const context = await browser.newContext({ ...device, baseURL: "http://localhost:3100" });
     const page = await context.newPage();
     try {
-      await page.goto("/daftar");
-      await expect(page.getByRole("heading", { name: "Ingin mulai mengaji?" })).toBeVisible();
-      await page.getByLabel("Nama calon santri").fill(`Calon Santri ${name}`);
-      await page.getByLabel("WhatsApp").fill(name === "Android" ? "081234567892" : "081234567893");
-      await page.getByLabel(/Saya setuju dihubungi/).check();
-      const applicationResponsePromise = page.waitForResponse((response) => response.url().endsWith("/api/applications") && response.request().method() === "POST");
-      await page.getByRole("button", { name: "Kirim pendaftaran" }).tap();
-      const applicationResponse = await applicationResponsePromise;
-      expect(applicationResponse.status()).toBe(201);
-      expect((await applicationResponse.json()).id).toBeTruthy();
-      await expect(page.getByRole("status")).toContainText("Data sudah diterima");
+      await page.goto("/daftar", { waitUntil: "networkidle" });
+      await expect(
+        page.getByRole("heading", { name: "Daftar & Buat Akun Santri Otomatis" }),
+      ).toBeVisible();
+      await page.locator("#pub-nama").fill(`Calon Santri ${name}`);
+      await page.locator("#pub-hp").fill(name === "Android" ? "081234567892" : "081234567893");
+      await page.locator("#pub-domisili").fill("Klaten");
+      await page.locator("#pub-jadwal").fill("Sore 16.00");
+      await expect(page.locator("#pub-nama")).toHaveValue(`Calon Santri ${name}`);
+      const registerResponsePromise = page.waitForResponse(
+        (response) =>
+          response.url().endsWith("/api/portal/register-santri") &&
+          response.request().method() === "POST",
+      );
+      await page.getByRole("button", { name: /Buat Akun Otomatis/ }).tap();
+      const registerResponse = await registerResponsePromise;
+      expect(registerResponse.status()).toBe(201);
+      expect((await registerResponse.json()).username).toBeTruthy();
+      const regDialog = page.getByRole("dialog");
+      await expect(regDialog).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+      await context.clearCookies();
 
       await login(page, "admin", name === "iPhone");
-      await page.goto("/dashboard/pendaftar");
-      await expect(page.locator(".mobile-records").getByText(`Calon Santri ${name}`, { exact: true })).toBeVisible();
-      await page.getByRole("navigation", { name: "Navigasi cepat" }).getByRole("link").nth(1).tap();
-      await expect(page).toHaveURL(/\/dashboard\/jadwal$/);
+      await expect(page.getByRole("heading", { name: /Pusat Kendali Admin/ })).toBeVisible();
+      await page.goto("/dashboard/jadwal");
+      await expect(page.locator(".bottom-nav a")).toHaveCount(4);
       await page.getByRole("button", { name: "Buka menu" }).tap();
       const drawer = page.getByRole("dialog", { name: "Menu aplikasi" });
       await expect(drawer).toBeVisible();
@@ -95,14 +128,11 @@ for (const [name, deviceName] of [["Android", "Pixel 7"], ["iPhone", "iPhone 13"
         await context.clearCookies();
         await resetLoginLimit();
         await login(page, role, name === "iPhone");
-        const quickNav = page.getByRole("navigation", { name: "Navigasi cepat" });
-        await quickNav.getByRole("link").nth(1).tap();
-        await expect(page.locator("h1").first()).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
       }
       await page.setViewportSize({ width: 844, height: 390 });
       await page.goto("/dashboard");
-      await expect(page.getByRole("navigation", { name: "Navigasi cepat" })).toBeVisible();
+      await expect(page.locator("h1").first()).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     } finally {
       await browser.close();

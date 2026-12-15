@@ -33,7 +33,7 @@ import {
   type NotificationProvider,
 } from "../src/services/notifications";
 import { dashboardData } from "../src/services/dashboard";
-import { type Actor, type Role } from "../src/lib/domain";
+import { type Actor, type Role, jakartaDate } from "../src/lib/domain";
 import { AppError } from "../src/lib/errors";
 
 const pass = randomBytes(20).toString("base64url"),
@@ -273,11 +273,30 @@ async function main() {
       5,
     );
   });
+  const baseMonday = (() => {
+    const d = new Date(`${jakartaDate()}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + 1);
+    while (d.getUTCDay() !== 1) d.setUTCDate(d.getUTCDate() + 1);
+    const fmt = (offsetDays: number) => {
+      const x = new Date(d);
+      x.setUTCDate(x.getUTCDate() + offsetDays);
+      return x.toISOString().slice(0, 10);
+    };
+    return {
+      prevMon5: fmt(-35),
+      mon1: fmt(0),
+      tue1: fmt(1),
+      mon2: fmt(7),
+      mon4: fmt(21),
+    };
+  })();
+  ids.mon1 = baseMonday.mon1;
+  ids.mon2 = baseMonday.mon2;
   await test("parallel schedules serialize resource checks", async () => {
     const s = {
       ...schedule,
-      start_date: "2026-12-07",
-      end_date: "2026-12-07",
+      start_date: baseMonday.mon1,
+      end_date: baseMonday.mon1,
       start_time: "10:00",
     };
     const results = await Promise.allSettled([
@@ -290,8 +309,9 @@ async function main() {
   await test("recurring revision preserves history and rolls back conflicts", async () => {
     const original = await createSchedule(teacher, {
       ...schedule,
+      start_date: baseMonday.prevMon5,
+      end_date: baseMonday.mon4,
       start_time: "12:00",
-      end_date: "2026-12-28",
     });
     const rule = await scheduleRule(teacher, String(original.id));
     assert.deepEqual(rule.student_ids, [ids.student]);
@@ -299,8 +319,8 @@ async function main() {
     const revised = {
       ...schedule,
       rule_id: original.id,
-      start_date: "2026-12-07",
-      end_date: "2026-12-28",
+      start_date: baseMonday.mon1,
+      end_date: baseMonday.mon4,
       start_time: "10:00",
     };
     await denied(() => reviseSchedule(teacher, revised), 409);
@@ -338,13 +358,13 @@ async function main() {
     const result = await listModule(
       teacher,
       "jadwal",
-      new URLSearchParams({ from: "2026-12-07", to: "2026-12-07" }),
+      new URLSearchParams({ from: baseMonday.mon1, to: baseMonday.mon1 }),
       true,
     );
     assert.ok(result.rows.length > 0);
     assert.ok(
       result.rows.every((r) =>
-        new Date(String(r.starts_at)).toISOString().startsWith("2026-12-07"),
+        new Date(String(r.starts_at)).toISOString().startsWith(baseMonday.mon1),
       ),
     );
     await denied(
@@ -352,7 +372,7 @@ async function main() {
         listModule(
           teacher,
           "jadwal",
-          new URLSearchParams({ from: "2026-12-08", to: "2026-12-07" }),
+          new URLSearchParams({ from: baseMonday.tue1, to: baseMonday.mon1 }),
         ),
       400,
     );
@@ -364,8 +384,8 @@ async function main() {
       new URLSearchParams({
         teacher_id: ids.teacher,
         program_id: ids.program,
-        from: "2026-12-07",
-        to: "2026-12-07",
+        from: baseMonday.mon1,
+        to: baseMonday.mon1,
       }),
       true,
     );

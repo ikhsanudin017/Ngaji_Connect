@@ -9,7 +9,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <>
       {children}
-      <Toaster richColors position="top-right" closeButton />
+      <Toaster richColors position="top-center" offset={88} closeButton />
     </>
   );
 }

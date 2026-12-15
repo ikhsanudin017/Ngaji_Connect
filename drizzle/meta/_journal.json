@@ -22,6 +22,13 @@
       "when": 1796528577488,
       "tag": "0002_peaceful_earthquake",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797288390313,
+      "tag": "0003_blue_millenium_guard",
+      "breakpoints": true
     }
   ]
 }

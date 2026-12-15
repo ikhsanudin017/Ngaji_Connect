@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* NgajiConnect design tokens. See DESIGN.md for composition and usage. */
 @theme inline {
@@ -8,8 +9,21 @@
   --color-cyan-700: var(--brand-link);
   --color-cyan-800: #0B4F9E;
   --color-border: var(--line);
+  --color-emeraldDeep: #064E3B;
+  --color-emeraldMid: #0F766E;
+  --color-emeraldSoft: #ECFDF5;
+  --color-tealSoft: #F0FDFA;
+  --color-sandWarm: #FAF8F5;
+  --color-sandCard: #F4F0E8;
+  --color-goldAccent: #D97706;
+  --color-goldBright: #F59E0B;
+  --color-goldSoft: #FFFBEB;
   --font-sans: "Plus Jakarta Sans Variable", Arial, sans-serif;
+  --font-heading: "Plus Jakarta Sans Variable", Arial, sans-serif;
   --font-display: "Playfair Display Variable", Georgia, "Times New Roman", serif;
+  --font-arabic: "Noto Naskh Arabic", Georgia, serif;
+  --shadow-soft-xl: 0 20px 40px -15px rgba(6, 78, 59, 0.12);
+  --shadow-gold-glow: 0 10px 25px -5px rgba(217, 119, 6, 0.28);
 }
 :root {
   --ink: #0F2744;
@@ -1485,7 +1499,8 @@ tbody tr:last-child td {
   width: 100%;
 }
 .password-field .password-input {
-  padding-right: 48px;
+  padding-right: 48px !important;
+  width: 100%;
 }
 .password-toggle {
   position: absolute;
@@ -3424,4 +3439,141 @@ th { background: #EFF5FF; color: var(--ink-deep); }
   .auth-form > .auth-help { text-align: left; }
   .auth-form form .check-field,
   .auth-form form a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+
+/* =====================================================================
+   PORTAL THEME ENGINE (index2.html Emerald & Gold + 4 Presets + Dark Mode)
+   ===================================================================== */
+:root {
+  --nc-primary: #064E3B;
+  --nc-primary-2: #0F766E;
+  --nc-accent: #D97706;
+  --nc-accent-bright: #F59E0B;
+  --nc-bg: #FAF8F5;
+  --nc-surface: #FFFFFF;
+  --nc-surface-alt: #F4F0E8;
+  --nc-soft-badge: #ECFDF5;
+  --nc-soft-text: #064E3B;
+  --nc-border: #E7E5E4;
+  --nc-text: #0F172A;
+  --nc-muted: #64748B;
+  --nc-pattern-stroke: rgba(6, 78, 59, 0.07);
+  --nc-glow-1: rgba(245, 158, 11, 0.16);
+  --nc-glow-2: rgba(6, 78, 59, 0.12);
+  --nc-card-radius: 1.5rem;
+}
+
+html.dark {
+  --nc-surface: #0F172A;
+  --nc-surface-alt: #1E293B;
+  --nc-border: #334155;
+  --nc-text: #F8FAFC;
+  --nc-muted: #94A3B8;
+}
+
+.portal-root {
+  background-color: var(--nc-bg);
+  color: var(--nc-text);
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+html.dark .portal-root {
+  background-color: #070E1A;
+  color: #F8FAFC;
+}
+
+.islamic-pattern {
+  background-color: var(--nc-bg);
+  background-image: radial-gradient(circle at 1px 1px, var(--nc-pattern-stroke) 1.25px, transparent 0);
+  background-size: 28px 28px;
+}
+
+html.dark .islamic-pattern {
+  background-color: #070E1A;
+  background-image: radial-gradient(circle at 1px 1px, rgba(148, 163, 184, 0.08) 1.25px, transparent 0);
+}
+
+.hero-gradient {
+  background: radial-gradient(circle at top right, var(--nc-glow-1), transparent 46%),
+              radial-gradient(circle at bottom left, var(--nc-glow-2), transparent 52%),
+              var(--nc-bg);
+}
+
+html.dark .hero-gradient {
+  background: radial-gradient(circle at top right, var(--nc-glow-1), transparent 46%),
+              radial-gradient(circle at bottom left, var(--nc-glow-2), transparent 52%),
+              #070E1A;
+}
+
+.theme-primary-bg {
+  background: linear-gradient(135deg, var(--nc-primary), var(--nc-primary-2));
+}
+
+.theme-primary-text {
+  color: var(--nc-primary);
+}
+
+html.dark .theme-primary-text {
+  color: var(--nc-accent-bright);
+}
+
+.theme-accent-text {
+  color: var(--nc-accent);
+}
+
+html.dark .theme-accent-text {
+  color: var(--nc-accent-bright);
+}
+
+.theme-soft-badge {
+  background-color: var(--nc-soft-badge);
+  color: var(--nc-soft-text);
+  border-color: rgba(15, 118, 110, 0.22);
+}
+
+html.dark .theme-soft-badge {
+  background-color: rgba(30, 41, 59, 0.9);
+  color: var(--nc-accent-bright);
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+}
+
+html.dark .glass-card {
+  background: rgba(15, 23, 42, 0.88);
+}
+
+@media (max-width: 767px) {
+  .portal-root input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  .portal-root select,
+  .portal-root textarea {
+    font-size: 16px;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #printable-rapor,
+  #printable-rapor * {
+    visibility: visible;
+  }
+  #printable-rapor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    padding: 20px !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+  .no-print {
+    display: none !important;
+  }
 }

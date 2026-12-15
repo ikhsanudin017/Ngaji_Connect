@@ -1,38 +1,20 @@
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import { getActor } from "@/lib/auth";
-import { Brand } from "@/components/brand";
-import { AuthForm } from "@/components/auth-form";
+import { SantriLoginView } from "@/components/portal/portal-auth-views";
+import { PortalShell } from "@/components/portal/portal-shell";
+import { getBrandDomainSlug } from "@/lib/portal";
+import { getPublicPortalData } from "@/services/portal";
+
 export const dynamic = "force-dynamic";
-export default async function Login() {
+
+export default async function LoginPage() {
   if (process.env.DATABASE_URL && (await getActor())) redirect("/dashboard");
+  const portalData = await getPublicPortalData();
+  const domainSlug = getBrandDomainSlug(portalData.settings.name);
+
   return (
-    <main className="auth-page">
-      <section className="auth-story">
-        <Link href="/">
-          <Brand />
-        </Link>
-        <div>
-          <span className="eyebrow">Selamat datang di ruang belajar</span>
-          <h1>
-            Terhubung dalam
-            <br />
-            <em>belajar Al-Qur’an.</em>
-          </h1>
-          <p>
-            Ruang belajar yang menghubungkan santri, pengajar, dan keluarga
-            dalam perjalanan bersama Al-Qur’an.
-          </p>
-        </div>
-        <small>Jadwal · Jurnal belajar · Evaluasi</small>
-      </section>
-      <section className="auth-form-side">
-        <AuthForm
-          configured={Boolean(
-            process.env.DATABASE_URL && process.env.AUTH_SECRET,
-          )}
-        />
-      </section>
-    </main>
+    <PortalShell settings={portalData.settings} actor={null}>
+      <SantriLoginView domainSlug={domainSlug} configured={portalData.configured} />
+    </PortalShell>
   );
 }

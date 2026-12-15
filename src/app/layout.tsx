@@ -7,20 +7,21 @@ import "@fontsource/noto-naskh-arabic/400.css";
 import "./globals.css";
 export const metadata: Metadata = {
   title: {
-    default: "NgajiConnect — Ruang Tumbuh Qurani",
-    template: "%s | NgajiConnect",
+    default: "Ngaji Connect — Sistem Informasi & Portal Ngaji Privat Online & Offline",
+    template: "%s | Ngaji Connect",
   },
-  description: "Belajar mengaji lebih mudah, terarah, dan terpantau.",
+  description:
+    "Platform ngaji privat Online & Offline untuk umum. Dilengkapi rapor otomatis per program, pendampingan Putra/Putri terpisah, pengingat WA otomatis, dan administrasi iuran Bank BSI.",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "NgajiConnect",
+    title: "Ngaji Connect",
   },
   icons: { icon: "/icon.svg", apple: "/icons/icon-192.png" },
 };
 export const viewport: Viewport = {
-  themeColor: "#1E90FF",
+  themeColor: "#064E3B",
   width: "device-width",
   initialScale: 1,
 };

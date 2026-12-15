@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { requireActor } from "@/lib/auth";
+import { ModuleShell } from "@/components/module-shell";
 import { PasswordForm } from "@/components/password-form";
 import { ConsentForm } from "@/components/consent-form";
 import { whatsappConfigured } from "@/services/notifications";
@@ -12,7 +13,7 @@ export default async function Profile() {
     )
   ).rows[0];
   return (
-    <>
+    <ModuleShell>
       <div className="page-heading">
         <div>
           <h1>Profil saya</h1>
@@ -67,6 +68,6 @@ export default async function Profile() {
           pembayaran tetap memerlukan koneksi internet.
         </p>
       </section>
-    </>
+    </ModuleShell>
   );
 }

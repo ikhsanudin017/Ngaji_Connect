@@ -88,11 +88,29 @@ export function checkOrigin(request: Request) {
   if (origin !== expectedOrigin && !localDemoOrigins?.has(origin ?? ""))
     fail(403, "Asal permintaan tidak diizinkan");
 }
+export async function establishSession(userId: string, remember = false) {
+  const token = randomBytes(32).toString("base64url");
+  const maxAge = remember ? 30 * 86400 : 8 * 3600;
+  await getDb().transaction(async (tx) => {
+    await tx.execute(
+      sql`insert into auth_sessions (user_id,token_hash,expires_at) values (${userId},${digest(token)},now()+${maxAge}*interval '1 second')`,
+    );
+    await audit(tx, userId, "LOGIN", "users", userId);
+  });
+  (await cookies()).set(cookieName, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    ...(remember ? { maxAge } : {}),
+  });
+}
 export async function login(
   identifier: string,
   password: string,
   remember: boolean,
   ip: string,
+  expectedRoles?: readonly Role[],
 ) {
   await rateLimit(`login:ip:${ip}`, 50);
   await rateLimit(`login:user:${identifier.toLowerCase()}`, 8);
@@ -110,6 +128,8 @@ export async function login(
   );
   if (!user || !valid || !user.active)
     fail(401, "Username/email atau password tidak sesuai");
+  if (expectedRoles && !expectedRoles.includes(user.role as Role))
+    fail(403, "Akun ini tidak memiliki akses ke portal tersebut");
   const token = randomBytes(32).toString("base64url");
   const maxAge = remember ? 30 * 86400 : 8 * 3600;
   await getDb().transaction(async (tx) => {
@@ -138,6 +158,7 @@ export async function login(
   return {
     mustChangePassword: Boolean(user.must_change_password),
     role: user.role,
+    name: String(user.name),
   };
 }
 export async function getActor(): Promise<Actor | null> {

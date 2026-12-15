@@ -125,6 +125,16 @@ export const programs = pgTable("programs", {
   name: varchar("name", { length: 100 }).notNull(),
   kind: varchar("kind", { length: 30 }).notNull().default("QURAN"),
   description: text("description"),
+  monthlyFee: integer("monthly_fee").notNull().default(150000),
+  indicators: jsonb("indicators")
+    .$type<string[]>()
+    .notNull()
+    .default([
+      "Pengenalan Huruf & Harakat",
+      "Kelancaran Membaca Sambung",
+      "Ketepatan Panjang Pendek (Mad Dasar)",
+    ]),
+  sortOrder: integer("sort_order").notNull().default(0),
   active: boolean("active").notNull().default(true),
   ...times(),
 });
@@ -157,6 +167,15 @@ export const teacherProfiles = pgTable("teacher_profiles", {
     .notNull()
     .unique()
     .references(() => users.id),
+  teacherCode: varchar("teacher_code", { length: 40 }),
+  gender: varchar("gender", { length: 12 }).notNull().default("LAKI_LAKI"),
+  domicile: varchar("domicile", { length: 160 }),
+  registrationSource: varchar("registration_source", { length: 120 }).default(
+    "Didaftarkan Admin",
+  ),
+  bankName: varchar("bank_name", { length: 100 }),
+  bankAccountNumber: varchar("bank_account_number", { length: 50 }),
+  bankAccountHolder: varchar("bank_account_holder", { length: 160 }),
   specialization: text("specialization"),
   bio: text("bio"),
   ...times(),
@@ -187,7 +206,22 @@ export const studentProfiles = pgTable(
     startDate: date("start_date").notNull(),
     endDate: date("end_date"),
     level: varchar("level", { length: 100 }).notNull(),
+    programId: uuid("program_id").references(() => programs.id),
     packageId: uuid("package_id").references(() => learningPackages.id),
+    ageCategory: varchar("age_category", { length: 60 })
+      .notNull()
+      .default("Anak / Pelajar"),
+    learningMode: varchar("learning_mode", { length: 20 })
+      .notNull()
+      .default("Online"),
+    onlinePlatform: varchar("online_platform", { length: 40 }).default(
+      "Google Meet",
+    ),
+    learningLink: text("learning_link"),
+    schedulePreference: varchar("schedule_preference", { length: 160 }),
+    domicile: varchar("domicile", { length: 160 }),
+    initialAchievement: text("initial_achievement"),
+    initialScore: integer("initial_score"),
     monthlyFee: integer("monthly_fee").notNull().default(0),
     status: studentStatus("status").notNull().default("AKTIF"),
     notes: text("notes"),
@@ -526,6 +560,17 @@ export const invoices = pgTable(
     paid: integer("paid").notNull().default(0),
     dueDate: date("due_date").notNull(),
     status: invoiceStatus("status").notNull().default("BELUM_BAYAR"),
+    bankName: varchar("bank_name", { length: 100 }).default(
+      "Bank Syariah Indonesia (BSI)",
+    ),
+    senderName: varchar("sender_name", { length: 160 }),
+    proofFileName: varchar("proof_file_name", { length: 200 }),
+    proofDataUrl: text("proof_data_url"),
+    proofUploadedAt: varchar("proof_uploaded_at", { length: 80 }),
+    paymentNote: text("payment_note"),
+    adminNote: text("admin_note"),
+    uiStatus: varchar("ui_status", { length: 40 }),
+    lastReminderSentAt: varchar("last_reminder_sent_at", { length: 30 }),
     notes: text("notes"),
     ...times(),
   },
@@ -568,6 +613,7 @@ export const payments = pgTable(
 export const bankAccounts = pgTable("bank_accounts", {
   id: id(),
   bankName: varchar("bank_name", { length: 100 }).notNull(),
+  bankCode: varchar("bank_code", { length: 16 }).notNull().default("451"),
   accountNumber: varchar("account_number", { length: 50 }).notNull(),
   accountHolder: varchar("account_holder", { length: 160 }).notNull(),
   instructions: text("instructions"),
@@ -653,6 +699,46 @@ export const organizationSettings = pgTable(
       .default([-7, -3, 0, 3]),
     remindersEnabled: boolean("reminders_enabled").notNull().default(true),
     retentionDays: integer("retention_days").notNull().default(365),
+    themeId: varchar("theme_id", { length: 40 })
+      .notNull()
+      .default("emerald_gold"),
+    logoConfig: jsonb("logo_config")
+      .$type<{
+        mode: "preset" | "custom";
+        presetId: string;
+        customDataUrl: string;
+        customName: string;
+        showLogo: boolean;
+      }>()
+      .notNull()
+      .default({
+        mode: "preset",
+        presetId: "nun_emerald",
+        customDataUrl: "",
+        customName: "",
+        showLogo: true,
+      }),
+    areaOffline: text("area_offline")
+      .notNull()
+      .default("Kec. Gantiwarno, Klaten Kota, Prambanan & Sekitarnya"),
+    honorPerSantriBulan: integer("honor_per_santri_bulan")
+      .notNull()
+      .default(120000),
+    reminderDayStart: integer("reminder_day_start").notNull().default(1),
+    waGroups: jsonb("wa_groups")
+      .$type<{
+        santriPutra: string;
+        santriPutri: string;
+        pengajarPutra: string;
+        pengajarPutri: string;
+      }>()
+      .notNull()
+      .default({
+        santriPutra: "https://chat.whatsapp.com/NgajiConnectSantriPutra2026",
+        santriPutri: "https://chat.whatsapp.com/NgajiConnectSantriPutri2026",
+        pengajarPutra: "https://chat.whatsapp.com/NgajiConnectPengajarPutra2026",
+        pengajarPutri: "https://chat.whatsapp.com/NgajiConnectPengajarPutri2026",
+      }),
     ...times(),
   },
   (t) => [
@@ -681,5 +767,64 @@ export const automationRuns = pgTable("automation_runs", {
   kind: varchar("kind", { length: 40 }).notNull(),
   success: boolean("success").notNull(),
   summary: jsonb("summary").$type<Record<string, unknown>>().notNull(),
+  ...times(),
+});
+export const teacherInvites = pgTable("teacher_invites", {
+  id: id(),
+  inviteCode: varchar("invite_code", { length: 60 }).notNull().unique(),
+  label: varchar("label", { length: 160 }).notNull(),
+  genderTarget: varchar("gender_target", { length: 12 })
+    .notNull()
+    .default("LAKI_LAKI"),
+  active: boolean("active").notNull().default(true),
+  createdBy: uuid("created_by").references(() => users.id),
+  ...times(),
+});
+export const teacherPayrolls = pgTable(
+  "teacher_payrolls",
+  {
+    id: id(),
+    teacherId: uuid("teacher_id")
+      .notNull()
+      .references(() => teacherProfiles.id, { onDelete: "cascade" }),
+    period: varchar("period", { length: 7 }).notNull(),
+    status: varchar("status", { length: 30 }).notNull().default("BELUM_DIGAJI"),
+    paidDate: date("paid_date"),
+    bonusAmount: integer("bonus_amount").notNull().default(0),
+    adminNote: text("admin_note"),
+    proofFileName: varchar("proof_file_name", { length: 200 }),
+    proofDataUrl: text("proof_data_url"),
+    proofUploadedAt: varchar("proof_uploaded_at", { length: 80 }),
+    ...times(),
+  },
+  (t) => [uniqueIndex("teacher_payroll_period_unique").on(t.teacherId, t.period)],
+);
+export const sessionEvaluations = pgTable(
+  "session_evaluations",
+  {
+    id: id(),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => studentProfiles.id, { onDelete: "cascade" }),
+    teacherId: uuid("teacher_id")
+      .notNull()
+      .references(() => teacherProfiles.id, { onDelete: "cascade" }),
+    sessionDate: date("session_date").notNull(),
+    material: text("material").notNull(),
+    attendance: varchar("attendance", { length: 20 }).notNull().default("Hadir"),
+    indicatorScores: jsonb("indicator_scores").$type<number[]>().notNull(),
+    averageScore: integer("average_score").notNull(),
+    notes: text("notes"),
+    ...times(),
+  },
+  (t) => [index("session_eval_student_idx").on(t.studentId, t.sessionDate)],
+);
+export const waReminderLogs = pgTable("wa_reminder_logs", {
+  id: id(),
+  reminderDate: date("reminder_date").notNull(),
+  kind: varchar("kind", { length: 80 }).notNull(),
+  target: varchar("target", { length: 160 }).notNull(),
+  summary: text("summary").notNull(),
+  createdBy: uuid("created_by").references(() => users.id),
   ...times(),
 });

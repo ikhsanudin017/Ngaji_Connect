@@ -1,47 +1,39 @@
-import Image from "next/image";
 import Link from "next/link";
-import { ApplicationForm } from "@/components/application-form";
-import { PublicFooter } from "@/components/public-footer";
-import { Button } from "@/components/ui/button";
-import { publicOrganization } from "@/services/settings";
+import { getActor } from "@/lib/auth";
+import { SantriAutoRegisterCard } from "@/components/portal/landing-portal";
+import { PortalShell } from "@/components/portal/portal-shell";
+import { getPublicPortalData } from "@/services/portal";
 
 export const dynamic = "force-dynamic";
 
 export default async function RegistrationPage() {
-  const org = await publicOrganization();
+  const [portalData, actor] = await Promise.all([
+    getPublicPortalData(),
+    process.env.DATABASE_URL ? getActor() : Promise.resolve(null),
+  ]);
   return (
-    <div className="registration-page">
-      <a className="skip-link" href="#content">Lewati ke konten</a>
-      <header className="sticky-nav-bar">
-        <div className="registration-nav wrap">
-          <Link href="/" aria-label="Beranda NgajiConnect" className="landing-logo-link">
-            <Image src="/Logo.png" width={96} height={96} alt="NgajiConnect" className="landing-logo" priority />
-          </Link>
-          <div className="registration-nav-actions">
-            <Link href="/">Kembali ke beranda</Link>
-            <Button asChild variant="outline"><Link href="/login">Masuk</Link></Button>
+    <PortalShell settings={portalData.settings} actor={actor}>
+      <section className="py-12 islamic-pattern min-h-[75vh]">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider theme-accent-text">
+                Pendaftaran Online &amp; Offline
+              </span>
+              <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-slate-900 dark:text-white mt-0.5">
+                Daftar &amp; Buat Akun Santri Otomatis
+              </h1>
+            </div>
+            <Link
+              href="/"
+              className="px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-700 text-xs font-bold hover:opacity-90"
+            >
+              ← Kembali ke Beranda
+            </Link>
           </div>
+          <SantriAutoRegisterCard portalData={portalData} />
         </div>
-      </header>
-      <main id="content" className="registration-main wrap">
-        <section className="registration-layout" aria-labelledby="registration-title">
-          <header className="registration-intro">
-            <h1 id="registration-title">Ingin mulai mengaji?</h1>
-            <p>Isi data singkat. Pengelola akan menghubungi Anda untuk membahas program dan jadwal.</p>
-            <ol className="registration-points">
-              <li><b>Kirim minat belajar</b><span>Nama dan nomor WhatsApp sudah cukup untuk memulai.</span></li>
-              <li><b>Diskusikan pilihan</b><span>Program dan waktu belajar disesuaikan bersama pengelola.</span></li>
-              <li><b>Dapatkan akun via WhatsApp</b><span>Admin membuatkan akun resmi setelah disetujui, lalu mengirimkan username, password sementara, dan link masuk melalui WhatsApp.</span></li>
-            </ol>
-          </header>
-          <section className="registration-form" aria-labelledby="form-title">
-            <h2 id="form-title">Data calon santri</h2>
-            <p className="registration-form-note">Kolom bertanda opsional boleh dikosongkan.</p>
-            <ApplicationForm />
-          </section>
-        </section>
-      </main>
-      <PublicFooter name={String(org.name)} />
-    </div>
+      </section>
+    </PortalShell>
   );
 }

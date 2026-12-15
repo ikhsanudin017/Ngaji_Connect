@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { requireActor } from "@/lib/auth";
 import { modules } from "@/lib/modules";
+import { ModuleShell } from "@/components/module-shell";
 import { ModulePage } from "@/components/module-page";
 
 function suggestUsername(name: string) {
@@ -74,13 +75,15 @@ export default async function ModuleRoute({
     ...applicantPreset,
   };
   return (
-    <ModulePage
-      key={`${module}-${query.student_id ?? ""}-${query.add ?? ""}-${query.session_id ?? ""}-${query.invoice_id ?? ""}-${query.evaluation_id ?? ""}-${query.application_id ?? ""}`}
-      moduleKey={module}
-      actor={actor}
-      studentId={query.student_id}
-      openCreate={query.add === "1"}
-      preset={preset}
-    />
+    <ModuleShell>
+      <ModulePage
+        key={`${module}-${query.student_id ?? ""}-${query.add ?? ""}-${query.session_id ?? ""}-${query.invoice_id ?? ""}-${query.evaluation_id ?? ""}-${query.application_id ?? ""}`}
+        moduleKey={module}
+        actor={actor}
+        studentId={query.student_id}
+        openCreate={query.add === "1"}
+        preset={preset}
+      />
+    </ModuleShell>
   );
 }

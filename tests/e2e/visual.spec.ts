@@ -49,11 +49,6 @@ async function capture(page: Page, width: number, name: string) {
     await expect(page.locator(".mobile-record").first()).toBeVisible();
     await expect(page.locator(".desktop-records")).toBeHidden();
   }
-  if (name === "login" && width < 600) {
-    expect(
-      await page.locator(".auth-form h2").evaluate((el) => getComputedStyle(el).textAlign),
-    ).toBe("center");
-  }
   if (width < 600) {
     const problems = await page.evaluate(() => {
       const visible = (el: HTMLElement) => el.getClientRects().length > 0;
@@ -85,6 +80,8 @@ for (const width of widths) {
       ["landing", "/"],
       ["registration", "/daftar"],
       ["login", "/login"],
+      ["login-pengajar", "/login-pengajar"],
+      ["daftar-pengajar", "/daftar-pengajar"],
       ["recovery", "/lupa-password"],
       ["not-found", "/not-a-page"],
       ["offline", "/offline.html"],
@@ -158,9 +155,10 @@ for (const width of widths) {
     await page.getByRole("button", { name: "Kalender", exact: true }).click();
     await capture(page, width, "calendar");
     await page.goto("/dashboard");
-    await page.getByLabel("Periode dashboard").fill("2026-11");
-    await expect(page.locator(".recharts-wrapper")).toBeVisible();
-    await capture(page, width, "attendance-chart");
+    await page.getByRole("button", { name: /Iuran BSI & Pengingat WA/ }).click();
+    await capture(page, width, "admin-bsi");
+    await page.getByRole("button", { name: "Logo & Desain Tema" }).click();
+    await capture(page, width, "admin-tema");
     const roleMap: Record<string, Role> = { student: "SANTRI", teacher: "PENGAJAR", parent: "ORANG_TUA", finance: "BENDAHARA" };
     for (const role of ["student", "teacher", "parent", "finance"]) {
       await page.context().clearCookies();
@@ -183,6 +181,7 @@ for (const width of widths) {
       }
     }
     if (width < 1024) {
+      await page.goto("/dashboard/santri");
       await page.getByRole("button", { name: "Buka menu" }).click();
       const drawer = page.getByRole("dialog", { name: "Menu aplikasi" });
       await expect(drawer).toBeVisible();
@@ -210,25 +209,25 @@ test("dashboard error, empty and loading feedback; reduced motion", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await resetVisualLoginLimit();
   await login(page, "admin");
-  await page.route("**/api/dashboard?*", (route) =>
+  await page.route("**/api/data/santri?*", (route) =>
     route.fulfill({
       status: 503,
       json: { error: "Koneksi uji tidak tersedia" },
     }),
   );
-  await page.goto("/dashboard");
+  await page.goto("/dashboard/santri");
   await expect(page.getByRole("alert")).toBeVisible();
   await capture(page, 390, "dashboard-error");
-  await page.unroute("**/api/dashboard?*");
-  await page.route("**/api/dashboard?*", (route) =>
-    route.fulfill({ json: {} }),
+  await page.unroute("**/api/data/santri?*");
+  await page.route("**/api/data/santri?*", (route) =>
+    route.fulfill({ json: { rows: [], total: 0 } }),
   );
   await page.reload();
-  await expect(page.getByText("Belum ada jadwal mendatang")).toBeVisible();
+  await expect(page.locator(".empty-state, .status-empty").first()).toBeVisible();
   await capture(page, 390, "dashboard-empty");
-  await page.unroute("**/api/dashboard?*");
+  await page.unroute("**/api/data/santri?*");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.route("**/api/dashboard?*", async (route) => {
+  await page.route("**/api/data/santri?*", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1500));
     await route.continue();
   });

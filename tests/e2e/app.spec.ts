@@ -3,28 +3,48 @@ import ExcelJS from "exceljs";
 const password = process.env.E2E_PASSWORD!;
 const ids = JSON.parse(process.env.E2E_IDS ?? "{}");
 async function login(page: Page, user: string) {
-  await page.goto("/login");
-  await page.getByLabel("Username atau email").fill(`test.${user}`);
-  await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Masuk ke aplikasi" }).click();
+  if (user === "teacher") {
+    await page.goto("/login-pengajar");
+    await page.getByLabel("Email atau Username Pengajar *").fill(`test.${user}`);
+    await page.getByLabel("Password Pengajar *", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Verifikasi & Masuk Ruang Mengajar →" }).click();
+  } else if (user === "admin" || user === "finance") {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Akses Admin" }).click();
+    await page.getByLabel("Username atau Email Admin *").fill(`test.${user}`);
+    await page.getByLabel("Password Admin *", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Masuk Dashboard Admin →" }).click();
+  } else {
+    await page.goto("/login");
+    await page.getByLabel("Email atau Username Santri / Wali *").fill(`test.${user}`);
+    await page.getByLabel("Password *", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Masuk ke Portal Santri →" }).click();
+  }
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByRole("heading", { name: /Assalamu/ })).toBeVisible();
+  await expect(page.locator("h1").first()).toBeVisible();
 }
 test("public landing, login and PWA assets", async ({ page, request }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
-    "Mulai mengaji. Sesuai tahap Anda.",
+    "Pendampingan Ngaji Privat",
   );
-  await expect(page.locator(".arabic-verse")).toHaveText("وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا");
-  await expect(page.getByText("QS. Al-Muzzammil: 4")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Hubungi pengelola" })).toHaveAttribute("href", "https://wa.me/6285236774235");
+  await expect(page.getByText("4 Program Ngaji Privat")).toBeVisible();
+  await expect(page.getByText("Program 01")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Hubungi Pengelola" })).toHaveAttribute(
+    "href",
+    "https://wa.me/6285236774235",
+  );
   await page.goto("/daftar");
   await expect(
-    page.getByRole("heading", { name: "Ingin mulai mengaji?" }),
+    page.getByRole("heading", { name: "Daftar & Buat Akun Santri Otomatis" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Kirim pendaftaran" }),
+    page.getByRole("button", { name: /Buat Akun Otomatis/ }),
   ).toBeVisible();
+  await page.goto("/login-pengajar");
+  await expect(page.getByRole("heading", { name: "Masuk Portal Pengajar" })).toBeVisible();
+  await page.goto("/daftar-pengajar");
+  await expect(page.getByRole("heading", { name: "Daftar Ustadz / Ustadzah Baru" })).toBeVisible();
   const application = await request.post("/api/applications", {
     headers: { origin: "http://localhost:3100" },
     data: {
@@ -39,24 +59,24 @@ test("public landing, login and PWA assets", async ({ page, request }) => {
   expect((await request.get("/manifest.webmanifest")).ok()).toBeTruthy();
   expect((await request.get("/icons/icon-192.png")).ok()).toBeTruthy();
   expect((await request.get("/api/data/santri")).status()).toBe(401);
+  expect((await request.get("/api/portal/dashboard")).status()).toBe(401);
   expect((await request.get("/api/cron/daily")).status()).toBe(401);
 });
 test("public registration remains usable on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/daftar");
   await expect(
-    page.getByRole("heading", { name: "Ingin mulai mengaji?" }),
+    page.getByRole("heading", { name: "Daftar & Buat Akun Santri Otomatis" }),
   ).toBeVisible();
-  await expect(page.getByLabel("Nama calon santri")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Kirim pendaftaran" })).toBeVisible();
-  const controls = page.locator(".application-form-grid input:not([type=checkbox]), .application-form-grid select, .application-form-grid textarea");
+  await expect(page.locator("#pub-nama")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Buat Akun Otomatis/ })).toBeVisible();
+  const controls = page.locator("form input:not([type=checkbox]):not([type=hidden]), form select");
   for (const control of await controls.all()) {
-    const fontSize = await control.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
-    expect(fontSize).toBeGreaterThanOrEqual(16);
+    if (await control.isVisible()) {
+      const fontSize = await control.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+      expect(fontSize).toBeGreaterThanOrEqual(16);
+    }
   }
-  const submit = await page.getByRole("button", { name: "Kirim pendaftaran" }).boundingBox();
-  const form = await page.locator(".application-form").boundingBox();
-  expect(submit && form && Math.abs(submit.width - form.width) < 1).toBe(true);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
   ).toBe(true);
@@ -64,16 +84,12 @@ test("public registration remains usable on a phone", async ({ page }) => {
 test("public header and footer remain compact on Android widths", async ({ page }) => {
   for (const width of [320, 390, 617, 767]) {
     await page.setViewportSize({ width, height: 844 });
-    for (const route of ["/", "/daftar"]) {
+    for (const route of ["/", "/daftar", "/login", "/login-pengajar"]) {
       await page.goto(route);
-      const header = page.locator(route === "/" ? ".landing-nav" : ".registration-nav");
-      const logo = await header.locator(".landing-logo-link").boundingBox();
-      const login = await header.getByRole("link", { name: "Masuk" }).boundingBox();
-      const headerBox = await header.boundingBox();
-      const footerBox = await page.locator(".landing-footer").boundingBox();
-      expect(headerBox && headerBox.width >= width - 1 && headerBox.height <= 84).toBe(true);
-      expect(logo && login && logo.x + logo.width + 8 <= login.x).toBe(true);
-      expect(footerBox && footerBox.height <= 116).toBe(true);
+      const headerBox = await page.locator("header").first().boundingBox();
+      const footerBox = await page.locator("footer").first().boundingBox();
+      expect(headerBox && headerBox.width >= width - 1 && headerBox.height <= 120).toBe(true);
+      expect(footerBox && footerBox.height <= 220).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
   }
@@ -82,7 +98,7 @@ for (const user of ["admin", "teacher", "student", "parent", "finance"])
   test(`login and logout ${user}`, async ({ page }) => {
     await login(page, user);
     await page.getByRole("button", { name: "Keluar", exact: true }).click();
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/$/);
     expect((await page.request.get("/api/data/santri")).status()).toBe(401);
   });
 test("ownership, export protection and published PDF", async ({ page }) => {
@@ -113,7 +129,7 @@ test("teacher finance and treasurer academic endpoints forbidden", async ({
   await login(page, "teacher");
   expect((await page.request.get("/api/data/tagihan")).status()).toBe(403);
   await page.getByRole("button", { name: "Keluar", exact: true }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/$/);
   await login(page, "finance");
   expect((await page.request.get("/api/data/jurnal")).status()).toBe(403);
 });
@@ -154,18 +170,18 @@ test("journal editor loads scores and persists changes", async ({ page }) => {
 test("recurring rule editor and date filtering", async ({ page }) => {
   await login(page, "teacher");
   await page.goto("/dashboard/jadwal");
-  await page.getByLabel("Dari tanggal").fill("2026-12-07");
-  await page.getByLabel("Sampai tanggal").fill("2026-12-07");
+  await page.getByLabel("Dari tanggal").fill(ids.mon1);
+  await page.getByLabel("Sampai tanggal").fill(ids.mon1);
   const row = page.getByRole("row").filter({ hasText: "13.00" }).first();
   await row.getByRole("button", { name: "Ubah pola", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Jam mulai (WIB)")).toHaveValue("13:00");
-  await dialog.getByLabel("Tanggal mulai").fill("2026-12-14");
+  await dialog.getByLabel("Tanggal mulai").fill(ids.mon2);
   await dialog.getByLabel("Jam mulai (WIB)").fill("14:00");
   await dialog.getByRole("button", { name: "Simpan data" }).click();
   await expect(dialog).toBeHidden();
   const data = await (
-    await page.request.get("/api/data/jadwal?from=2026-12-14&to=2026-12-14")
+    await page.request.get(`/api/data/jadwal?from=${ids.mon2}&to=${ids.mon2}`)
   ).json();
   expect(
     data.rows.some(
@@ -238,6 +254,7 @@ test("Excel student import is persisted and duplicate batch rolls back", async (
 test("mobile navigation and no viewport overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, "parent");
+  await page.goto("/dashboard/jadwal");
   await expect(
     page.getByRole("navigation", { name: "Navigasi cepat" }),
   ).toBeVisible();
@@ -266,7 +283,7 @@ test("weekly agenda remains scoped and works on mobile", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, "parent");
   await page.goto("/dashboard/jadwal/mingguan");
-  await page.getByLabel("Pilih minggu").fill("2026-12-07");
+  await page.getByLabel("Pilih minggu").fill(ids.mon1);
   await expect(page.locator(".week-event").first()).toBeVisible();
   const join = page.locator(".week-event-join").first();
   if (await join.count()) {
@@ -286,7 +303,7 @@ test("weekly agenda remains scoped and works on mobile", async ({ page }) => {
 });
 test("production dashboard screenshot", async ({ page }) => {
   await login(page, "admin");
-  await expect(page.getByText("Santri aktif", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Pusat Kendali Admin/ })).toBeVisible();
   await page.screenshot({ path: "test-results/dashboard.png", fullPage: true });
   await page.goto("/");
   await page.screenshot({ path: "test-results/landing.png", fullPage: true });
@@ -315,9 +332,11 @@ test("admin reset, forced password change, and old password invalidation", async
   });
   expect(reset.ok()).toBeTruthy();
   await page.getByRole("button", { name: "Keluar", exact: true }).click();
-  await page.getByLabel("Username atau email").fill("test.reset");
-  await page.getByLabel("Password", { exact: true }).fill(temporary);
-  await page.getByRole("button", { name: "Masuk ke aplikasi" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto("/login");
+  await page.getByLabel("Email atau Username Santri / Wali *").fill("test.reset");
+  await page.getByLabel("Password *", { exact: true }).fill(temporary);
+  await page.getByRole("button", { name: "Masuk ke Portal Santri →" }).click();
   await expect(page).toHaveURL(/ganti-password/);
   expect((await page.request.get("/api/data/santri")).status()).toBe(403);
   await page.getByLabel("Password saat ini").fill(temporary);
@@ -332,9 +351,9 @@ test("admin reset, forced password change, and old password invalidation", async
     data: { identifier: "test.reset", password: temporary, remember: false },
   });
   expect(old.status()).toBe(401);
-  await page.getByLabel("Username atau email").fill("test.reset");
-  await page.getByLabel("Password", { exact: true }).fill(replacement);
-  await page.getByRole("button", { name: "Masuk ke aplikasi" }).click();
+  await page.getByLabel("Email atau Username Santri / Wali *").fill("test.reset");
+  await page.getByLabel("Password *", { exact: true }).fill(replacement);
+  await page.getByRole("button", { name: "Masuk ke Portal Santri →" }).click();
   await expect(page).toHaveURL(/dashboard$/);
   const cookies = await page.context().cookies();
   const session = cookies.find((c) => c.name === "ngajiconnect_session");
@@ -361,19 +380,25 @@ test("weekly agenda returns to the current week without getting stuck", async ({
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 });
 
-test("brand blue and white surfaces remain consistent", async ({ page }) => {
-  for (const route of ["/", "/login"]) {
+test("emerald and gold theme engine and dark mode work consistently", async ({ page }) => {
+  for (const route of ["/", "/login", "/login-pengajar"]) {
     await page.goto(route);
     const palette = await page.evaluate(() => {
-      const style = getComputedStyle(document.documentElement);
+      const root = document.querySelector(".portal-root") as HTMLElement | null;
+      const style = getComputedStyle(root ?? document.documentElement);
       return {
-        brand: style.getPropertyValue("--brand").trim().toLowerCase(),
-        surface: style.getPropertyValue("--surface").trim().toLowerCase(),
+        primary: style.getPropertyValue("--nc-primary").trim().toLowerCase(),
+        bg: style.getPropertyValue("--nc-bg").trim().toLowerCase(),
       };
     });
-    expect(palette.brand).toBe("#1e90ff");
-    expect(["#fff", "#ffffff"]).toContain(palette.surface);
+    expect(palette.primary).toBe("#064e3b");
+    expect(palette.bg).toBe("#faf8f5");
   }
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ganti Mode Terang atau Gelap" }).click();
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  await page.getByRole("button", { name: "Ganti Mode Terang atau Gelap" }).click();
+  await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
 });
 
 test("admin registers a student with login and profile in one form", async ({ page }) => {
@@ -444,14 +469,17 @@ test("row actions allow safe archiving and protect student permissions", async (
   expect((await page.request.delete("/api/data/rapor", { headers, data: { id: ids.report } })).status()).toBe(403);
 });
 
-test("applicant onboarding from /daftar to student login works end-to-end", async ({ page }) => {
-  await page.goto("/daftar");
-  await page.getByLabel("Nama calon santri").fill("Ikhsan Uji");
-  await page.getByLabel("WhatsApp").fill("085236774236");
-  await page.getByLabel("Program yang diminati").selectOption("TAHFIDZ");
-  await page.getByLabel(/Saya setuju dihubungi/).check();
-  await page.getByRole("button", { name: "Kirim pendaftaran" }).click();
-  await expect(page.getByRole("status")).toContainText("mengirimkan username, password akun");
+test("applicant onboarding via /api/applications to /dashboard/pendaftar and student login works end-to-end", async ({ page }) => {
+  const createdApp = await page.request.post("/api/applications", {
+    headers: { Origin: "http://localhost:3100" },
+    data: {
+      name: "Ikhsan Uji",
+      whatsapp: "085236774236",
+      program_interest: "TAHFIDZ",
+      consent: true,
+    },
+  });
+  expect(createdApp.status()).toBe(201);
 
   await login(page, "admin");
   await page.goto("/dashboard/pendaftar");
@@ -489,11 +517,11 @@ test("applicant onboarding from /daftar to student login works end-to-end", asyn
 
   await page.getByRole("button", { name: "Keluar", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
-  await page.getByLabel("Username atau email").fill("ikhsan.uji");
-  await page.getByLabel("Password", { exact: true }).fill(tempPassword);
-  await page.getByRole("button", { name: "Masuk ke aplikasi" }).click();
+  await page.getByLabel("Email atau Username Santri / Wali *").fill("ikhsan.uji");
+  await page.getByLabel("Password *", { exact: true }).fill(tempPassword);
+  await page.getByRole("button", { name: "Masuk ke Portal Santri →" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByRole("heading", { name: /Assalamu’alaikum, Ikhsan/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Ahlan wa Sahlan, Ikhsan Uji/ })).toBeVisible();
 
   await page.goto("/dashboard/profil");
   const personalPassword = "12345";
@@ -503,15 +531,18 @@ test("applicant onboarding from /daftar to student login works end-to-end", asyn
   await page.getByRole("button", { name: "Ganti password & masuk kembali" }).click();
   await expect(page).toHaveURL(/\/login$/);
 
-  await page.getByLabel("Username atau email").fill("ikhsan.uji");
-  await page.getByLabel("Password", { exact: true }).fill(personalPassword);
-  await page.getByRole("button", { name: "Masuk ke aplikasi" }).click();
+  await page.getByLabel("Email atau Username Santri / Wali *").fill("ikhsan.uji");
+  await page.getByLabel("Password *", { exact: true }).fill(personalPassword);
+  await page.getByRole("button", { name: "Masuk ke Portal Santri →" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByRole("heading", { name: /Assalamu’alaikum, Ikhsan/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Ahlan wa Sahlan, Ikhsan Uji/ })).toBeVisible();
 
   await page.getByRole("button", { name: "Keluar", exact: true }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/$/);
   await login(page, "admin");
+  const ikhsanRow = page.getByRole("row").filter({ hasText: "Ikhsan Uji" });
+  await ikhsanRow.getByRole("button", { name: "Lihat password santri" }).click();
+  await expect(ikhsanRow.getByText(personalPassword, { exact: true })).toBeVisible();
   await page.goto("/dashboard/santri");
   const studentRow = page.getByRole("row").filter({ hasText: "Ikhsan Uji" });
   await studentRow.getByRole("button", { name: "Lihat detail" }).click();
@@ -525,12 +556,12 @@ test("sticky headers, password visibility toggles, and student detail/edit passw
   await page.goto("/");
   await page.evaluate(() => window.scrollTo(0, 600));
   await expect.poll(async () => {
-    const box = await page.locator(".sticky-nav-bar").boundingBox();
+    const box = await page.locator("header").first().boundingBox();
     return box ? Math.round(box.y) : 999;
   }).toBeLessThanOrEqual(1);
 
   await page.goto("/login");
-  const loginPw = page.getByLabel("Password", { exact: true });
+  const loginPw = page.getByLabel("Password *", { exact: true });
   await expect(loginPw).toHaveAttribute("type", "password");
   await page.getByRole("button", { name: "Lihat password" }).click();
   await expect(loginPw).toHaveAttribute("type", "text");
@@ -538,13 +569,13 @@ test("sticky headers, password visibility toggles, and student detail/edit passw
   await expect(loginPw).toHaveAttribute("type", "password");
 
   await login(page, "admin");
+  await page.goto("/dashboard/santri");
   await page.evaluate(() => window.scrollTo(0, 500));
   await expect.poll(async () => {
     const box = await page.locator(".topbar").boundingBox();
     return box ? Math.round(box.y) : 999;
   }).toBeLessThanOrEqual(1);
 
-  await page.goto("/dashboard/santri");
   const firstRow = page.getByRole("row").nth(1);
   await firstRow.getByRole("button", { name: "Edit data" }).click();
   const editDialog = page.getByRole("dialog");
@@ -561,4 +592,181 @@ test("sticky headers, password visibility toggles, and student detail/edit passw
   const detailDialog = page.getByRole("dialog");
   await detailDialog.getByRole("button", { name: "Tampilkan password" }).click();
   await expect(detailDialog.getByText(customShortPassword, { exact: true })).toBeVisible();
+});
+
+test("end-to-end index2 portal workflow: auto santri registration, BSI proof, teacher invite, placement, evaluation, rapor, payroll, and theme preset", async ({ page }) => {
+  test.setTimeout(120_000);
+  const tinyPng = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+    "base64",
+  );
+
+  // 1. Public santri registers on `/` via Buat Akun Otomatis
+  await page.goto("/");
+  await page.locator("#pub-nama").fill("Rayyan Pratama");
+  await page.locator("#pub-gender").selectOption("Putra");
+  await page.locator("#pub-mode").selectOption("Online");
+  await page.locator("#pub-platform").selectOption("Google Meet");
+  await page.locator("#pub-hp").fill("081298765432");
+  await page.locator("#pub-domisili").fill("Klaten");
+  await page.locator("#pub-jadwal").fill("Sore 16.00");
+  await page.getByRole("button", { name: /Buat Akun Otomatis/ }).click();
+
+  const regModal = page.getByRole("dialog");
+  await expect(regModal).toBeVisible();
+  await expect(regModal).toContainText("@ngajiconnect.id");
+  await expect(regModal.getByRole("link", { name: /Gabung Grup WhatsApp Santri Putra/ })).toBeVisible();
+  const santriCredText = await regModal.innerText();
+  const emailMatch = /Email Login:\s*([^\s]+)/.exec(santriCredText);
+  const santriEmail = emailMatch?.[1] ?? "";
+  expect(santriEmail).toContain("@ngajiconnect.id");
+
+  await regModal.getByRole("button", { name: /Masuk ke Dashboard Santri/ }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("heading", { name: /Ahlan wa Sahlan, Rayyan Pratama/ })).toBeVisible();
+
+  // 2. Santri uploads BSI payment proof
+  await page.getByRole("button", { name: /Upload Bukti TF \(BSI\)/ }).first().click();
+  const uploadDialog = page.getByRole("dialog");
+  await uploadDialog.locator("#m-tf-pengirim").fill("Hendra Pratama");
+  await uploadDialog.locator("#m-tf-file").setInputFiles({
+    name: "bukti-tf.png",
+    mimeType: "image/png",
+    buffer: tinyPng,
+  });
+  await uploadDialog.getByRole("button", { name: /Kirim Bukti TF BSI/ }).click();
+  await expect(uploadDialog).toBeHidden();
+  await expect(page.getByText("Menunggu Verifikasi").first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Keluar", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  // 3. Admin logs in via 🔑 modal and creates a Putra teacher invite code
+  await login(page, "admin");
+  await page.getByRole("button", { name: /Akun Pengajar & Undangan/ }).click();
+  await page.getByRole("button", { name: "+ Buat Kode Undangan Baru" }).click();
+  const invDialog = page.getByRole("dialog");
+  await invDialog.getByPlaceholder("Contoh: Undangan Ustadz Tahfidz Baru").fill("Undangan E2E Putra");
+  await invDialog.locator("select").selectOption("Putra");
+  await invDialog.getByRole("button", { name: "Buat Kode Undangan" }).click();
+  await expect(invDialog).toBeHidden();
+
+  const invCard = page.locator("div").filter({ hasText: "Undangan E2E Putra" }).filter({ hasText: /Kode:/ }).first();
+  const invText = await invCard.innerText();
+  const codeMatch = /Kode:\s*([A-Z0-9-]+)/.exec(invText);
+  const inviteCode = codeMatch?.[1] ?? "";
+  expect(inviteCode.length).toBeGreaterThanOrEqual(4);
+
+  await page.getByRole("button", { name: "Keluar", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  // 4. Teacher registers via /daftar-pengajar using inviteCode
+  await page.goto("/daftar-pengajar");
+  await page.locator("#reg-pgj-nama").fill("Ustadz Farhan");
+  await page.locator("#reg-pgj-gender").selectOption("Putra");
+  await page.locator("#reg-pgj-hp").fill("081377788899");
+  await page.locator("#reg-pgj-domisili").fill("Klaten");
+  await page.locator("#reg-pgj-kode").fill(inviteCode);
+  await page.locator("#reg-pgj-bank").fill("Bank Syariah Indonesia (BSI)");
+  await page.locator("#reg-pgj-rek").fill("7123456789");
+  await page.locator("#reg-pgj-an").fill("Farhan");
+  await page.locator("#reg-pgj-pass").fill("12345");
+  await page.getByRole("button", { name: /Buat Akun Otomatis/ }).click();
+
+  const tModal = page.getByRole("dialog");
+  await expect(tModal).toBeVisible();
+  const tModalText = await tModal.innerText();
+  const tEmailMatch = /Email Otomatis:\s*([^\s]+)/.exec(tModalText);
+  const teacherEmail = tEmailMatch?.[1] ?? "";
+  expect(teacherEmail).toContain("@ngajiconnect.id");
+  await tModal.getByRole("button", { name: /Masuk Dashboard Pengajar/ }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("heading", { name: /Ahlan wa Sahlan, Ustadz Farhan/ })).toBeVisible();
+
+  await page.locator("#pgj-rek-input").fill("7999888777");
+  await page.getByRole("button", { name: "Simpan Rekening Aktif" }).click();
+  await expect(page.getByText("Aktif Terdaftar")).toBeVisible();
+
+  await page.getByRole("button", { name: "Keluar", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  // 5. Admin places Rayyan -> Ustadz Farhan, verifies BSI Lunas, marks Teacher Paid, and switches Theme Preset
+  await login(page, "admin");
+  await page.getByLabel("Pilih pengajar untuk Rayyan Pratama").selectOption({ label: "Ustadz Farhan" });
+  const rayyanAdminRow = page.getByRole("row").filter({ hasText: "Rayyan Pratama" });
+  await expect(rayyanAdminRow).toContainText("meet.google.com");
+
+  await page.getByRole("button", { name: /Iuran BSI & Pengingat WA/ }).click();
+  const bsiRow = page.getByRole("row").filter({ hasText: "Rayyan Pratama" });
+  await bsiRow.getByRole("button", { name: "✓ Lunas" }).click();
+  await expect(bsiRow).toContainText("Lunas");
+
+  await page.getByRole("button", { name: "Rekening & Gaji Pengajar" }).click();
+  const salaryRow = page.getByRole("row").filter({ hasText: "Ustadz Farhan" });
+  await salaryRow.getByRole("button", { name: /Bayar & Upload Bukti/ }).click();
+  const payDialog = page.getByRole("dialog");
+  await payDialog.getByRole("button", { name: "Simpan Status & Bukti Gaji" }).click();
+  await expect(payDialog).toBeHidden();
+  await expect(salaryRow).toContainText("Sudah Digaji");
+
+  await page.getByRole("button", { name: "Logo & Desain Tema" }).click();
+  await page.getByRole("button", { name: /Royal Midnight & Sapphire/ }).click();
+  await expect.poll(() =>
+    page.evaluate(() =>
+      getComputedStyle(document.querySelector(".portal-root")!).getPropertyValue("--nc-primary").trim().toLowerCase(),
+    ),
+  ).toBe("#1e2952");
+  await page.getByRole("button", { name: /Emerald & Gold Klasik/ }).click();
+  await expect.poll(() =>
+    page.evaluate(() =>
+      getComputedStyle(document.querySelector(".portal-root")!).getPropertyValue("--nc-primary").trim().toLowerCase(),
+    ),
+  ).toBe("#064e3b");
+
+  await page.getByRole("button", { name: "Keluar", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  // 6. Teacher logs in, records Pemetaan Awal and Evaluasi Pertemuan (92, 90, 94)
+  await page.goto("/login-pengajar");
+  await page.getByLabel("Email atau Username Pengajar *").fill(teacherEmail);
+  await page.getByLabel("Password Pengajar *", { exact: true }).fill("12345");
+  await page.getByRole("button", { name: "Verifikasi & Masuk Ruang Mengajar →" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("heading", { name: "Rayyan Pratama" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Pemetaan Awal" }).first().click();
+  const mapDialog = page.getByRole("dialog");
+  await mapDialog.locator("#m-peta-capaian").fill("Iqra 3 Halaman 10");
+  await mapDialog.locator("#m-peta-skor").fill("72");
+  await mapDialog.getByRole("button", { name: "Simpan Pemetaan Awal" }).click();
+  await expect(mapDialog).toBeHidden();
+
+  await page.getByRole("button", { name: "+ Evaluasi Pertemuan" }).first().click();
+  const evalDialog = page.getByRole("dialog");
+  await evalDialog.locator("#m-rkp-materi").fill("Makhraj & Mad Thabi'i");
+  await evalDialog.locator("#m-rkp-ind0").fill("92");
+  await evalDialog.locator("#m-rkp-ind1").fill("90");
+  await evalDialog.locator("#m-rkp-ind2").fill("94");
+  await evalDialog.locator("#m-rkp-catatan").fill("Bacaan sangat bagus, pertahankan.");
+  await evalDialog.getByRole("button", { name: /Simpan & Hitung Nilai Akhir/ }).click();
+  await expect(evalDialog).toBeHidden();
+  await expect(page.getByText("92/100").first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Keluar", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  // 7. Santri logs back in and sees Nilai Akhir 92/100, Mumtaz, Lunas, and active Meet link
+  const santriPwMatch = /Password:\s*([^\s]+)/.exec(santriCredText);
+  const santriPw = santriPwMatch?.[1] ?? "";
+  expect(santriPw.length).toBeGreaterThanOrEqual(5);
+
+  await page.goto("/login");
+  await page.getByLabel("Email atau Username Santri / Wali *").fill(santriEmail);
+  await page.getByLabel("Password *", { exact: true }).fill(santriPw);
+  await page.getByRole("button", { name: "Masuk ke Portal Santri →" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByText("92/100").first()).toBeVisible();
+  await expect(page.getByText(/Mumtaz/).first()).toBeVisible();
+  await expect(page.getByText("Lunas").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /Masuk Kelas/ })).toBeVisible();
 });

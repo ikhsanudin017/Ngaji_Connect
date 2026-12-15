@@ -1,5 +1,12 @@
 import { requireActor } from "@/lib/auth";
-import { Dashboard } from "@/components/dashboard";
+import { PortalDashboard } from "@/components/portal/portal-dashboard";
+import type { PortalDashboardPayload } from "@/components/portal/portal-helpers";
+import { getPortalDashboardData } from "@/services/portal";
+
+export const dynamic = "force-dynamic";
+
 export default async function DashboardPage() {
-  return <Dashboard actor={await requireActor()} />;
+  const actor = await requireActor();
+  const initialData = (await getPortalDashboardData(actor)) as PortalDashboardPayload;
+  return <PortalDashboard actor={actor} initialData={initialData} />;
 }

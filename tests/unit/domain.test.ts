@@ -13,6 +13,16 @@ import {
 import { verifyWebhook } from "../../src/services/notifications";
 import { encryptPassword, decryptPassword } from "../../src/lib/auth";
 import { buildAccountShareMessage } from "../../src/lib/welcome-draft";
+import {
+  buildAutoIdentity,
+  buildGroupBsiReminderMessage,
+  buildPersonalBsiReminderMessage,
+  computeAutomatedEvaluation,
+  generateAutoPassword,
+  getPredikatFromScore,
+  toDbGender,
+  toUiGender,
+} from "../../src/lib/portal";
 describe("kalender aktual dan WIB", () => {
   it("menormalkan timestamp PostgreSQL menjadi waktu ISO", () => {
     expect(parseDate("2026-12-14 14:00:00+07").toISOString()).toBe(
@@ -113,5 +123,85 @@ describe("validasi dan export", () => {
     expect(wa).toContain("okeey");
     expect(wa).toContain("12345");
     expect(wa).toContain("Wassalamu’alaikum Warahmatullahi Wabarakatuh");
+  });
+  it("menghitung rapor otomatis 3 indikator, predikat, identitas otomatis, gender, dan WA BSI", () => {
+    expect(getPredikatFromScore(94).label).toContain("Mumtaz");
+    expect(getPredikatFromScore(84).label).toContain("Jayyid Jiddan");
+    expect(getPredikatFromScore(74).label).toContain("Jayyid");
+    expect(getPredikatFromScore(60).label).toContain("Maqbul");
+
+    const autoEval = computeAutomatedEvaluation({
+      sessions: [
+        {
+          id: "1",
+          studentId: "s1",
+          teacherId: "t1",
+          sessionDate: "2026-12-03",
+          material: "An-Naba 1-20",
+          attendance: "Hadir",
+          indicatorScores: [85, 84, 88],
+          averageScore: 86,
+          notes: "Bagus",
+        },
+        {
+          id: "2",
+          studentId: "s1",
+          teacherId: "t1",
+          sessionDate: "2026-12-10",
+          material: "An-Naba 21-40",
+          attendance: "Hadir",
+          indicatorScores: [95, 92, 96],
+          averageScore: 94,
+          notes: "Mumtaz",
+        },
+      ],
+      initialAchievement: "Juz 30",
+      initialScore: 72,
+      indicators: ["Setoran", "Tajwid", "Target"],
+    });
+    expect(autoEval.hasSessions).toBe(true);
+    expect(autoEval.totalSesi).toBe(2);
+    expect(autoEval.totalHadir).toBe(2);
+    expect(autoEval.rataIndikator).toEqual([90, 88, 92]);
+    expect(autoEval.skorAkhir).toBe(90);
+    expect(autoEval.predikat.label).toContain("Mumtaz");
+
+    const id1 = buildAutoIdentity("Muhammad Rayyan", "ngajiconnect.id", [
+      "muhammad.rayyan",
+    ]);
+    expect(id1.username).toBe("muhammad.rayyan2");
+    expect(id1.email).toBe("muhammad.rayyan2@ngajiconnect.id");
+    expect(generateAutoPassword("Rayyan").length).toBeGreaterThanOrEqual(5);
+
+    expect(toDbGender("Putra")).toBe("LAKI_LAKI");
+    expect(toDbGender("Putri")).toBe("PEREMPUAN");
+    expect(toUiGender("LAKI_LAKI")).toBe("Putra");
+    expect(toUiGender("PEREMPUAN")).toBe("Putri");
+
+    const bsi = {
+      bankName: "Bank Syariah Indonesia (BSI)",
+      bankCode: "451",
+      accountNumber: "7189452018",
+      accountHolder: "Yayasan Ngaji Connect Indonesia",
+    };
+    const pMsg = buildPersonalBsiReminderMessage({
+      brandName: "Ngaji Connect",
+      studentName: "Ahmad",
+      programName: "Tahfidz Qur’an",
+      mode: "Online",
+      periodLabel: "Desember 2026",
+      amount: 200000,
+      statusLabel: "Belum Bayar",
+      bsi,
+    });
+    expect(pMsg).toContain("7189452018");
+    const gMsg = buildGroupBsiReminderMessage({
+      brandName: "Ngaji Connect",
+      genderLabel: "Putra",
+      periodLabel: "Desember 2026",
+      unpaidItems: [{ studentName: "Ahmad", amount: 200000, statusLabel: "Belum Bayar" }],
+      bsi,
+    });
+    expect(gMsg).toContain("Grup Santri Putra");
   });
 });

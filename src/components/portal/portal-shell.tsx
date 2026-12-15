@@ -1,0 +1,535 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { toast } from "sonner";
+import type { Actor } from "@/lib/domain";
+import {
+  getThemeCssVariables,
+  LOGO_PRESETS,
+  normalizeWaDigits,
+  type PortalOrgSettings,
+} from "@/lib/portal";
+import { api } from "@/lib/client";
+import { PasswordInput } from "../ui/password-input";
+import { PortalModal } from "./portal-modal";
+
+const SCHEME_KEY = "ngaji_connect_color_scheme";
+
+function subscribeScheme(onStoreChange: () => void) {
+  window.addEventListener("nc-scheme-change", onStoreChange);
+  window.addEventListener("storage", onStoreChange);
+  return () => {
+    window.removeEventListener("nc-scheme-change", onStoreChange);
+    window.removeEventListener("storage", onStoreChange);
+  };
+}
+
+function getSchemeSnapshot() {
+  try {
+    const saved = localStorage.getItem(SCHEME_KEY);
+    return (
+      saved === "dark" ||
+      (!saved && Boolean(window.matchMedia?.("(prefers-color-scheme: dark)").matches))
+    );
+  } catch {
+    return false;
+  }
+}
+
+function getSchemeServerSnapshot() {
+  return false;
+}
+
+export function PortalShell({
+  settings,
+  actor,
+  children,
+}: {
+  settings: PortalOrgSettings;
+  actor: Actor | null;
+  children: ReactNode;
+}) {
+  const router = useRouter();
+  const dark = useSyncExternalStore(subscribeScheme, getSchemeSnapshot, getSchemeServerSnapshot);
+  const [adminModalOpen, setAdminModalOpen] = useState(false);
+  const [adminIdentifier, setAdminIdentifier] = useState("");
+  const [adminPassword, setAdminPassword] = useState("");
+  const [adminError, setAdminError] = useState("");
+  const [adminBusy, setAdminBusy] = useState(false);
+
+  const [changePwOpen, setChangePwOpen] = useState(false);
+  const [oldPw, setOldPw] = useState("");
+  const [newPw, setNewPw] = useState("");
+  const [confirmPw, setConfirmPw] = useState("");
+  const [pwError, setPwError] = useState("");
+  const [pwBusy, setPwBusy] = useState(false);
+
+  // Sync dynamic CSS variables for selected theme onto both <html> and wrapper
+  useEffect(() => {
+    const vars = getThemeCssVariables(settings.themeId);
+    const rootStyle = document.documentElement.style;
+    for (const [key, value] of Object.entries(vars)) {
+      rootStyle.setProperty(key, value);
+    }
+  }, [settings.themeId]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", dark);
+  }, [dark]);
+
+  const toggleDarkMode = useCallback(() => {
+    const next = !dark;
+    try {
+      localStorage.setItem(SCHEME_KEY, next ? "dark" : "light");
+    } catch {
+      // ignore
+    }
+    document.documentElement.classList.toggle("dark", next);
+    window.dispatchEvent(new Event("nc-scheme-change"));
+    toast.success(next ? "Mode Gelap aktif" : "Mode Terang aktif");
+  }, [dark]);
+
+  const openAdminAccess = useCallback(() => {
+    if (actor && (actor.role === "SUPER_ADMIN" || actor.role === "BENDAHARA")) {
+      router.push("/dashboard");
+      return;
+    }
+    setAdminError("");
+    setAdminModalOpen(true);
+  }, [actor, router]);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.ctrlKey && e.altKey && (e.key === "a" || e.key === "A")) {
+        e.preventDefault();
+        openAdminAccess();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [openAdminAccess]);
+
+  async function handleAdminLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setAdminBusy(true);
+    setAdminError("");
+    try {
+      await api("/api/portal/login", "POST", {
+        identifier: adminIdentifier.trim(),
+        password: adminPassword,
+        portal: "admin",
+        remember: true,
+      });
+      setAdminModalOpen(false);
+      setAdminPassword("");
+      toast.success("Autentikasi Admin berhasil!");
+      window.location.assign("/dashboard");
+    } catch (err) {
+      setAdminError(err instanceof Error ? err.message : "Email/username atau password Admin tidak valid.");
+    } finally {
+      setAdminBusy(false);
+    }
+  }
+
+  async function handleLogout() {
+    try {
+      await api("/api/auth/logout", "POST", {});
+    } catch {
+      // ignore
+    }
+    toast.success("Sesi ditutup. Anda telah keluar dari portal.");
+    window.location.assign("/");
+  }
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setPwError("");
+    if (newPw !== confirmPw) {
+      setPwError("Konfirmasi password baru tidak cocok.");
+      return;
+    }
+    setPwBusy(true);
+    try {
+      await api("/api/auth/password", "POST", {
+        old_password: oldPw,
+        new_password: newPw,
+      });
+      toast.success("Password berhasil diperbarui. Silakan masuk kembali.");
+      setChangePwOpen(false);
+      setOldPw("");
+      setNewPw("");
+      setConfirmPw("");
+      window.location.assign(actor?.role === "PENGAJAR" ? "/login-pengajar" : "/login");
+    } catch (err) {
+      setPwError(err instanceof Error ? err.message : "Gagal mengganti password.");
+    } finally {
+      setPwBusy(false);
+    }
+  }
+
+  const brand = settings.name || "Ngaji Connect";
+  const tagline = settings.tagline || "Privat Online & Offline • Terukur & Amanah";
+  const logoCfg = settings.logoConfig;
+  const logoPreset =
+    LOGO_PRESETS[(logoCfg.presetId as keyof typeof LOGO_PRESETS) || "nun_emerald"] ??
+    LOGO_PRESETS.nun_emerald;
+
+  const roleBadge = !actor
+    ? "Portal Publik"
+    : actor.role === "SUPER_ADMIN" || actor.role === "BENDAHARA"
+      ? "Ruang Kendali Admin"
+      : actor.role === "PENGAJAR"
+        ? "Ruang Pengajar"
+        : "Portal Santri";
+
+  const waDigits = normalizeWaDigits(settings.whatsapp) || "6285236774235";
+  const themeVars = getThemeCssVariables(settings.themeId);
+
+  return (
+    <div
+      className="portal-root font-sans antialiased min-h-screen flex flex-col"
+      style={themeVars as React.CSSProperties}
+    >
+      <a className="skip-link" href="#content">
+        Lewati ke konten
+      </a>
+
+      {/* Sticky Global Header */}
+      <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-stone-200/80 dark:border-slate-800 shadow-2xs no-print">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between min-h-[68px] sm:min-h-[80px] gap-2 py-2">
+            <Link
+              href="/"
+              className="flex items-center gap-2.5 sm:gap-3 min-w-0 group"
+              title="Kembali ke Beranda"
+            >
+              {logoCfg.showLogo !== false && (
+                logoCfg.mode === "custom" && logoCfg.customDataUrl ? (
+                  <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-white dark:bg-slate-800 flex items-center justify-center shadow-md border border-stone-200 dark:border-slate-700 shrink-0 overflow-hidden p-1 transition group-hover:scale-105">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={logoCfg.customDataUrl}
+                      alt={`Logo ${brand}`}
+                      className="w-full h-full object-contain rounded-xl"
+                    />
+                  </div>
+                ) : (
+                  <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl theme-primary-bg flex items-center justify-center text-amber-200 shadow-md border border-black/15 shrink-0 overflow-hidden transition group-hover:scale-105">
+                    <span
+                      className={
+                        logoPreset.isArabic
+                          ? "font-arabic text-2xl leading-none pt-1"
+                          : "font-heading font-extrabold text-sm tracking-tight leading-none"
+                      }
+                    >
+                      {logoPreset.glyph}
+                    </span>
+                  </div>
+                )
+              )}
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="font-heading font-extrabold text-base sm:text-xl theme-primary-text tracking-tight leading-none truncate">
+                    {brand}
+                  </span>
+                  <span
+                    className={
+                      actor
+                        ? "hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-goldSoft dark:bg-amber-950 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 shrink-0"
+                        : "hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold theme-soft-badge border shrink-0"
+                    }
+                  >
+                    {roleBadge}
+                  </span>
+                </div>
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block mt-0.5 truncate max-w-[170px] sm:max-w-xs">
+                  {tagline}
+                </span>
+              </div>
+            </Link>
+
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={toggleDarkMode}
+                aria-label="Ganti Mode Terang atau Gelap"
+                title="Ganti Mode Terang / Gelap"
+                className="min-w-[42px] min-h-[42px] p-2 rounded-xl bg-stone-100 hover:bg-stone-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-amber-300 border border-stone-200 dark:border-slate-700 transition flex items-center justify-center"
+              >
+                <span className="text-sm leading-none" aria-hidden="true">
+                  {dark ? "☀️" : "🌙"}
+                </span>
+              </button>
+
+              {!actor ? (
+                <>
+                  <Link
+                    href="/login-pengajar"
+                    className="inline-flex items-center justify-center min-h-[42px] bg-goldSoft hover:bg-amber-100 dark:bg-amber-950/70 dark:hover:bg-amber-900/70 text-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-xs sm:text-sm font-bold px-2.5 sm:px-4 py-2 rounded-xl transition"
+                  >
+                    Portal Pengajar
+                  </Link>
+                  <Link
+                    href="/login"
+                    className="inline-flex items-center justify-center min-h-[42px] theme-primary-bg hover:opacity-95 text-white text-xs sm:text-sm font-bold px-2.5 sm:px-4 py-2 rounded-xl shadow-sm transition"
+                  >
+                    Portal Santri
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link
+                    href="/"
+                    className="hidden md:inline-flex items-center min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800 transition"
+                  >
+                    Beranda
+                  </Link>
+                  <Link
+                    href="/dashboard"
+                    className="inline-flex items-center min-h-[42px] theme-soft-badge hover:opacity-90 text-xs sm:text-sm font-bold px-3 py-2 rounded-xl border transition"
+                  >
+                    Dashboard Saya
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPwError("");
+                      setChangePwOpen(true);
+                    }}
+                    className="hidden sm:inline-flex items-center min-h-[42px] px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-stone-200 dark:border-slate-700 transition"
+                  >
+                    Ganti Password
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="inline-flex items-center min-h-[42px] bg-rose-50 hover:bg-rose-600 dark:bg-rose-950/60 dark:hover:bg-rose-700 text-rose-700 dark:text-rose-200 hover:text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-800 transition"
+                  >
+                    Keluar
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main id="content" className="flex-1">
+        {children}
+      </main>
+
+      {/* Bismillah Footer + Discreet Admin Key Trigger */}
+      <footer className="theme-primary-bg text-emerald-100 py-7 mt-auto border-t border-black/15 no-print">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+          <div className="flex items-center gap-3">
+            <span className="font-arabic text-xl text-amber-300" lang="ar" dir="rtl">
+              بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيم
+            </span>
+            <span className="text-white/40">|</span>
+            <span className="font-heading font-bold text-white text-sm">{brand}</span>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <button
+              type="button"
+              onClick={toggleDarkMode}
+              className="text-amber-200 hover:text-white font-semibold transition"
+            >
+              Mode Gelap / Terang
+            </button>
+            <a
+              href={`https://wa.me/${waDigits}`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-amber-300 hover:text-amber-200 underline font-medium transition"
+            >
+              Hubungi Pengelola
+            </a>
+            {actor && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPwError("");
+                  setChangePwOpen(true);
+                }}
+                className="sm:hidden text-amber-200 hover:text-white font-semibold transition"
+              >
+                Ganti Password
+              </button>
+            )}
+            <span className="text-white/80 select-none">
+              &copy; {new Date().getFullYear()} {brand}
+            </span>
+            <button
+              type="button"
+              id="discreet-admin-key-btn"
+              onClick={openAdminAccess}
+              title="Akses Admin (atau tekan Ctrl + Alt + A)"
+              aria-label="Akses Admin"
+              className="opacity-55 hover:opacity-100 focus:opacity-100 text-amber-200 hover:text-white px-2 py-1 rounded-md transition text-xs leading-none select-none min-w-[36px] min-h-[36px]"
+            >
+              🔑
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      {/* Admin Login Modal */}
+      <PortalModal
+        open={adminModalOpen}
+        onOpenChange={setAdminModalOpen}
+        title="Autentikasi Khusus Admin & Bendahara"
+      >
+        <form onSubmit={handleAdminLogin} className="space-y-4 text-sm">
+          <div className="p-3.5 rounded-2xl bg-slate-900 text-amber-300 text-xs flex items-center justify-between gap-2">
+            <span>Akses Terbatas • Khusus Admin & Bendahara</span>
+            <span className="opacity-80">Ctrl + Alt + A</span>
+          </div>
+          <div>
+            <label
+              htmlFor="adm-modal-identifier"
+              className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5"
+            >
+              Username atau Email Admin *
+            </label>
+            <input
+              id="adm-modal-identifier"
+              type="text"
+              required
+              autoComplete="username"
+              value={adminIdentifier}
+              onChange={(e) => setAdminIdentifier(e.target.value)}
+              placeholder="Contoh: admin atau email admin"
+              className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm focus:outline-none"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="adm-modal-pass"
+              className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5"
+            >
+              Password Admin *
+            </label>
+            <PasswordInput
+              id="adm-modal-pass"
+              required
+              autoComplete="current-password"
+              value={adminPassword}
+              onChange={(e) => setAdminPassword(e.target.value)}
+              placeholder="Masukkan password admin"
+              className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm focus:outline-none"
+            />
+          </div>
+          {adminError && (
+            <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+              {adminError}
+            </p>
+          )}
+          <div className="pt-2 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setAdminModalOpen(false)}
+              className="px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-slate-800 text-xs font-semibold"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={adminBusy}
+              className="px-6 py-2.5 rounded-xl theme-primary-bg hover:opacity-95 text-white font-heading font-bold text-xs sm:text-sm shadow-sm disabled:opacity-60"
+            >
+              {adminBusy ? "Memeriksa…" : "Masuk Dashboard Admin →"}
+            </button>
+          </div>
+        </form>
+      </PortalModal>
+
+      {/* Voluntary Change Password Modal (Min 5 chars, synced to Admin) */}
+      <PortalModal
+        open={changePwOpen}
+        onOpenChange={setChangePwOpen}
+        title="Ubah Password Akun"
+      >
+        <form onSubmit={handleChangePassword} className="space-y-4 text-sm">
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            Gunakan password minimal <strong>5 karakter</strong> (maksimal 72 karakter). Setelah password diganti, semua sesi login akan disegarkan.
+          </p>
+          <div>
+            <label
+              htmlFor="portal-old-pw"
+              className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5"
+            >
+              Password Saat Ini *
+            </label>
+            <PasswordInput
+              id="portal-old-pw"
+              required
+              autoComplete="current-password"
+              value={oldPw}
+              onChange={(e) => setOldPw(e.target.value)}
+              className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="portal-new-pw"
+              className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5"
+            >
+              Password Baru (Min. 5 karakter) *
+            </label>
+            <PasswordInput
+              id="portal-new-pw"
+              required
+              minLength={5}
+              maxLength={72}
+              autoComplete="new-password"
+              value={newPw}
+              onChange={(e) => setNewPw(e.target.value)}
+              className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="portal-confirm-pw"
+              className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5"
+            >
+              Ulangi Password Baru *
+            </label>
+            <PasswordInput
+              id="portal-confirm-pw"
+              required
+              minLength={5}
+              maxLength={72}
+              autoComplete="new-password"
+              value={confirmPw}
+              onChange={(e) => setConfirmPw(e.target.value)}
+              className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
+            />
+          </div>
+          {pwError && (
+            <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+              {pwError}
+            </p>
+          )}
+          <div className="pt-2 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setChangePwOpen(false)}
+              className="px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-slate-800 text-xs font-semibold"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={pwBusy}
+              className="px-5 py-2.5 rounded-xl theme-primary-bg text-white font-heading font-bold text-xs sm:text-sm"
+            >
+              {pwBusy ? "Menyimpan…" : "Simpan Password Baru"}
+            </button>
+          </div>
+        </form>
+      </PortalModal>
+    </div>
+  );
+}
