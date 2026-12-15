@@ -100,7 +100,7 @@ for (const [name, deviceName] of [["Android", "Pixel 7"], ["iPhone", "iPhone 13"
       await context.clearCookies();
 
       await login(page, "admin", name === "iPhone");
-      await expect(page.getByRole("heading", { name: /Pusat Kendali Admin/ })).toBeVisible();
+      await expect(page.getByRole("heading", { name: /Operasional lembaga/ })).toBeVisible();
       await page.goto("/dashboard/jadwal");
       await expect(page.locator(".bottom-nav a")).toHaveCount(4);
       await page.getByRole("button", { name: "Buka menu" }).tap();

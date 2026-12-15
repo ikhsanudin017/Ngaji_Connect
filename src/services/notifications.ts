@@ -5,6 +5,7 @@ import { type Actor, jakartaDate } from "@/lib/domain";
 import { fail } from "@/lib/errors";
 import { audit } from "@/lib/auth";
 import { requireStudent } from "@/lib/access";
+import { normalizeWaDigits } from "@/lib/portal";
 
 export function whatsappConfigured() {
   return (
@@ -17,6 +18,189 @@ export function whatsappConfigured() {
     ].every((k) => Boolean(process.env[k]))
   );
 }
+
+export function waGatewayConfigured() {
+  return Boolean(
+    process.env.FONNTE_TOKEN?.trim() ||
+      process.env.WHATSAPP_GATEWAY_URL?.trim() ||
+      whatsappConfigured(),
+  );
+}
+
+export type DirectWaResult = {
+  sent: boolean;
+  provider: "FONNTE" | "GATEWAY" | "META_CLOUD" | "MANUAL";
+  messageId?: string;
+  error?: string;
+  waUrl: string;
+};
+
+export async function sendDirectWhatsAppText(
+  phone: string | null | undefined,
+  message: string,
+): Promise<DirectWaResult> {
+  const digits = normalizeWaDigits(phone ?? "");
+  const waUrl = digits
+    ? `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
+    : `https://wa.me/?text=${encodeURIComponent(message)}`;
+
+  if (!digits || digits.length < 9) {
+    return {
+      sent: false,
+      provider: "MANUAL",
+      error: "INVALID_PHONE",
+      waUrl,
+    };
+  }
+
+  // 1. Fonnte Gateway (paling praktis untuk nomor WA bisnis/pribadi Indonesia seperti +62 852-3677-4235)
+  const fonnteToken = process.env.FONNTE_TOKEN?.trim();
+  if (fonnteToken) {
+    try {
+      const response = await fetch("https://api.fonnte.com/send", {
+        method: "POST",
+        headers: {
+          Authorization: fonnteToken,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          target: digits,
+          message,
+          countryCode: "62",
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+      const json = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      if (response.ok && json.status !== false) {
+        const idRaw = Array.isArray(json.id) ? json.id[0] : json.id;
+        return {
+          sent: true,
+          provider: "FONNTE",
+          messageId: idRaw ? String(idRaw) : undefined,
+          waUrl,
+        };
+      }
+      return {
+        sent: false,
+        provider: "FONNTE",
+        error: String(json.reason ?? `FONNTE_HTTP_${response.status}`),
+        waUrl,
+      };
+    } catch {
+      return {
+        sent: false,
+        provider: "FONNTE",
+        error: "FONNTE_TIMEOUT_OR_NETWORK",
+        waUrl,
+      };
+    }
+  }
+
+  // 2. Generic Custom WA Gateway (Wablas / Starsender / WAHA / self-hosted)
+  const gatewayUrl = process.env.WHATSAPP_GATEWAY_URL?.trim();
+  if (gatewayUrl) {
+    try {
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      const gatewayToken = process.env.WHATSAPP_GATEWAY_TOKEN?.trim();
+      if (gatewayToken) {
+        headers.Authorization = gatewayToken;
+      }
+      const response = await fetch(gatewayUrl, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          target: digits,
+          phone: `+${digits}`,
+          message,
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+      const json = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      if (response.ok && json.status !== false) {
+        return {
+          sent: true,
+          provider: "GATEWAY",
+          messageId: json.id ? String(json.id) : undefined,
+          waUrl,
+        };
+      }
+      return {
+        sent: false,
+        provider: "GATEWAY",
+        error: `GATEWAY_HTTP_${response.status}`,
+        waUrl,
+      };
+    } catch {
+      return {
+        sent: false,
+        provider: "GATEWAY",
+        error: "GATEWAY_TIMEOUT_OR_NETWORK",
+        waUrl,
+      };
+    }
+  }
+
+  // 3. Meta WhatsApp Business Cloud API
+  if (whatsappConfigured()) {
+    const version = process.env.WHATSAPP_API_VERSION;
+    if (version && /^v\d+\.\d+$/.test(version)) {
+      try {
+        const response = await fetch(
+          `https://graph.facebook.com/${version}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${process.env.WHATSAPP_ACCESS_TOKEN}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              messaging_product: "whatsapp",
+              to: digits,
+              type: "text",
+              text: { preview_url: false, body: message },
+            }),
+            signal: AbortSignal.timeout(10000),
+          },
+        );
+        const json = (await response.json().catch(() => ({}))) as {
+          messages?: { id?: string }[];
+        };
+        const id = json.messages?.[0]?.id;
+        if (response.ok && typeof id === "string") {
+          return {
+            sent: true,
+            provider: "META_CLOUD",
+            messageId: id,
+            waUrl,
+          };
+        }
+        return {
+          sent: false,
+          provider: "META_CLOUD",
+          error: `META_HTTP_${response.status}`,
+          waUrl,
+        };
+      } catch {
+        return {
+          sent: false,
+          provider: "META_CLOUD",
+          error: "META_TIMEOUT_OR_NETWORK",
+          waUrl,
+        };
+      }
+    }
+  }
+
+  return {
+    sent: false,
+    provider: "MANUAL",
+    error: "GATEWAY_NOT_CONFIGURED",
+    waUrl,
+  };
+}
+
 export async function queueForStudent(
   db: Executor,
   student: string,

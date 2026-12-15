@@ -8,18 +8,25 @@ import {
   establishSession,
   hashPassword,
   rateLimit,
+  updateOwnAccount,
 } from "@/lib/auth";
 import { studentScope } from "@/lib/access";
 import { type Actor, jakartaDate, normalizePhone } from "@/lib/domain";
 import { fail } from "@/lib/errors";
 import {
   buildAutoIdentity,
+  buildPengajarRegistrationSummaryWaMessage,
+  buildRegistrationSummaryWaMessage,
+  buildScheduleReminderWaMessage,
   computeAutomatedEvaluation,
   currentJakartaPeriod,
+  currentJakartaWeekdayIso,
   DEFAULT_LOGO_CONFIG,
   DEFAULT_PORTAL_PROGRAMS,
   DEFAULT_WA_GROUPS,
+  extractTimeFromSchedule,
   formatPeriodLabel,
+  formatWeekdaysLabel,
   generateAutoPassword,
   generateOnlineClassLink,
   getBrandDomainSlug,
@@ -27,6 +34,8 @@ import {
   type LogoConfig,
   mapInvoiceStatusLabel,
   normalizeWaDigits,
+  parseWeekdaysFromText,
+  type PortalBankInfo,
   type PortalProgram,
   type PublicPortalData,
   type SessionEvaluationItem,
@@ -38,6 +47,20 @@ import {
   type WaGroupsConfig,
 } from "@/lib/portal";
 import { passwordSchema, uuid } from "@/lib/validation";
+import {
+  sendDirectWhatsAppText,
+  waGatewayConfigured,
+} from "@/services/notifications";
+
+const DEFAULT_AREA_OFFLINE =
+  "Yogyakarta & Sekitarnya, Kec. Gantiwarno, Klaten Kota, Prambanan & Sekitarnya";
+const DEFAULT_ADMIN_WA = "+6285236774235";
+
+const periodSchema = z.string().regex(/^\d{4}-\d{2}$/, "Format periode harus YYYY-MM");
+const scheduleTimeSchema = z
+  .string()
+  .trim()
+  .regex(/^([01]?\d|2[0-3]):[0-5]\d$/, "Format waktu harus HH:MM (contoh 16:00)");
 
 function parseJsonField<T>(value: unknown, fallback: T): T {
   if (!value) return fallback;
@@ -49,6 +72,27 @@ function parseJsonField<T>(value: unknown, fallback: T): T {
     }
   }
   return value as T;
+}
+
+function parseScheduleDays(raw: unknown, fallbackText?: string | null): number[] {
+  const arr = parseJsonField<unknown[]>(raw, []);
+  const clean = [
+    ...new Set(
+      arr
+        .map((n) => Number(n))
+        .filter((n) => Number.isInteger(n) && n >= 1 && n <= 7),
+    ),
+  ].sort((a, b) => a - b);
+  if (clean.length > 0) return clean;
+  return parseWeekdaysFromText(fallbackText);
+}
+
+function parseLearningMethods(raw: unknown): string[] {
+  const arr = parseJsonField<unknown[]>(raw, ["Online", "Offline"]);
+  const clean = arr
+    .map((m) => String(m ?? "").trim())
+    .filter((m) => m.length > 0);
+  return clean.length > 0 ? [...new Set(clean)] : ["Online", "Offline"];
 }
 
 function validateImageDataUrl(value: unknown, label = "Gambar") {
@@ -71,44 +115,51 @@ function isValidHttpUrl(value: string) {
 }
 
 export async function ensureFourPrograms(db: Executor = getDb()) {
-  const existing = (await db.execute(sql`select count(*)::int as n from programs where active=true`)).rows[0];
+  const existing = (
+    await db.execute(sql`select count(*)::int as n from programs`)
+  ).rows[0];
   if (Number(existing?.n ?? 0) > 0) return;
   for (const prog of DEFAULT_PORTAL_PROGRAMS) {
     await db.execute(
-      sql`insert into programs (name, kind, description, monthly_fee, indicators, sort_order, active)
-          values (${prog.name}, ${prog.kind}, ${prog.description}, ${prog.monthlyFee}, ${JSON.stringify(prog.indicators)}::jsonb, ${prog.sortOrder}, true)`,
+      sql`insert into programs (name, kind, description, monthly_fee, learning_methods, indicators, sort_order, active)
+          values (${prog.name}, ${prog.kind}, ${prog.description}, ${prog.monthlyFee}, ${JSON.stringify(prog.learningMethods)}::jsonb, ${JSON.stringify(prog.indicators)}::jsonb, ${prog.sortOrder}, true)`,
     );
   }
 }
 
 export async function getPublicPortalData(): Promise<PublicPortalData> {
+  const defaultBank: PortalBankInfo = {
+    bankName: "Bank Syariah Indonesia (BSI)",
+    bankCode: "451",
+    accountNumber: "7189452018",
+    accountHolder: "Yayasan Ngaji Connect Indonesia",
+    isPrimary: true,
+  };
+
   if (!process.env.DATABASE_URL) {
     return {
       configured: false,
       settings: {
         name: "NgajiConnect",
         tagline: "Privat Online & Offline • Terukur & Amanah",
-        whatsapp: "+6285236774235",
+        whatsapp: DEFAULT_ADMIN_WA,
         themeId: "emerald_gold",
         logoConfig: DEFAULT_LOGO_CONFIG,
-        areaOffline: "Kec. Gantiwarno, Klaten Kota, Prambanan & Sekitarnya",
+        areaOffline: DEFAULT_AREA_OFFLINE,
         honorPerSantriBulan: 120000,
         reminderDayStart: 1,
         waGroups: DEFAULT_WA_GROUPS,
       },
-      bsi: {
-        bankName: "Bank Syariah Indonesia (BSI)",
-        bankCode: "451",
-        accountNumber: "7189452018",
-        accountHolder: "Yayasan Ngaji Connect Indonesia",
-      },
+      bsi: defaultBank,
+      banks: [defaultBank],
       programs: DEFAULT_PORTAL_PROGRAMS.map((p, idx) => ({
         id: `prog-${idx + 1}`,
         name: p.name,
         kind: p.kind,
         description: p.description,
         monthlyFee: p.monthlyFee,
-        indicators: p.indicators,
+        learningMethods: [...p.learningMethods],
+        indicators: [...p.indicators],
         sortOrder: p.sortOrder,
       })),
     };
@@ -124,15 +175,21 @@ export async function getPublicPortalData(): Promise<PublicPortalData> {
     )
   ).rows[0];
 
-  const bsiRow = (
+  const bankRows = (
     await db.execute(
-      sql`select id,bank_name,bank_code,account_number,account_holder from bank_accounts where active=true order by is_primary desc, created_at asc limit 1`,
+      sql`select id,bank_name,bank_code,account_number,account_holder,is_primary
+          from bank_accounts
+          where active=true
+          order by is_primary desc, created_at asc`,
     )
-  ).rows[0];
+  ).rows;
 
   const programRows = (
     await db.execute(
-      sql`select id,name,kind,description,monthly_fee,indicators,sort_order from programs where active=true order by sort_order asc, created_at asc`,
+      sql`select id,name,kind,description,monthly_fee,learning_methods,indicators,sort_order
+          from programs
+          where active=true
+          order by sort_order asc, created_at asc`,
     )
   ).rows;
 
@@ -151,33 +208,33 @@ export async function getPublicPortalData(): Promise<PublicPortalData> {
     ...parseJsonField<Partial<WaGroupsConfig>>(orgRow?.wa_groups, {}),
   };
 
+  const banks: PortalBankInfo[] =
+    bankRows.length > 0
+      ? bankRows.map((b, idx) => ({
+          id: String(b.id),
+          bankName: String(b.bank_name),
+          bankCode: String(b.bank_code || "451"),
+          accountNumber: String(b.account_number),
+          accountHolder: String(b.account_holder),
+          isPrimary: Boolean(b.is_primary) || idx === 0,
+        }))
+      : [defaultBank];
+
   return {
     configured: Boolean(process.env.DATABASE_URL && process.env.AUTH_SECRET),
     settings: {
       name: String(orgRow?.name || "NgajiConnect"),
       tagline: String(orgRow?.tagline || "Privat Online & Offline • Terukur & Amanah"),
-      whatsapp: String(orgRow?.whatsapp || "+6285236774235"),
+      whatsapp: String(orgRow?.whatsapp || DEFAULT_ADMIN_WA),
       themeId,
       logoConfig: logoCfg,
-      areaOffline: String(orgRow?.area_offline || "Kec. Gantiwarno, Klaten Kota, Prambanan & Sekitarnya"),
+      areaOffline: String(orgRow?.area_offline || DEFAULT_AREA_OFFLINE),
       honorPerSantriBulan: Number(orgRow?.honor_per_santri_bulan ?? 120000),
       reminderDayStart: Number(orgRow?.reminder_day_start ?? 1),
       waGroups,
     },
-    bsi: bsiRow
-      ? {
-          id: String(bsiRow.id),
-          bankName: String(bsiRow.bank_name),
-          bankCode: String(bsiRow.bank_code || "451"),
-          accountNumber: String(bsiRow.account_number),
-          accountHolder: String(bsiRow.account_holder),
-        }
-      : {
-          bankName: "Bank Syariah Indonesia (BSI)",
-          bankCode: "451",
-          accountNumber: "7189452018",
-          accountHolder: "Yayasan Ngaji Connect Indonesia",
-        },
+    bsi: banks[0],
+    banks,
     programs: programRows.map((p, idx): PortalProgram => {
       const inds = parseJsonField<string[]>(p.indicators, []);
       return {
@@ -186,10 +243,11 @@ export async function getPublicPortalData(): Promise<PublicPortalData> {
         kind: String(p.kind),
         description: String(p.description ?? ""),
         monthlyFee: Number(p.monthly_fee ?? 150000),
+        learningMethods: parseLearningMethods(p.learning_methods),
         indicators:
           inds.length >= 3
             ? inds.slice(0, 3)
-            : DEFAULT_PORTAL_PROGRAMS[idx % DEFAULT_PORTAL_PROGRAMS.length].indicators,
+            : [...DEFAULT_PORTAL_PROGRAMS[idx % DEFAULT_PORTAL_PROGRAMS.length].indicators],
         sortOrder: Number(p.sort_order ?? idx + 1),
       };
     }),
@@ -199,12 +257,22 @@ export async function getPublicPortalData(): Promise<PublicPortalData> {
 const registerSantriSchema = z.object({
   name: z.string().trim().min(2, "Nama santri minimal 2 karakter").max(160),
   gender: z.enum(["Putra", "Putri", "LAKI_LAKI", "PEREMPUAN"]),
+  email: z
+    .string()
+    .trim()
+    .email("Format email pribadi tidak valid")
+    .max(254)
+    .optional()
+    .or(z.literal("")),
   ageCategory: z.string().trim().min(1).max(60).default("Anak / Pelajar"),
-  learningMode: z.enum(["Online", "Offline"]).default("Online"),
+  learningMode: z.string().trim().min(2).max(40).default("Online"),
   programId: z.string().trim().min(1),
   onlinePlatform: z.string().trim().max(40).optional().default("Google Meet"),
   whatsapp: z.string().trim().min(7, "Nomor WhatsApp aktif wajib diisi").max(25),
   domicile: z.string().trim().min(2, "Domisili wajib diisi").max(160),
+  meetingsPerWeek: z.coerce.number().int().min(1).max(7).optional().default(2),
+  scheduleDays: z.array(z.coerce.number().int().min(1).max(7)).optional().default([]),
+  scheduleTime: z.string().trim().max(10).optional().default(""),
   schedulePreference: z.string().trim().min(2, "Preferensi jadwal wajib diisi").max(160),
   customPassword: z.string().optional(),
   website: z.string().max(100).optional(),
@@ -238,7 +306,23 @@ export async function registerSantriPublic(input: unknown, ip: string) {
     if (row.username) taken.push(String(row.username));
     if (row.email) taken.push(String(row.email));
   }
-  const { username, email } = buildAutoIdentity(data.name, domainSlug, taken);
+  const autoIdentity = buildAutoIdentity(data.name, domainSlug, taken);
+  const customEmail = data.email?.trim().toLowerCase() || "";
+  if (customEmail && taken.some((t) => t.toLowerCase() === customEmail)) {
+    fail(409, "Email pribadi tersebut sudah terdaftar pada akun lain.");
+  }
+  const username = autoIdentity.username;
+  const email = customEmail || autoIdentity.email;
+
+  const scheduleDays =
+    data.scheduleDays.length > 0
+      ? [...new Set(data.scheduleDays)].sort((a, b) => a - b)
+      : parseWeekdaysFromText(data.schedulePreference);
+  const scheduleTime =
+    data.scheduleTime && /^([01]?\d|2[0-3]):[0-5]\d$/.test(data.scheduleTime)
+      ? data.scheduleTime.padStart(5, "0")
+      : extractTimeFromSchedule(data.schedulePreference);
+  const meetingsPerWeek = Math.max(1, Math.min(7, data.meetingsPerWeek || scheduleDays.length || 2));
 
   const passwordHash = await hashPassword(chosenPassword);
   const passwordEncrypted = encryptPassword(chosenPassword);
@@ -260,8 +344,19 @@ export async function registerSantriPublic(input: unknown, ip: string) {
 
     const student = (
       await tx.execute(
-        sql`insert into student_profiles (user_id, student_code, gender, guardian_name, whatsapp, start_date, level, program_id, age_category, learning_mode, online_platform, learning_link, schedule_preference, domicile, monthly_fee, status)
-            values (${userId}, ${studentCode}, ${dbGender}, ${guardianName}, ${phone}, ${today}::date, ${program.name}, ${program.id}, ${data.ageCategory}, ${data.learningMode}, ${data.learningMode === "Online" ? data.onlinePlatform || "Google Meet" : null}, '', ${data.schedulePreference}, ${data.domicile}, ${program.monthlyFee}, 'AKTIF')
+        sql`insert into student_profiles (
+              user_id, student_code, gender, guardian_name, whatsapp, start_date,
+              level, program_id, age_category, learning_mode, online_platform,
+              learning_link, schedule_preference, meetings_per_week, schedule_days,
+              schedule_time, domicile, monthly_fee, custom_fee_enabled, status
+            )
+            values (
+              ${userId}, ${studentCode}, ${dbGender}, ${guardianName}, ${phone}, ${today}::date,
+              ${program.name}, ${program.id}, ${data.ageCategory}, ${data.learningMode},
+              ${data.learningMode === "Online" ? data.onlinePlatform || "Google Meet" : null},
+              '', ${data.schedulePreference}, ${meetingsPerWeek}, ${JSON.stringify(scheduleDays)}::jsonb,
+              ${scheduleTime}, ${data.domicile}, ${program.monthlyFee}, false, 'AKTIF'
+            )
             returning id`,
       )
     ).rows[0];
@@ -278,12 +373,49 @@ export async function registerSantriPublic(input: unknown, ip: string) {
       program: program.name,
       gender: uiGender,
       mode: data.learningMode,
+      meetingsPerWeek,
     });
 
     return { studentId, userId };
   });
 
   await establishSession(created.userId, false);
+
+  const waGroupUrl =
+    uiGender === "Putra"
+      ? publicData.settings.waGroups.santriPutra
+      : publicData.settings.waGroups.santriPutri;
+
+  const registrationWaMessage = buildRegistrationSummaryWaMessage({
+    brandName: publicData.settings.name,
+    name: data.name,
+    gender: uiGender,
+    email,
+    username,
+    password: chosenPassword,
+    programName: program.name,
+    learningMode: data.learningMode,
+    meetingsPerWeek,
+    schedulePreference: data.schedulePreference,
+    domicile: data.domicile,
+    whatsapp: phone,
+    waGroupUrl,
+    adminWa: publicData.settings.whatsapp || DEFAULT_ADMIN_WA,
+  });
+
+  const waDispatch = await sendDirectWhatsAppText(phone, registrationWaMessage);
+  await db
+    .execute(
+      sql`insert into wa_reminder_logs (reminder_date, kind, target, summary, created_by)
+          values (
+            ${today}::date,
+            ${waDispatch.sent ? "AUTO_REGISTRASI_SANTRI" : "REGISTRASI_SANTRI_MANUAL"},
+            ${`${data.name} (${phone})`},
+            ${waDispatch.sent ? `WA otomatis terkirim via ${waDispatch.provider}` : `Siap kirim manual (${waDispatch.error ?? "MANUAL"})`},
+            ${created.userId}
+          )`,
+    )
+    .catch(() => undefined);
 
   return {
     id: created.studentId,
@@ -294,16 +426,26 @@ export async function registerSantriPublic(input: unknown, ip: string) {
     username,
     password: chosenPassword,
     programName: program.name,
-    waGroupUrl:
-      uiGender === "Putra"
-        ? publicData.settings.waGroups.santriPutra
-        : publicData.settings.waGroups.santriPutri,
+    learningMode: data.learningMode,
+    meetingsPerWeek,
+    scheduleDays,
+    scheduleTime,
+    waGroupUrl,
+    registrationWaMessage,
+    waDispatch,
   };
 }
 
 const registerPengajarSchema = z.object({
   name: z.string().trim().min(2, "Nama pengajar minimal 2 karakter").max(160),
   gender: z.enum(["Putra", "Putri", "LAKI_LAKI", "PEREMPUAN"]),
+  email: z
+    .string()
+    .trim()
+    .email("Format email pribadi tidak valid")
+    .max(254)
+    .optional()
+    .or(z.literal("")),
   whatsapp: z.string().trim().min(7, "Nomor WhatsApp aktif wajib diisi").max(25),
   domicile: z.string().trim().min(2, "Domisili wajib diisi").max(160),
   inviteCode: z.string().trim().min(3, "Kode undangan wajib diisi").max(60),
@@ -351,7 +493,13 @@ export async function registerPengajarPublic(input: unknown, ip: string) {
     if (row.username) taken.push(String(row.username));
     if (row.email) taken.push(String(row.email));
   }
-  const { username, email } = buildAutoIdentity(data.name, domainSlug, taken);
+  const autoIdentity = buildAutoIdentity(data.name, domainSlug, taken);
+  const customEmail = data.email?.trim().toLowerCase() || "";
+  if (customEmail && taken.some((t) => t.toLowerCase() === customEmail)) {
+    fail(409, "Email pribadi tersebut sudah terdaftar pada akun lain.");
+  }
+  const username = autoIdentity.username;
+  const email = customEmail || autoIdentity.email;
 
   const prefix = uiGender === "Putra" ? "UST" : "USTZ";
   const cleanFirst =
@@ -366,6 +514,8 @@ export async function registerPengajarPublic(input: unknown, ip: string) {
   const passwordHash = await hashPassword(chosenPassword);
   const passwordEncrypted = encryptPassword(chosenPassword);
   const period = currentJakartaPeriod();
+  const today = jakartaDate();
+  const rate = publicData.settings.honorPerSantriBulan;
 
   const created = await db.transaction(async (tx) => {
     const user = (
@@ -387,8 +537,8 @@ export async function registerPengajarPublic(input: unknown, ip: string) {
     const teacherId = String(teacher.id);
 
     await tx.execute(
-      sql`insert into teacher_payrolls (teacher_id, period, status, bonus_amount)
-          values (${teacherId}, ${period}, 'BELUM_DIGAJI', 0)
+      sql`insert into teacher_payrolls (teacher_id, period, status, binaan_count, rate_per_student, base_salary, bonus_amount, total_salary)
+          values (${teacherId}, ${period}, 'BELUM_DIGAJI', 0, ${rate}, 0, 0, 0)
           on conflict (teacher_id, period) do nothing`,
     );
 
@@ -402,6 +552,47 @@ export async function registerPengajarPublic(input: unknown, ip: string) {
 
   await establishSession(created.userId, false);
 
+  const waGroupPengajar =
+    uiGender === "Putra"
+      ? publicData.settings.waGroups.pengajarPutra
+      : publicData.settings.waGroups.pengajarPutri;
+  const waGroupSantri =
+    uiGender === "Putra"
+      ? publicData.settings.waGroups.santriPutra
+      : publicData.settings.waGroups.santriPutri;
+
+  const registrationWaMessage = buildPengajarRegistrationSummaryWaMessage({
+    brandName: publicData.settings.name,
+    name: data.name,
+    gender: uiGender,
+    teacherCode,
+    email,
+    username,
+    password: chosenPassword,
+    domicile: data.domicile,
+    whatsapp: phone,
+    bankName: data.bankName,
+    bankAccountNumber: data.bankAccountNumber,
+    bankAccountHolder: data.bankAccountHolder,
+    waGroupPengajar,
+    waGroupSantri,
+    adminWa: publicData.settings.whatsapp || DEFAULT_ADMIN_WA,
+  });
+
+  const waDispatch = await sendDirectWhatsAppText(phone, registrationWaMessage);
+  await db
+    .execute(
+      sql`insert into wa_reminder_logs (reminder_date, kind, target, summary, created_by)
+          values (
+            ${today}::date,
+            ${waDispatch.sent ? "AUTO_REGISTRASI_PENGAJAR" : "REGISTRASI_PENGAJAR_MANUAL"},
+            ${`${data.name} (${phone})`},
+            ${waDispatch.sent ? `WA otomatis terkirim via ${waDispatch.provider}` : `Siap kirim manual (${waDispatch.error ?? "MANUAL"})`},
+            ${created.userId}
+          )`,
+    )
+    .catch(() => undefined);
+
   return {
     id: created.teacherId,
     userId: created.userId,
@@ -411,14 +602,10 @@ export async function registerPengajarPublic(input: unknown, ip: string) {
     username,
     password: chosenPassword,
     teacherCode,
-    waGroupPengajar:
-      uiGender === "Putra"
-        ? publicData.settings.waGroups.pengajarPutra
-        : publicData.settings.waGroups.pengajarPutri,
-    waGroupSantri:
-      uiGender === "Putra"
-        ? publicData.settings.waGroups.santriPutra
-        : publicData.settings.waGroups.santriPutri,
+    waGroupPengajar,
+    waGroupSantri,
+    registrationWaMessage,
+    waDispatch,
   };
 }
 
@@ -437,6 +624,181 @@ function mapSessionEvalRow(r: Record<string, unknown>): SessionEvaluationItem {
   };
 }
 
+export async function runDailyScheduleReminders(
+  actorId?: string,
+  opts: { force?: boolean } = {},
+) {
+  const db = getDb();
+  const publicData = await getPublicPortalData();
+  const today = jakartaDate();
+  const todayIso = currentJakartaWeekdayIso(today);
+  const todayLabel = formatWeekdaysLabel([todayIso]) || "Hari Ini";
+  const programMap = new Map(publicData.programs.map((p) => [p.id, p]));
+  const adminWa = publicData.settings.whatsapp || DEFAULT_ADMIN_WA;
+
+  const pairRows = (
+    await db.execute(
+      sql`select sp.id as student_id, su.name as student_name,
+                 coalesce(sp.whatsapp, su.whatsapp) as student_wa,
+                 sp.program_id, sp.level, sp.learning_mode, sp.learning_link,
+                 sp.domicile, sp.meetings_per_week, sp.schedule_days,
+                 sp.schedule_time, sp.schedule_preference,
+                 tp.id as teacher_id, tu.name as teacher_name, tu.whatsapp as teacher_wa
+          from teacher_students ts
+          join student_profiles sp on sp.id = ts.student_id
+          join users su on su.id = sp.user_id
+          join teacher_profiles tp on tp.id = ts.teacher_id
+          join users tu on tu.id = tp.user_id
+          where su.active = true and tu.active = true and sp.status = 'AKTIF'
+          order by sp.schedule_time asc, su.name asc`,
+    )
+  ).rows;
+
+  const existingLogs = (
+    await db.execute(
+      sql`select kind, target from wa_reminder_logs
+          where reminder_date = ${today}::date
+            and kind in ('AUTO_JADWAL_SANTRI', 'AUTO_JADWAL_PENGAJAR')`,
+    )
+  ).rows;
+  const sentKeys = new Set(existingLogs.map((l) => `${String(l.kind)}::${String(l.target)}`));
+
+  let matchedPairs = 0;
+  let sentCount = 0;
+  let manualCount = 0;
+  let skippedCount = 0;
+
+  const items: {
+    studentId: string;
+    studentName: string;
+    teacherName: string;
+    timeLabel: string;
+    studentStatus: string;
+    teacherStatus: string;
+    studentWaUrl: string;
+    teacherWaUrl: string;
+  }[] = [];
+
+  for (const row of pairRows) {
+    const days = parseScheduleDays(row.schedule_days, row.schedule_preference ? String(row.schedule_preference) : null);
+    if (!days.includes(todayIso)) continue;
+    matchedPairs++;
+
+    const studentName = String(row.student_name);
+    const teacherName = String(row.teacher_name);
+    const studentWa = row.student_wa ? String(row.student_wa) : "";
+    const teacherWa = row.teacher_wa ? String(row.teacher_wa) : "";
+    const prog = row.program_id ? programMap.get(String(row.program_id)) : undefined;
+    const programName = prog?.name ?? String(row.level ?? "Ngaji Privat");
+    const learningMode = String(row.learning_mode || "Online");
+    const meetingsPerWeek = Number(row.meetings_per_week ?? (days.length || 2));
+    const timeLabel = row.schedule_time
+      ? String(row.schedule_time)
+      : extractTimeFromSchedule(row.schedule_preference ? String(row.schedule_preference) : "");
+
+    const studentMsg = buildScheduleReminderWaMessage({
+      brandName: publicData.settings.name,
+      recipientRole: "SANTRI",
+      recipientName: studentName,
+      partnerName: teacherName,
+      programName,
+      learningMode,
+      meetingsPerWeek,
+      dayLabel: todayLabel,
+      timeLabel,
+      learningLink: row.learning_link ? String(row.learning_link) : null,
+      domicile: row.domicile ? String(row.domicile) : null,
+      adminWa,
+    });
+
+    const teacherMsg = buildScheduleReminderWaMessage({
+      brandName: publicData.settings.name,
+      recipientRole: "PENGAJAR",
+      recipientName: teacherName,
+      partnerName: studentName,
+      programName,
+      learningMode,
+      meetingsPerWeek,
+      dayLabel: todayLabel,
+      timeLabel,
+      learningLink: row.learning_link ? String(row.learning_link) : null,
+      domicile: row.domicile ? String(row.domicile) : null,
+      adminWa,
+    });
+
+    const studentTarget = `${studentName} (${studentWa || "tanpa WA"})`;
+    const teacherTarget = `${teacherName} → ${studentName}`;
+    const studentDigits = normalizeWaDigits(studentWa);
+    const teacherDigits = normalizeWaDigits(teacherWa);
+    let studentWaUrl = studentDigits
+      ? `https://wa.me/${studentDigits}?text=${encodeURIComponent(studentMsg)}`
+      : `https://wa.me/?text=${encodeURIComponent(studentMsg)}`;
+    let teacherWaUrl = teacherDigits
+      ? `https://wa.me/${teacherDigits}?text=${encodeURIComponent(teacherMsg)}`
+      : `https://wa.me/?text=${encodeURIComponent(teacherMsg)}`;
+
+    let studentStatus = "SKIPPED";
+    if (opts.force || !sentKeys.has(`AUTO_JADWAL_SANTRI::${studentTarget}`)) {
+      const res = await sendDirectWhatsAppText(studentWa, studentMsg);
+      studentWaUrl = res.waUrl;
+      if (res.sent) {
+        sentCount++;
+        studentStatus = `SENT:${res.provider}`;
+        await db.execute(
+          sql`insert into wa_reminder_logs (reminder_date, kind, target, summary, created_by)
+              values (${today}::date, 'AUTO_JADWAL_SANTRI', ${studentTarget}, ${`Pengingat jadwal ${todayLabel} ${timeLabel} WIB via ${res.provider}`}, ${actorId ?? null})`,
+        );
+      } else {
+        manualCount++;
+        studentStatus = res.error ?? "MANUAL";
+      }
+    } else {
+      skippedCount++;
+    }
+
+    let teacherStatus = "SKIPPED";
+    if (opts.force || !sentKeys.has(`AUTO_JADWAL_PENGAJAR::${teacherTarget}`)) {
+      const res = await sendDirectWhatsAppText(teacherWa, teacherMsg);
+      teacherWaUrl = res.waUrl;
+      if (res.sent) {
+        sentCount++;
+        teacherStatus = `SENT:${res.provider}`;
+        await db.execute(
+          sql`insert into wa_reminder_logs (reminder_date, kind, target, summary, created_by)
+              values (${today}::date, 'AUTO_JADWAL_PENGAJAR', ${teacherTarget}, ${`Pengingat mengajar ${todayLabel} ${timeLabel} WIB via ${res.provider}`}, ${actorId ?? null})`,
+        );
+      } else {
+        manualCount++;
+        teacherStatus = res.error ?? "MANUAL";
+      }
+    } else {
+      skippedCount++;
+    }
+
+    items.push({
+      studentId: String(row.student_id),
+      studentName,
+      teacherName,
+      timeLabel,
+      studentStatus,
+      teacherStatus,
+      studentWaUrl,
+      teacherWaUrl,
+    });
+  }
+
+  return {
+    date: today,
+    weekday: todayLabel,
+    gatewayConfigured: waGatewayConfigured(),
+    matchedPairs,
+    sentCount,
+    manualCount,
+    skippedCount,
+    items,
+  };
+}
+
 export async function getPortalDashboardData(actor: Actor) {
   const publicData = await getPublicPortalData();
   const db = getDb();
@@ -445,8 +807,21 @@ export async function getPortalDashboardData(actor: Actor) {
   const programById = new Map(publicData.programs.map((p) => [p.id, p]));
   const defaultProgram = publicData.programs[0];
 
+  const actorRow = (
+    await db.execute(
+      sql`select email, whatsapp, username from users where id = ${actor.id} limit 1`,
+    )
+  ).rows[0];
+  const actorEmail = actorRow?.email ? String(actorRow.email) : "";
+  const actorWhatsapp = actorRow?.whatsapp ? String(actorRow.whatsapp) : "";
+  const actorUsername = actorRow?.username ? String(actorRow.username) : "";
+  const waGatewayReady = waGatewayConfigured();
+
   if (actor.role === "SUPER_ADMIN" || actor.role === "BENDAHARA") {
     const canSeePasswords = actor.role === "SUPER_ADMIN";
+    const today = jakartaDate();
+    const todayIso = currentJakartaWeekdayIso(today);
+    const todayLabel = formatWeekdaysLabel([todayIso]) || "Hari Ini";
 
     const teacherRows = (
       await db.execute(
@@ -464,8 +839,10 @@ export async function getPortalDashboardData(actor: Actor) {
       await db.execute(
         sql`select sp.id, sp.user_id, sp.student_code, sp.gender, sp.guardian_name, sp.whatsapp,
                    sp.level, sp.program_id, sp.age_category, sp.learning_mode, sp.online_platform,
-                   sp.learning_link, sp.schedule_preference, sp.domicile,
-                   sp.initial_achievement, sp.initial_score, sp.monthly_fee, sp.status,
+                   sp.learning_link, sp.schedule_preference, sp.meetings_per_week,
+                   sp.schedule_days, sp.schedule_time, sp.domicile,
+                   sp.initial_achievement, sp.initial_score, sp.monthly_fee,
+                   sp.custom_fee_enabled, sp.admin_fee_note, sp.status,
                    u.name, u.username, u.email, u.password_encrypted,
                    (select ts.teacher_id from teacher_students ts where ts.student_id = sp.id order by ts.created_at desc limit 1) as assigned_teacher_id
             from student_profiles sp
@@ -496,12 +873,19 @@ export async function getPortalDashboardData(actor: Actor) {
       )
     ).rows;
 
-    const payrollRows = (
+    const allPayrollRows = (
       await db.execute(
-        sql`select id, teacher_id, period, status, paid_date, bonus_amount, admin_note,
-                   proof_file_name, proof_data_url, proof_uploaded_at
-            from teacher_payrolls
-            where period = ${period}`,
+        sql`select p.id, p.teacher_id, p.period, p.status, p.paid_date,
+                   p.binaan_count, p.rate_per_student, p.base_salary,
+                   p.bonus_amount, p.total_salary, p.admin_note,
+                   p.proof_file_name, p.proof_data_url, p.proof_uploaded_at,
+                   tp.teacher_code, tp.gender as teacher_gender, tp.bank_name,
+                   tp.bank_account_number, tp.bank_account_holder,
+                   u.name as teacher_name
+            from teacher_payrolls p
+            join teacher_profiles tp on tp.id = p.teacher_id
+            join users u on u.id = tp.user_id
+            order by p.period desc, p.updated_at desc`,
       )
     ).rows;
 
@@ -519,7 +903,7 @@ export async function getPortalDashboardData(actor: Actor) {
         sql`select id, reminder_date, kind, target, summary
             from wa_reminder_logs
             order by created_at desc
-            limit 30`,
+            limit 40`,
       )
     ).rows;
 
@@ -545,6 +929,13 @@ export async function getPortalDashboardData(actor: Actor) {
             : null,
         indicators: prog?.indicators ?? [],
       });
+      const scheduleDays = parseScheduleDays(
+        s.schedule_days,
+        s.schedule_preference ? String(s.schedule_preference) : null,
+      );
+      const scheduleTime = s.schedule_time
+        ? String(s.schedule_time)
+        : extractTimeFromSchedule(s.schedule_preference ? String(s.schedule_preference) : "");
       return {
         id,
         userId: String(s.user_id),
@@ -561,10 +952,16 @@ export async function getPortalDashboardData(actor: Actor) {
         onlinePlatform: String(s.online_platform || "Google Meet"),
         learningLink: String(s.learning_link ?? ""),
         schedulePreference: String(s.schedule_preference ?? ""),
+        meetingsPerWeek: Number(s.meetings_per_week ?? (scheduleDays.length || 2)),
+        scheduleDays,
+        scheduleTime,
         domicile: String(s.domicile ?? ""),
         programId: prog?.id ?? "",
         programName: prog?.name ?? String(s.level),
+        programDefaultFee: prog?.monthlyFee ?? 150000,
         monthlyFee: Number(s.monthly_fee ?? prog?.monthlyFee ?? 150000),
+        customFeeEnabled: Boolean(s.custom_fee_enabled),
+        adminFeeNote: String(s.admin_fee_note ?? ""),
         teacherId: s.assigned_teacher_id ? String(s.assigned_teacher_id) : "",
         initialAchievement: s.initial_achievement ? String(s.initial_achievement) : "",
         initialScore:
@@ -575,15 +972,27 @@ export async function getPortalDashboardData(actor: Actor) {
       };
     });
 
-    const payrollByTeacher = new Map(payrollRows.map((p) => [String(p.teacher_id), p]));
+    const currentPayrollByTeacher = new Map<string, Record<string, unknown>>();
+    for (const p of allPayrollRows) {
+      if (String(p.period) === period) {
+        currentPayrollByTeacher.set(String(p.teacher_id), p);
+      }
+    }
     const rate = publicData.settings.honorPerSantriBulan;
 
     const teachers = teacherRows.map((t) => {
       const id = String(t.id);
       const binaan = students.filter((s) => s.teacherId === id);
-      const rec = payrollByTeacher.get(id);
+      const rec = currentPayrollByTeacher.get(id);
+      const isPaid = String(rec?.status) === "SUDAH_DIGAJI";
       const bonusAmount = Number(rec?.bonus_amount ?? 0);
-      const baseSalary = binaan.length * rate;
+      const storedBase = Number(rec?.base_salary ?? 0);
+      const storedTotal = Number(rec?.total_salary ?? 0);
+      const liveBase = binaan.length * rate;
+      const baseSalary = isPaid && storedBase > 0 ? storedBase : liveBase;
+      const totalSalary = isPaid && storedTotal > 0 ? storedTotal : baseSalary + bonusAmount;
+      const usedRate = isPaid && Number(rec?.rate_per_student ?? 0) > 0 ? Number(rec?.rate_per_student) : rate;
+      const usedCount = isPaid && Number(rec?.binaan_count ?? 0) > 0 ? Number(rec?.binaan_count) : binaan.length;
       return {
         id,
         userId: String(t.user_id),
@@ -602,18 +1011,57 @@ export async function getPortalDashboardData(actor: Actor) {
         binaanCount: binaan.length,
         binaanNames: binaan.map((b) => b.name),
         salary: {
+          period,
           status: String(rec?.status || "BELUM_DIGAJI"),
-          statusLabel: String(rec?.status) === "SUDAH_DIGAJI" ? "Sudah Digaji" : "Belum Digaji",
+          statusLabel: isPaid ? "Sudah Digaji" : "Belum Digaji",
           paidDate: rec?.paid_date ? String(rec.paid_date) : "",
           bonusAmount,
-          ratePerStudent: rate,
+          ratePerStudent: usedRate,
+          binaanCount: usedCount,
           baseSalary,
-          totalSalary: baseSalary + bonusAmount,
+          totalSalary,
           adminNote: String(rec?.admin_note ?? ""),
           proofFileName: String(rec?.proof_file_name ?? ""),
           proofDataUrl: String(rec?.proof_data_url ?? ""),
           proofUploadedAt: String(rec?.proof_uploaded_at ?? ""),
         },
+      };
+    });
+
+    const teacherById = new Map(teachers.map((t) => [t.id, t]));
+    const payrollHistory = allPayrollRows.map((p) => {
+      const tid = String(p.teacher_id);
+      const t = teacherById.get(tid);
+      const recPeriod = String(p.period);
+      const bonusAmount = Number(p.bonus_amount ?? 0);
+      const binaanCount = Number(p.binaan_count ?? 0) || (t?.binaanCount ?? 0);
+      const ratePerStudent = Number(p.rate_per_student ?? 0) || rate;
+      const baseSalary = Number(p.base_salary ?? 0) || binaanCount * ratePerStudent;
+      const totalSalary = Number(p.total_salary ?? 0) || baseSalary + bonusAmount;
+      const status = String(p.status || "BELUM_DIGAJI");
+      return {
+        id: String(p.id),
+        teacherId: tid,
+        teacherCode: String(p.teacher_code ?? ""),
+        teacherName: String(p.teacher_name ?? t?.name ?? "Pengajar"),
+        teacherGender: toUiGender(String(p.teacher_gender ?? "LAKI_LAKI")),
+        bankName: String(p.bank_name ?? ""),
+        bankAccountNumber: String(p.bank_account_number ?? ""),
+        bankAccountHolder: String(p.bank_account_holder ?? ""),
+        period: recPeriod,
+        periodLabel: formatPeriodLabel(recPeriod),
+        status,
+        statusLabel: status === "SUDAH_DIGAJI" ? "Sudah Digaji" : "Belum Digaji",
+        paidDate: p.paid_date ? String(p.paid_date) : "",
+        binaanCount,
+        ratePerStudent,
+        baseSalary,
+        bonusAmount,
+        totalSalary,
+        adminNote: String(p.admin_note ?? ""),
+        proofFileName: String(p.proof_file_name ?? ""),
+        proofDataUrl: String(p.proof_data_url ?? ""),
+        proofUploadedAt: String(p.proof_uploaded_at ?? ""),
       };
     });
 
@@ -634,6 +1082,8 @@ export async function getPortalDashboardData(actor: Actor) {
         period: invPeriod,
         periodLabel: formatPeriodLabel(invPeriod),
         amount: Number(i.amount),
+        discount: Number(i.discount ?? 0),
+        paid: Number(i.paid ?? 0),
         status: String(i.status),
         uiStatus: String(i.ui_status || i.status),
         statusLabel: mapInvoiceStatusLabel(String(i.status), i.ui_status ? String(i.ui_status) : null),
@@ -647,6 +1097,139 @@ export async function getPortalDashboardData(actor: Actor) {
         lastReminderSentAt: String(i.last_reminder_sent_at ?? ""),
       };
     });
+
+    // Build monthly & overall finance recap (pendapatan iuran vs pengeluaran gaji pengajar)
+    const periodSet = new Set<string>([period]);
+    for (const inv of invoices) periodSet.add(inv.period);
+    for (const pr of payrollHistory) periodSet.add(pr.period);
+    const sortedPeriods = [...periodSet].sort((a, b) => b.localeCompare(a));
+
+    const periodRecaps = sortedPeriods.map((pCode) => {
+      const pInvoices = invoices.filter((i) => i.period === pCode);
+      const pPayrolls = payrollHistory.filter(
+        (pr) => pr.period === pCode && pr.status === "SUDAH_DIGAJI",
+      );
+      let totalBilled = 0;
+      let totalIncome = 0;
+      let paidInvoiceCount = 0;
+      let waitingInvoiceCount = 0;
+      let unpaidInvoiceCount = 0;
+
+      for (const inv of pInvoices) {
+        const net = Math.max(0, inv.amount - inv.discount);
+        totalBilled += net;
+        if (inv.status === "LUNAS" || inv.uiStatus === "LUNAS") {
+          paidInvoiceCount++;
+          totalIncome += inv.paid > 0 ? inv.paid : net;
+        } else if (inv.uiStatus === "MENUNGGU_VERIFIKASI") {
+          waitingInvoiceCount++;
+          totalIncome += inv.paid;
+        } else {
+          unpaidInvoiceCount++;
+          totalIncome += inv.paid;
+        }
+      }
+
+      const totalPayrollExpense = pPayrolls.reduce((sum, pr) => sum + pr.totalSalary, 0);
+      const totalReceivable = Math.max(0, totalBilled - totalIncome);
+
+      return {
+        period: pCode,
+        periodLabel: formatPeriodLabel(pCode),
+        invoiceCount: pInvoices.length,
+        paidInvoiceCount,
+        waitingInvoiceCount,
+        unpaidInvoiceCount,
+        totalBilled,
+        totalIncome,
+        totalReceivable,
+        paidTeacherCount: pPayrolls.length,
+        totalPayrollExpense,
+        netCashflow: totalIncome - totalPayrollExpense,
+      };
+    });
+
+    const overallRecap = periodRecaps.reduce(
+      (acc, item) => ({
+        totalBilled: acc.totalBilled + item.totalBilled,
+        totalIncome: acc.totalIncome + item.totalIncome,
+        totalReceivable: acc.totalReceivable + item.totalReceivable,
+        totalPayrollExpense: acc.totalPayrollExpense + item.totalPayrollExpense,
+        netCashflow: acc.netCashflow + item.netCashflow,
+        totalPaidInvoices: acc.totalPaidInvoices + item.paidInvoiceCount,
+        totalWaitingInvoices: acc.totalWaitingInvoices + item.waitingInvoiceCount,
+        totalUnpaidInvoices: acc.totalUnpaidInvoices + item.unpaidInvoiceCount,
+        totalPaidPayrolls: acc.totalPaidPayrolls + item.paidTeacherCount,
+      }),
+      {
+        totalBilled: 0,
+        totalIncome: 0,
+        totalReceivable: 0,
+        totalPayrollExpense: 0,
+        netCashflow: 0,
+        totalPaidInvoices: 0,
+        totalWaitingInvoices: 0,
+        totalUnpaidInvoices: 0,
+        totalPaidPayrolls: 0,
+      },
+    );
+
+    const todaySchedules = students
+      .filter((s) => s.teacherId && s.scheduleDays.includes(todayIso))
+      .map((s) => {
+        const t = teacherById.get(s.teacherId);
+        const teacherName = t?.name ?? "Pengajar";
+        const adminWa = publicData.settings.whatsapp || DEFAULT_ADMIN_WA;
+        const studentMsg = buildScheduleReminderWaMessage({
+          brandName: publicData.settings.name,
+          recipientRole: "SANTRI",
+          recipientName: s.name,
+          partnerName: teacherName,
+          programName: s.programName,
+          learningMode: s.learningMode,
+          meetingsPerWeek: s.meetingsPerWeek,
+          dayLabel: todayLabel,
+          timeLabel: s.scheduleTime,
+          learningLink: s.learningLink,
+          domicile: s.domicile,
+          adminWa,
+        });
+        const teacherMsg = buildScheduleReminderWaMessage({
+          brandName: publicData.settings.name,
+          recipientRole: "PENGAJAR",
+          recipientName: teacherName,
+          partnerName: s.name,
+          programName: s.programName,
+          learningMode: s.learningMode,
+          meetingsPerWeek: s.meetingsPerWeek,
+          dayLabel: todayLabel,
+          timeLabel: s.scheduleTime,
+          learningLink: s.learningLink,
+          domicile: s.domicile,
+          adminWa,
+        });
+        const sDigits = normalizeWaDigits(s.whatsapp);
+        const tDigits = normalizeWaDigits(t?.whatsapp ?? "");
+        return {
+          studentId: s.id,
+          studentName: s.name,
+          studentWhatsapp: s.whatsapp,
+          teacherId: s.teacherId,
+          teacherName,
+          teacherWhatsapp: t?.whatsapp ?? "",
+          programName: s.programName,
+          learningMode: s.learningMode,
+          meetingsPerWeek: s.meetingsPerWeek,
+          dayLabel: todayLabel,
+          timeLabel: s.scheduleTime,
+          studentWaUrl: sDigits
+            ? `https://wa.me/${sDigits}?text=${encodeURIComponent(studentMsg)}`
+            : `https://wa.me/?text=${encodeURIComponent(studentMsg)}`,
+          teacherWaUrl: tDigits
+            ? `https://wa.me/${tDigits}?text=${encodeURIComponent(teacherMsg)}`
+            : `https://wa.me/?text=${encodeURIComponent(teacherMsg)}`,
+        };
+      });
 
     const invites = inviteRows.map((inv) => ({
       id: String(inv.id),
@@ -666,6 +1249,10 @@ export async function getPortalDashboardData(actor: Actor) {
     return {
       role: actor.role,
       actorName: actor.name,
+      actorUsername,
+      actorEmail,
+      actorWhatsapp,
+      waGatewayReady,
       currentPeriod: period,
       currentPeriodLabel: periodLabel,
       ...publicData,
@@ -674,6 +1261,12 @@ export async function getPortalDashboardData(actor: Actor) {
         students,
         teachers,
         invoices,
+        payrollHistory,
+        financeRecap: {
+          periods: periodRecaps,
+          overall: overallRecap,
+        },
+        todaySchedules,
         invites,
         reminderLogs,
       },
@@ -697,6 +1290,10 @@ export async function getPortalDashboardData(actor: Actor) {
       return {
         role: actor.role,
         actorName: actor.name,
+        actorUsername,
+        actorEmail,
+        actorWhatsapp,
+        waGatewayReady,
         currentPeriod: period,
         currentPeriodLabel: periodLabel,
         ...publicData,
@@ -706,11 +1303,13 @@ export async function getPortalDashboardData(actor: Actor) {
     const teacherId = String(teacherRow.id);
     const uiGender = toUiGender(String(teacherRow.gender));
 
+    // STRICTLY NO student fee / custom_fee_enabled / admin_fee_note exposed to PENGAJAR
     const binaanRows = (
       await db.execute(
         sql`select sp.id, sp.student_code, sp.gender, sp.program_id, sp.learning_mode,
-                   sp.online_platform, sp.learning_link, sp.schedule_preference, sp.domicile,
-                   sp.initial_achievement, sp.initial_score, u.name
+                   sp.online_platform, sp.learning_link, sp.schedule_preference,
+                   sp.meetings_per_week, sp.schedule_days, sp.schedule_time,
+                   sp.domicile, sp.initial_achievement, sp.initial_score, u.name
             from teacher_students ts
             join student_profiles sp on sp.id = ts.student_id
             join users u on u.id = sp.user_id
@@ -753,6 +1352,13 @@ export async function getPortalDashboardData(actor: Actor) {
             : null,
         indicators: prog?.indicators ?? [],
       });
+      const scheduleDays = parseScheduleDays(
+        s.schedule_days,
+        s.schedule_preference ? String(s.schedule_preference) : null,
+      );
+      const scheduleTime = s.schedule_time
+        ? String(s.schedule_time)
+        : extractTimeFromSchedule(s.schedule_preference ? String(s.schedule_preference) : "");
       return {
         id,
         name: String(s.name),
@@ -761,10 +1367,13 @@ export async function getPortalDashboardData(actor: Actor) {
         onlinePlatform: String(s.online_platform || "Google Meet"),
         learningLink: String(s.learning_link ?? ""),
         schedulePreference: String(s.schedule_preference ?? ""),
+        meetingsPerWeek: Number(s.meetings_per_week ?? (scheduleDays.length || 2)),
+        scheduleDays,
+        scheduleTime,
         domicile: String(s.domicile ?? ""),
         programId: prog?.id ?? "",
         programName: prog?.name ?? "",
-        indicators: prog?.indicators ?? DEFAULT_PORTAL_PROGRAMS[0].indicators,
+        indicators: prog?.indicators ?? [...DEFAULT_PORTAL_PROGRAMS[0].indicators],
         initialAchievement: s.initial_achievement ? String(s.initial_achievement) : "",
         initialScore:
           s.initial_score !== null && s.initial_score !== undefined
@@ -774,22 +1383,36 @@ export async function getPortalDashboardData(actor: Actor) {
       };
     });
 
-    const payrollRow = (
+    const payrollRows = (
       await db.execute(
-        sql`select status, paid_date, bonus_amount, admin_note, proof_file_name, proof_data_url, proof_uploaded_at
+        sql`select period, status, paid_date, binaan_count, rate_per_student, base_salary,
+                   bonus_amount, total_salary, admin_note, proof_file_name, proof_data_url, proof_uploaded_at
             from teacher_payrolls
-            where teacher_id = ${teacherId} and period = ${period}
-            limit 1`,
+            where teacher_id = ${teacherId}
+            order by period desc`,
       )
-    ).rows[0];
+    ).rows;
+    const payrollRow = payrollRows.find((r) => String(r.period) === period);
 
     const rate = publicData.settings.honorPerSantriBulan;
     const bonusAmount = Number(payrollRow?.bonus_amount ?? 0);
-    const baseSalary = students.length * rate;
+    const isPaid = String(payrollRow?.status) === "SUDAH_DIGAJI";
+    const baseSalary =
+      isPaid && Number(payrollRow?.base_salary ?? 0) > 0
+        ? Number(payrollRow?.base_salary)
+        : students.length * rate;
+    const totalSalary =
+      isPaid && Number(payrollRow?.total_salary ?? 0) > 0
+        ? Number(payrollRow?.total_salary)
+        : baseSalary + bonusAmount;
 
     return {
       role: actor.role,
       actorName: actor.name,
+      actorUsername,
+      actorEmail,
+      actorWhatsapp,
+      waGatewayReady,
       currentPeriod: period,
       currentPeriodLabel: periodLabel,
       ...publicData,
@@ -799,6 +1422,7 @@ export async function getPortalDashboardData(actor: Actor) {
         name: String(teacherRow.name),
         username: String(teacherRow.username),
         email: teacherRow.email ? String(teacherRow.email) : "",
+        whatsapp: teacherRow.whatsapp ? String(teacherRow.whatsapp) : "",
         gender: uiGender,
         bankName: String(teacherRow.bank_name ?? ""),
         bankAccountNumber: String(teacherRow.bank_account_number ?? ""),
@@ -813,18 +1437,38 @@ export async function getPortalDashboardData(actor: Actor) {
             : publicData.settings.waGroups.santriPutri,
         salary: {
           status: String(payrollRow?.status || "BELUM_DIGAJI"),
-          statusLabel:
-            String(payrollRow?.status) === "SUDAH_DIGAJI" ? "Sudah Digaji" : "Belum Digaji",
+          statusLabel: isPaid ? "Sudah Digaji" : "Belum Digaji",
           paidDate: payrollRow?.paid_date ? String(payrollRow.paid_date) : "",
-          ratePerStudent: rate,
-          binaanCount: students.length,
+          ratePerStudent:
+            isPaid && Number(payrollRow?.rate_per_student ?? 0) > 0
+              ? Number(payrollRow?.rate_per_student)
+              : rate,
+          binaanCount:
+            isPaid && Number(payrollRow?.binaan_count ?? 0) > 0
+              ? Number(payrollRow?.binaan_count)
+              : students.length,
           bonusAmount,
-          totalSalary: baseSalary + bonusAmount,
+          totalSalary,
           adminNote: String(payrollRow?.admin_note ?? ""),
           proofFileName: String(payrollRow?.proof_file_name ?? ""),
           proofDataUrl: String(payrollRow?.proof_data_url ?? ""),
           proofUploadedAt: String(payrollRow?.proof_uploaded_at ?? ""),
         },
+        payrollHistory: payrollRows.map((pr) => ({
+          period: String(pr.period),
+          periodLabel: formatPeriodLabel(String(pr.period)),
+          status: String(pr.status || "BELUM_DIGAJI"),
+          statusLabel:
+            String(pr.status) === "SUDAH_DIGAJI" ? "Sudah Digaji" : "Belum Digaji",
+          paidDate: pr.paid_date ? String(pr.paid_date) : "",
+          totalSalary:
+            Number(pr.total_salary ?? 0) ||
+            (Number(pr.binaan_count ?? students.length) * Number(pr.rate_per_student ?? rate) +
+              Number(pr.bonus_amount ?? 0)),
+          bonusAmount: Number(pr.bonus_amount ?? 0),
+          proofFileName: String(pr.proof_file_name ?? ""),
+          proofDataUrl: String(pr.proof_data_url ?? ""),
+        })),
         students,
         evaluations,
       },
@@ -832,12 +1476,14 @@ export async function getPortalDashboardData(actor: Actor) {
   }
 
   // SANTRI or ORANG_TUA: scoped strictly via studentScope
+  // STRICTLY NO custom_fee_enabled or admin_fee_note exposed to SANTRI / ORANG_TUA
   const studentRows = (
     await db.execute(
       sql`select sp.id, sp.user_id, sp.student_code, sp.gender, sp.guardian_name, sp.whatsapp,
                  sp.level, sp.program_id, sp.learning_mode, sp.online_platform, sp.learning_link,
-                 sp.schedule_preference, sp.domicile, sp.initial_achievement, sp.initial_score,
-                 sp.monthly_fee, u.name, u.username, u.email,
+                 sp.schedule_preference, sp.meetings_per_week, sp.schedule_days, sp.schedule_time,
+                 sp.domicile, sp.initial_achievement, sp.initial_score,
+                 u.name, u.username, u.email,
                  (select tu.name from teacher_students ts join teacher_profiles tp on tp.id=ts.teacher_id join users tu on tu.id=tp.user_id where ts.student_id=sp.id order by ts.created_at desc limit 1) as teacher_name
           from student_profiles sp
           join users u on u.id = sp.user_id
@@ -851,6 +1497,10 @@ export async function getPortalDashboardData(actor: Actor) {
     return {
       role: actor.role,
       actorName: actor.name,
+      actorUsername,
+      actorEmail,
+      actorWhatsapp,
+      waGatewayReady,
       currentPeriod: period,
       currentPeriodLabel: periodLabel,
       ...publicData,
@@ -894,10 +1544,23 @@ export async function getPortalDashboardData(actor: Actor) {
   ).rows;
 
   const uiGender = toUiGender(String(firstStudent.gender));
+  const scheduleDays = parseScheduleDays(
+    firstStudent.schedule_days,
+    firstStudent.schedule_preference ? String(firstStudent.schedule_preference) : null,
+  );
+  const scheduleTime = firstStudent.schedule_time
+    ? String(firstStudent.schedule_time)
+    : extractTimeFromSchedule(
+        firstStudent.schedule_preference ? String(firstStudent.schedule_preference) : "",
+      );
 
   return {
     role: actor.role,
     actorName: actor.name,
+    actorUsername,
+    actorEmail,
+    actorWhatsapp,
+    waGatewayReady,
     currentPeriod: period,
     currentPeriodLabel: periodLabel,
     ...publicData,
@@ -907,6 +1570,7 @@ export async function getPortalDashboardData(actor: Actor) {
       name: String(firstStudent.name),
       username: String(firstStudent.username),
       email: firstStudent.email ? String(firstStudent.email) : "",
+      whatsapp: firstStudent.whatsapp ? String(firstStudent.whatsapp) : "",
       gender: uiGender,
       guardianName: String(firstStudent.guardian_name ?? ""),
       programId: prog?.id ?? "",
@@ -915,6 +1579,9 @@ export async function getPortalDashboardData(actor: Actor) {
       onlinePlatform: String(firstStudent.online_platform || "Google Meet"),
       learningLink: String(firstStudent.learning_link ?? ""),
       schedulePreference: String(firstStudent.schedule_preference ?? ""),
+      meetingsPerWeek: Number(firstStudent.meetings_per_week ?? (scheduleDays.length || 2)),
+      scheduleDays,
+      scheduleTime,
       teacherName: firstStudent.teacher_name ? String(firstStudent.teacher_name) : "",
       waGroupUrl:
         uiGender === "Putra"
@@ -928,6 +1595,7 @@ export async function getPortalDashboardData(actor: Actor) {
         period: String(i.period),
         periodLabel: formatPeriodLabel(String(i.period)),
         amount: Number(i.amount),
+        bankName: String(i.bank_name || publicData.bsi.bankName),
         status: String(i.status),
         uiStatus: String(i.ui_status || i.status),
         statusLabel: mapInvoiceStatusLabel(
@@ -954,14 +1622,50 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
   const action = input.action;
 
   // ------------------------------------------------------------------
+  // 0. UNIVERSAL ACCOUNT SELF-SERVICE (SEMUA ROLE: ADMIN, PENGAJAR, SANTRI)
+  // ------------------------------------------------------------------
+  if (action === "update-own-account") {
+    const data = z
+      .object({
+        currentPassword: z.string().optional().default(""),
+        email: z
+          .string()
+          .trim()
+          .email("Format email pribadi tidak valid")
+          .max(254)
+          .optional()
+          .or(z.literal("")),
+        whatsapp: z.string().trim().min(7).max(25).optional().or(z.literal("")),
+        newPassword: z.string().optional().default(""),
+      })
+      .parse(input);
+
+    const parsedNewPassword = data.newPassword.trim()
+      ? passwordSchema.parse(data.newPassword.trim())
+      : undefined;
+    const normalizedWa = data.whatsapp?.trim()
+      ? normalizePhone(data.whatsapp.trim())
+      : undefined;
+
+    return updateOwnAccount(actor, {
+      currentPassword: data.currentPassword || undefined,
+      email: data.email?.trim() || undefined,
+      whatsapp: normalizedWa,
+      newPassword: parsedNewPassword,
+    });
+  }
+
+  // ------------------------------------------------------------------
   // 1. SANTRI / ORANG_TUA ACTIONS
   // ------------------------------------------------------------------
   if (action === "upload-bukti-tf") {
     if (!["SANTRI", "ORANG_TUA"].includes(actor.role))
       fail(403, "Hanya santri atau wali yang dapat mengunggah bukti pembayaran");
+    const publicData = await getPublicPortalData();
     const data = z
       .object({
         invoiceId: uuid,
+        bankName: z.string().trim().min(2).max(100).optional(),
         senderName: z.string().trim().min(2).max(160),
         proofFileName: z.string().trim().min(1).max(200),
         proofDataUrl: z.string().min(10),
@@ -969,7 +1673,9 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
       })
       .parse(input);
     const cleanProof = validateImageDataUrl(data.proofDataUrl, "Bukti transfer");
-    if (!cleanProof) fail(400, "Silakan pilih foto bukti transfer BSI");
+    if (!cleanProof) fail(400, "Silakan pilih foto bukti transfer");
+
+    const chosenBank = data.bankName?.trim() || publicData.bsi.bankName;
 
     const inv = (
       await db.execute(
@@ -986,7 +1692,7 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
     await db.transaction(async (tx) => {
       await tx.execute(
         sql`update invoices
-            set bank_name = 'Bank Syariah Indonesia (BSI)',
+            set bank_name = ${chosenBank},
                 sender_name = ${data.senderName},
                 proof_file_name = ${data.proofFileName},
                 proof_data_url = ${cleanProof},
@@ -996,14 +1702,65 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
                 updated_at = now()
             where id = ${data.invoiceId}`,
       );
-      await audit(tx, actor.id, "UPLOAD_BUKTI_TF_BSI", "invoices", data.invoiceId);
+      await audit(tx, actor.id, "UPLOAD_BUKTI_TF", "invoices", data.invoiceId, {
+        bankName: chosenBank,
+      });
     });
     return { ok: true };
   }
 
   // ------------------------------------------------------------------
-  // 2. PENGAJAR ACTIONS
+  // 2. PENGAJAR (AND ADMIN) ACTIONS
   // ------------------------------------------------------------------
+  if (action === "save-santri-schedule") {
+    if (!["PENGAJAR", "SUPER_ADMIN"].includes(actor.role))
+      fail(403, "Akses pengajar atau admin diperlukan");
+    const data = z
+      .object({
+        studentId: uuid,
+        meetingsPerWeek: z.coerce.number().int().min(1).max(7),
+        scheduleDays: z.array(z.coerce.number().int().min(1).max(7)).min(1).max(7),
+        scheduleTime: scheduleTimeSchema,
+        schedulePreference: z.string().trim().max(160).optional().default(""),
+      })
+      .parse(input);
+
+    if (actor.role === "PENGAJAR") {
+      const owned = (
+        await db.execute(
+          sql`select ts.id from teacher_students ts
+              join teacher_profiles tp on tp.id = ts.teacher_id
+              where tp.user_id = ${actor.id} and ts.student_id = ${data.studentId}
+              limit 1`,
+        )
+      ).rows[0];
+      if (!owned) fail(403, "Anda hanya dapat mengatur jadwal santri binaan Anda");
+    }
+
+    const cleanDays = [...new Set(data.scheduleDays)].sort((a, b) => a - b);
+    const prefText =
+      data.schedulePreference ||
+      `${formatWeekdaysLabel(cleanDays)}, ${data.scheduleTime} WIB (${data.meetingsPerWeek}x/minggu)`;
+
+    await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`update student_profiles
+            set meetings_per_week = ${data.meetingsPerWeek},
+                schedule_days = ${JSON.stringify(cleanDays)}::jsonb,
+                schedule_time = ${data.scheduleTime},
+                schedule_preference = ${prefText},
+                updated_at = now()
+            where id = ${data.studentId}`,
+      );
+      await audit(tx, actor.id, "SANTRI_SCHEDULE_UPDATED", "student_profiles", data.studentId, {
+        meetingsPerWeek: data.meetingsPerWeek,
+        scheduleDays: cleanDays,
+        scheduleTime: data.scheduleTime,
+      });
+    });
+    return { ok: true, schedulePreference: prefText };
+  }
+
   if (action === "save-teacher-bank") {
     if (actor.role !== "PENGAJAR") fail(403, "Akses pengajar diperlukan");
     const data = z
@@ -1170,15 +1927,20 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
   }
 
   if (action === "sync-monthly-invoices") {
+    const data = z
+      .object({
+        period: periodSchema.optional(),
+      })
+      .parse(input);
     const publicData = await getPublicPortalData();
-    const period = currentJakartaPeriod();
+    const period = data.period || currentJakartaPeriod();
     const dueDate = `${period}-${String(Math.min(28, Math.max(1, publicData.settings.reminderDayStart + 9))).padStart(2, "0")}`;
     let createdCount = 0;
 
     await db.transaction(async (tx) => {
       const activeStudents = (
         await tx.execute(
-          sql`select sp.id, sp.monthly_fee, sp.program_id
+          sql`select sp.id, sp.monthly_fee, sp.custom_fee_enabled, sp.program_id
               from student_profiles sp
               join users u on u.id = sp.user_id
               where u.active = true and sp.status = 'AKTIF'`,
@@ -1193,11 +1955,11 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
           )
         ).rows[0];
         if (!existing) {
-          const fee = Number(
-            (s.program_id ? progFeeMap.get(String(s.program_id)) : undefined) ??
-              s.monthly_fee ??
-              150000,
-          );
+          const isCustom = Boolean(s.custom_fee_enabled);
+          const progFee = s.program_id ? progFeeMap.get(String(s.program_id)) : undefined;
+          const fee = isCustom
+            ? Math.max(0, Number(s.monthly_fee ?? 0))
+            : Number(progFee ?? s.monthly_fee ?? 150000);
           const number = `INV-${period}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
           await tx.execute(
             sql`insert into invoices (number, student_id, period, amount, discount, paid, due_date, status, bank_name, ui_status)
@@ -1210,9 +1972,88 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
         createdCount,
       });
     });
-    return { ok: true, createdCount };
+    return { ok: true, createdCount, period };
   }
 
+  // Multi-bank CRUD (bukan BSI saja)
+  if (action === "save-bank") {
+    const data = z
+      .object({
+        id: uuid.optional(),
+        bankName: z.string().trim().min(2).max(100),
+        bankCode: z.string().trim().min(1).max(16).default("451"),
+        accountNumber: z.string().trim().min(4).max(50),
+        accountHolder: z.string().trim().min(2).max(160),
+        isPrimary: z.boolean().optional().default(false),
+      })
+      .parse(input);
+
+    await db.transaction(async (tx) => {
+      const activeCountRow = (
+        await tx.execute(sql`select count(*)::int as n from bank_accounts where active=true`)
+      ).rows[0];
+      const shouldBePrimary = data.isPrimary || Number(activeCountRow?.n ?? 0) === 0;
+      if (shouldBePrimary) {
+        await tx.execute(sql`update bank_accounts set is_primary=false, updated_at=now()`);
+      }
+
+      if (data.id) {
+        await tx.execute(
+          sql`update bank_accounts
+              set bank_name=${data.bankName},
+                  bank_code=${data.bankCode},
+                  account_number=${data.accountNumber},
+                  account_holder=${data.accountHolder},
+                  is_primary=${shouldBePrimary ? true : sql`is_primary`},
+                  active=true,
+                  updated_at=now()
+              where id=${data.id}`,
+        );
+        await audit(tx, actor.id, "BANK_UPDATED", "bank_accounts", data.id);
+      } else {
+        const inserted = (
+          await tx.execute(
+            sql`insert into bank_accounts (bank_name, bank_code, account_number, account_holder, is_primary, active)
+                values (${data.bankName}, ${data.bankCode}, ${data.accountNumber}, ${data.accountHolder}, ${shouldBePrimary}, true)
+                returning id`,
+          )
+        ).rows[0];
+        await audit(tx, actor.id, "BANK_CREATED", "bank_accounts", String(inserted.id));
+      }
+    });
+    return { ok: true };
+  }
+
+  if (action === "delete-bank") {
+    const data = z.object({ id: uuid }).parse(input);
+    await db.transaction(async (tx) => {
+      const activeBanks = (
+        await tx.execute(
+          sql`select id, is_primary from bank_accounts where active=true order by is_primary desc, created_at asc`,
+        )
+      ).rows;
+      if (activeBanks.length <= 1) {
+        fail(400, "Minimal harus ada 1 rekening bank aktif untuk pembayaran iuran.");
+      }
+      const target = activeBanks.find((b) => String(b.id) === data.id);
+      if (!target) fail(404, "Rekening bank tidak ditemukan");
+      await tx.execute(
+        sql`update bank_accounts set active=false, is_primary=false, updated_at=now() where id=${data.id}`,
+      );
+      if (Boolean(target.is_primary)) {
+        const nextBank = activeBanks.find((b) => String(b.id) !== data.id);
+        if (nextBank) {
+          await tx.execute(
+            sql`update bank_accounts set is_primary=true, updated_at=now() where id=${String(nextBank.id)}`,
+          );
+        }
+      }
+      await audit(tx, actor.id, "BANK_DELETED", "bank_accounts", data.id);
+    });
+    return { ok: true };
+  }
+
+  // Backward-compatible alias for updating primary bank
   if (action === "save-bsi") {
     const data = z
       .object({
@@ -1269,19 +2110,33 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
     return { ok: true };
   }
 
+  if (action === "send-schedule-reminders") {
+    const data = z
+      .object({
+        force: z.boolean().optional().default(false),
+      })
+      .parse(input);
+    const result = await runDailyScheduleReminders(actor.id, { force: data.force });
+    return { ok: true, ...result };
+  }
+
   if (action === "pay-teacher") {
     const data = z
       .object({
         teacherId: uuid,
+        period: periodSchema.optional(),
         status: z.enum(["SUDAH_DIGAJI", "BELUM_DIGAJI"]),
         bonusAmount: z.coerce.number().int().min(0).default(0),
+        ratePerStudent: z.coerce.number().int().min(0).optional(),
         paidDate: z.string().optional().default(""),
         adminNote: z.string().trim().max(500).optional().default(""),
         proofFileName: z.string().trim().max(200).optional().default(""),
         proofDataUrl: z.string().optional().default(""),
       })
       .parse(input);
-    const period = currentJakartaPeriod();
+    const period = data.period || currentJakartaPeriod();
+    const effectivePaidDate =
+      data.status === "SUDAH_DIGAJI" ? data.paidDate || jakartaDate() : "";
     const cleanProof = data.proofDataUrl
       ? validateImageDataUrl(data.proofDataUrl, "Bukti transfer gaji")
       : "";
@@ -1289,14 +2144,54 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
       ? new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })
       : "";
 
-    await db.transaction(async (tx) => {
+    const summary = await db.transaction(async (tx) => {
+      const org = (
+        await tx.execute(
+          sql`select honor_per_santri_bulan from organization_settings where id = 1`,
+        )
+      ).rows[0];
+      const ratePerStudent =
+        data.ratePerStudent !== undefined
+          ? data.ratePerStudent
+          : Number(org?.honor_per_santri_bulan ?? 120000);
+
+      const countRow = (
+        await tx.execute(
+          sql`select count(*)::int as n
+              from teacher_students ts
+              join student_profiles sp on sp.id = ts.student_id
+              join users u on u.id = sp.user_id
+              where ts.teacher_id = ${data.teacherId}
+                and u.active = true
+                and sp.status <> 'NONAKTIF'`,
+        )
+      ).rows[0];
+      const binaanCount = Number(countRow?.n ?? 0);
+      const baseSalary = binaanCount * ratePerStudent;
+      const totalSalary = baseSalary + data.bonusAmount;
+
       await tx.execute(
-        sql`insert into teacher_payrolls (teacher_id, period, status, paid_date, bonus_amount, admin_note, proof_file_name, proof_data_url, proof_uploaded_at)
-            values (${data.teacherId}, ${period}, ${data.status}, ${data.paidDate ? sql`${data.paidDate}::date` : sql`null`}, ${data.bonusAmount}, ${data.adminNote}, ${data.proofFileName || null}, ${cleanProof || null}, ${uploadedAt || null})
+        sql`insert into teacher_payrolls (
+              teacher_id, period, status, paid_date,
+              binaan_count, rate_per_student, base_salary,
+              bonus_amount, total_salary, admin_note,
+              proof_file_name, proof_data_url, proof_uploaded_at
+            )
+            values (
+              ${data.teacherId}, ${period}, ${data.status},
+              ${effectivePaidDate ? sql`${effectivePaidDate}::date` : sql`null`},
+              ${binaanCount}, ${ratePerStudent}, ${baseSalary},
+              ${data.bonusAmount}, ${totalSalary}, ${data.adminNote},
+              ${data.proofFileName || null}, ${cleanProof || null}, ${uploadedAt || null}
+            )
             on conflict (teacher_id, period) do update
             set status = excluded.status,
                 paid_date = excluded.paid_date,
+                binaan_count = excluded.binaan_count,
+                rate_per_student = excluded.rate_per_student,
+                base_salary = excluded.base_salary,
                 bonus_amount = excluded.bonus_amount,
+                total_salary = excluded.total_salary,
                 admin_note = excluded.admin_note,
                 proof_file_name = coalesce(excluded.proof_file_name, teacher_payrolls.proof_file_name),
                 proof_data_url = coalesce(excluded.proof_data_url, teacher_payrolls.proof_data_url),
@@ -1306,13 +2201,73 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
       await audit(tx, actor.id, "TEACHER_PAYROLL_UPDATED", "teacher_payrolls", data.teacherId, {
         period,
         status: data.status,
+        binaanCount,
+        totalSalary,
       });
+      return { period, binaanCount, ratePerStudent, baseSalary, bonusAmount: data.bonusAmount, totalSalary };
     });
-    return { ok: true };
+    return { ok: true, ...summary };
   }
 
   // Admin-only mutations below
   if (actor.role !== "SUPER_ADMIN") fail(403, "Akses administrator utama diperlukan");
+
+  // Rahasia Khusus Admin: atur iuran bulanan kustom per santri
+  if (action === "save-student-fee") {
+    const data = z
+      .object({
+        studentId: uuid,
+        monthlyFee: z.coerce.number().int().min(0),
+        customFeeEnabled: z.boolean().default(true),
+        adminFeeNote: z.string().trim().max(500).optional().default(""),
+        syncCurrentInvoice: z.boolean().optional().default(true),
+      })
+      .parse(input);
+
+    const period = currentJakartaPeriod();
+    await db.transaction(async (tx) => {
+      const sp = (
+        await tx.execute(
+          sql`select sp.id, sp.program_id, p.monthly_fee as prog_fee
+              from student_profiles sp
+              left join programs p on p.id = sp.program_id
+              where sp.id = ${data.studentId} for update`,
+        )
+      ).rows[0];
+      if (!sp) fail(404, "Santri tidak ditemukan");
+
+      const effectiveFee = data.customFeeEnabled
+        ? data.monthlyFee
+        : Number(sp.prog_fee ?? data.monthlyFee);
+
+      await tx.execute(
+        sql`update student_profiles
+            set monthly_fee = ${effectiveFee},
+                custom_fee_enabled = ${data.customFeeEnabled},
+                admin_fee_note = ${data.adminFeeNote || null},
+                updated_at = now()
+            where id = ${data.studentId}`,
+      );
+
+      if (data.syncCurrentInvoice) {
+        await tx.execute(
+          sql`update invoices
+              set amount = ${effectiveFee}, updated_at = now()
+              where student_id = ${data.studentId}
+                and period = ${period}
+                and paid = 0
+                and status = 'BELUM_BAYAR'
+                and (ui_status is null or ui_status in ('BELUM_BAYAR', 'DITOLAK'))`,
+        );
+      }
+
+      await audit(tx, actor.id, "STUDENT_CUSTOM_FEE_UPDATED", "student_profiles", data.studentId, {
+        customFeeEnabled: data.customFeeEnabled,
+        monthlyFee: effectiveFee,
+      });
+    });
+    return { ok: true };
+  }
 
   if (action === "update-honor-rate") {
     const data = z.object({ honorPerSantriBulan: z.coerce.number().int().min(0) }).parse(input);
@@ -1399,19 +2354,33 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
         id: uuid.optional(),
         name: z.string().trim().min(2).max(160),
         gender: z.enum(["Putra", "Putri", "LAKI_LAKI", "PEREMPUAN"]),
+        email: z
+          .string()
+          .trim()
+          .email("Format email tidak valid")
+          .max(254)
+          .optional()
+          .or(z.literal("")),
         teacherId: z.string().trim().optional().default(""),
         programId: uuid,
-        learningMode: z.enum(["Online", "Offline"]).default("Online"),
+        learningMode: z.string().trim().min(2).max(40).default("Online"),
+        meetingsPerWeek: z.coerce.number().int().min(1).max(7).optional().default(2),
+        scheduleDays: z.array(z.coerce.number().int().min(1).max(7)).optional().default([]),
+        scheduleTime: z.string().trim().max(10).optional().default(""),
         schedulePreference: z.string().trim().min(1).max(160),
         onlinePlatform: z.string().trim().max(40).optional().default("Google Meet"),
         learningLink: z.string().trim().max(500).optional().default(""),
         whatsapp: z.string().trim().max(25).optional().default(""),
         domicile: z.string().trim().max(160).optional().default(""),
+        monthlyFee: z.coerce.number().int().min(0).optional(),
+        customFeeEnabled: z.boolean().optional(),
+        adminFeeNote: z.string().trim().max(500).optional(),
         password: z.string().optional().default(""),
       })
       .parse(input);
 
     const dbGender = toDbGender(data.gender);
+    const uiGender = toUiGender(dbGender);
     const publicData = await getPublicPortalData();
     const prog = publicData.programs.find((p) => p.id === data.programId) ?? publicData.programs[0];
     if (!prog) fail(400, "Program tidak ditemukan");
@@ -1421,6 +2390,16 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
     const phone = data.whatsapp.trim() ? normalizePhone(data.whatsapp.trim()) : null;
     const rawLink = data.learningLink.trim();
     if (rawLink && !isValidHttpUrl(rawLink)) fail(400, "Link kelas harus diawali http:// atau https://");
+
+    const scheduleDays =
+      data.scheduleDays.length > 0
+        ? [...new Set(data.scheduleDays)].sort((a, b) => a - b)
+        : parseWeekdaysFromText(data.schedulePreference);
+    const scheduleTime =
+      data.scheduleTime && /^([01]?\d|2[0-3]):[0-5]\d$/.test(data.scheduleTime)
+        ? data.scheduleTime.padStart(5, "0")
+        : extractTimeFromSchedule(data.schedulePreference);
+    const meetingsPerWeek = Math.max(1, Math.min(7, data.meetingsPerWeek || scheduleDays.length || 2));
 
     const finalLink =
       data.learningMode === "Online"
@@ -1435,7 +2414,14 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
             : "")
         : "";
 
-    await db.transaction(async (tx) => {
+    type CreatedSantriCredentials = {
+      username: string;
+      email: string;
+      password: string;
+    };
+
+    const createdInfo: CreatedSantriCredentials | null = await db.transaction(async (tx) => {
+      let txCreatedInfo: CreatedSantriCredentials | null = null;
       if (data.teacherId) {
         uuid.parse(data.teacherId);
         const teacher = (
@@ -1451,14 +2437,29 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
       if (data.id) {
         const sp = (
           await tx.execute(
-            sql`select id, user_id from student_profiles where id=${data.id} for update`,
+            sql`select id, user_id, monthly_fee, custom_fee_enabled, admin_fee_note from student_profiles where id=${data.id} for update`,
           )
         ).rows[0];
         if (!sp) fail(404, "Santri tidak ditemukan");
         const uid = String(sp.user_id);
 
+        const cleanEmail = data.email?.trim().toLowerCase() || "";
+        if (cleanEmail) {
+          const dup = (
+            await tx.execute(
+              sql`select id from users where lower(email)=${cleanEmail} and id<>${uid} limit 1`,
+            )
+          ).rows[0];
+          if (dup) fail(409, "Email tersebut sudah digunakan akun lain");
+        }
+
         await tx.execute(
-          sql`update users set name=${data.name}, whatsapp=coalesce(${phone}, whatsapp), updated_at=now() where id=${uid}`,
+          sql`update users
+              set name=${data.name},
+                  email=coalesce(${cleanEmail || null}, email),
+                  whatsapp=coalesce(${phone}, whatsapp),
+                  updated_at=now()
+              where id=${uid}`,
         );
         if (newPassword) {
           await tx.execute(
@@ -1466,16 +2467,34 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
           );
           await tx.execute(sql`delete from auth_sessions where user_id=${uid}`);
         }
+
+        const customEnabled =
+          data.customFeeEnabled !== undefined
+            ? data.customFeeEnabled
+            : Boolean(sp.custom_fee_enabled);
+        const finalFee = customEnabled
+          ? (data.monthlyFee ?? Number(sp.monthly_fee ?? prog.monthlyFee))
+          : prog.monthlyFee;
+        const finalFeeNote =
+          data.adminFeeNote !== undefined
+            ? data.adminFeeNote
+            : String(sp.admin_fee_note ?? "");
+
         await tx.execute(
           sql`update student_profiles
               set gender=${dbGender},
                   program_id=${prog.id},
                   level=${prog.name},
-                  monthly_fee=${prog.monthlyFee},
+                  monthly_fee=${finalFee},
+                  custom_fee_enabled=${customEnabled},
+                  admin_fee_note=${finalFeeNote || null},
                   learning_mode=${data.learningMode},
                   online_platform=${data.learningMode === "Online" ? data.onlinePlatform || "Google Meet" : null},
                   learning_link=${finalLink},
                   schedule_preference=${data.schedulePreference},
+                  meetings_per_week=${meetingsPerWeek},
+                  schedule_days=${JSON.stringify(scheduleDays)}::jsonb,
+                  schedule_time=${scheduleTime},
                   whatsapp=coalesce(${phone}, whatsapp),
                   domicile=coalesce(nullif(${data.domicile}, ''), domicile),
                   updated_at=now()
@@ -1497,7 +2516,18 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
           if (r.username) taken.push(String(r.username));
           if (r.email) taken.push(String(r.email));
         }
-        const { username, email } = buildAutoIdentity(data.name, domainSlug, taken);
+        const autoId = buildAutoIdentity(data.name, domainSlug, taken);
+        const cleanEmail = data.email?.trim().toLowerCase() || "";
+        if (cleanEmail && taken.some((t) => t.toLowerCase() === cleanEmail)) {
+          fail(409, "Email tersebut sudah digunakan akun lain");
+        }
+        const username = autoId.username;
+        const email = cleanEmail || autoId.email;
+        txCreatedInfo = { username, email, password: autoPw };
+
+        const customEnabled = Boolean(data.customFeeEnabled);
+        const finalFee = customEnabled ? (data.monthlyFee ?? prog.monthlyFee) : prog.monthlyFee;
+
         const user = (
           await tx.execute(
             sql`insert into users (name, username, email, password_hash, password_encrypted, role, active, must_change_password, whatsapp)
@@ -1510,8 +2540,21 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
         const today = jakartaDate();
         const student = (
           await tx.execute(
-            sql`insert into student_profiles (user_id, student_code, gender, guardian_name, whatsapp, start_date, level, program_id, age_category, learning_mode, online_platform, learning_link, schedule_preference, domicile, monthly_fee, status)
-                values (${uid}, ${studentCode}, ${dbGender}, ${`Wali ${data.name}`}, ${phone}, ${today}::date, ${prog.name}, ${prog.id}, 'Anak / Pelajar', ${data.learningMode}, ${data.learningMode === "Online" ? data.onlinePlatform || "Google Meet" : null}, ${finalLink}, ${data.schedulePreference}, ${data.domicile || "Indonesia"}, ${prog.monthlyFee}, 'AKTIF')
+            sql`insert into student_profiles (
+                  user_id, student_code, gender, guardian_name, whatsapp, start_date,
+                  level, program_id, age_category, learning_mode, online_platform,
+                  learning_link, schedule_preference, meetings_per_week, schedule_days,
+                  schedule_time, domicile, monthly_fee, custom_fee_enabled, admin_fee_note, status
+                )
+                values (
+                  ${uid}, ${studentCode}, ${dbGender}, ${`Wali ${data.name}`}, ${phone}, ${today}::date,
+                  ${prog.name}, ${prog.id}, 'Anak / Pelajar', ${data.learningMode},
+                  ${data.learningMode === "Online" ? data.onlinePlatform || "Google Meet" : null},
+                  ${finalLink}, ${data.schedulePreference}, ${meetingsPerWeek},
+                  ${JSON.stringify(scheduleDays)}::jsonb, ${scheduleTime},
+                  ${data.domicile || "Indonesia"}, ${finalFee}, ${customEnabled},
+                  ${data.adminFeeNote || null}, 'AKTIF'
+                )
                 returning id`,
           )
         ).rows[0];
@@ -1525,11 +2568,37 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
         const dueDate = `${period}-${String(Math.min(28, Math.max(1, publicData.settings.reminderDayStart + 9))).padStart(2, "0")}`;
         await tx.execute(
           sql`insert into invoices (number, student_id, period, amount, discount, paid, due_date, status, bank_name, ui_status)
-              values (${`INV-${period}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`}, ${sid}, ${period}, ${prog.monthlyFee}, 0, 0, ${dueDate}::date, 'BELUM_BAYAR', ${publicData.bsi.bankName}, 'BELUM_BAYAR')`,
+              values (${`INV-${period}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`}, ${sid}, ${period}, ${finalFee}, 0, 0, ${dueDate}::date, 'BELUM_BAYAR', ${publicData.bsi.bankName}, 'BELUM_BAYAR')`,
         );
         await audit(tx, actor.id, "ADMIN_SANTRI_CREATED", "student_profiles", sid);
       }
+      return txCreatedInfo;
     });
+
+    if (createdInfo && phone) {
+      const msg = buildRegistrationSummaryWaMessage({
+        brandName: publicData.settings.name,
+        name: data.name,
+        gender: uiGender,
+        email: createdInfo.email,
+        username: createdInfo.username,
+        password: createdInfo.password,
+        programName: prog.name,
+        learningMode: data.learningMode,
+        meetingsPerWeek,
+        schedulePreference: data.schedulePreference,
+        domicile: data.domicile || "Indonesia",
+        whatsapp: phone,
+        waGroupUrl:
+          uiGender === "Putra"
+            ? publicData.settings.waGroups.santriPutra
+            : publicData.settings.waGroups.santriPutri,
+        adminWa: publicData.settings.whatsapp || DEFAULT_ADMIN_WA,
+      });
+      const waDispatch = await sendDirectWhatsAppText(phone, msg);
+      return { ok: true, ...createdInfo, waDispatch };
+    }
+
     return { ok: true };
   }
 
@@ -1558,6 +2627,13 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
       .object({
         name: z.string().trim().min(2).max(160),
         gender: z.enum(["Putra", "Putri", "LAKI_LAKI", "PEREMPUAN"]),
+        email: z
+          .string()
+          .trim()
+          .email("Format email tidak valid")
+          .max(254)
+          .optional()
+          .or(z.literal("")),
         whatsapp: z.string().trim().min(7).max(25),
         domicile: z.string().trim().max(160).optional().default("Indonesia"),
         bankName: z.string().trim().min(2).max(100),
@@ -1581,7 +2657,14 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
       if (r.username) taken.push(String(r.username));
       if (r.email) taken.push(String(r.email));
     }
-    const { username, email } = buildAutoIdentity(data.name, domainSlug, taken);
+    const autoId = buildAutoIdentity(data.name, domainSlug, taken);
+    const cleanEmail = data.email?.trim().toLowerCase() || "";
+    if (cleanEmail && taken.some((t) => t.toLowerCase() === cleanEmail)) {
+      fail(409, "Email tersebut sudah digunakan akun lain");
+    }
+    const username = autoId.username;
+    const email = cleanEmail || autoId.email;
+
     const prefix = uiGender === "Putra" ? "UST" : "USTZ";
     const cleanFirst =
       data.name
@@ -1592,6 +2675,7 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
         .replace(/[^A-Z]/g, "") || "PENGAJAR";
     const teacherCode = `${prefix}-${cleanFirst.slice(0, 12)}-${Math.floor(10 + Math.random() * 89)}`;
     const period = currentJakartaPeriod();
+    const rate = publicData.settings.honorPerSantriBulan;
 
     await db.transaction(async (tx) => {
       const user = (
@@ -1611,11 +2695,39 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
       ).rows[0];
       const tid = String(teacher.id);
       await tx.execute(
-        sql`insert into teacher_payrolls (teacher_id, period, status, bonus_amount)
-            values (${tid}, ${period}, 'BELUM_DIGAJI', 0) on conflict do nothing`,
+        sql`insert into teacher_payrolls (teacher_id, period, status, binaan_count, rate_per_student, base_salary, bonus_amount, total_salary)
+            values (${tid}, ${period}, 'BELUM_DIGAJI', 0, ${rate}, 0, 0, 0) on conflict do nothing`,
       );
       await audit(tx, actor.id, "ADMIN_PENGAJAR_CREATED", "teacher_profiles", tid);
     });
+
+    const waGroupPengajar =
+      uiGender === "Putra"
+        ? publicData.settings.waGroups.pengajarPutra
+        : publicData.settings.waGroups.pengajarPutri;
+    const waGroupSantri =
+      uiGender === "Putra"
+        ? publicData.settings.waGroups.santriPutra
+        : publicData.settings.waGroups.santriPutri;
+
+    const msg = buildPengajarRegistrationSummaryWaMessage({
+      brandName: publicData.settings.name,
+      name: data.name,
+      gender: uiGender,
+      teacherCode,
+      email,
+      username,
+      password: chosenPassword,
+      domicile: data.domicile,
+      whatsapp: phone,
+      bankName: data.bankName,
+      bankAccountNumber: data.bankAccountNumber,
+      bankAccountHolder: data.bankAccountHolder,
+      waGroupPengajar,
+      waGroupSantri,
+      adminWa: publicData.settings.whatsapp || DEFAULT_ADMIN_WA,
+    });
+    const waDispatch = await sendDirectWhatsAppText(phone, msg);
 
     return {
       ok: true,
@@ -1624,14 +2736,10 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
       email,
       username,
       password: chosenPassword,
-      waGroupPengajar:
-        uiGender === "Putra"
-          ? publicData.settings.waGroups.pengajarPutra
-          : publicData.settings.waGroups.pengajarPutri,
-      waGroupSantri:
-        uiGender === "Putra"
-          ? publicData.settings.waGroups.santriPutra
-          : publicData.settings.waGroups.santriPutri,
+      teacherCode,
+      waGroupPengajar,
+      waGroupSantri,
+      waDispatch,
     };
   }
 
@@ -1760,6 +2868,70 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
     return { ok: true };
   }
 
+  // CRUD Program & Metode Belajar fleksibel
+  if (action === "create-program") {
+    const data = z
+      .object({
+        name: z.string().trim().min(2).max(100),
+        kind: z.string().trim().min(2).max(30).optional(),
+        monthlyFee: z.coerce.number().int().min(0),
+        description: z.string().trim().min(2).max(1000),
+        learningMethods: z
+          .array(z.string().trim().min(1).max(40))
+          .min(1)
+          .default(["Online", "Offline"]),
+        indicators: z
+          .array(z.string().trim().min(1).max(120))
+          .min(3)
+          .max(3)
+          .default(["Ketepatan Bacaan", "Kelancaran & Adab", "Capaian Target"]),
+      })
+      .parse(input);
+
+    const kind =
+      data.kind?.toUpperCase().replace(/[^A-Z0-9_]/g, "").slice(0, 28) ||
+      data.name.toUpperCase().replace(/[^A-Z0-9]+/g, "_").slice(0, 28) ||
+      "CUSTOM";
+    const methods = [...new Set(data.learningMethods.map((m) => m.trim()).filter(Boolean))];
+
+    const createdId = await db.transaction(async (tx) => {
+      const maxSort = (
+        await tx.execute(sql`select coalesce(max(sort_order), 0)::int as m from programs`)
+      ).rows[0];
+      const nextSort = Number(maxSort?.m ?? 0) + 1;
+      const inserted = (
+        await tx.execute(
+          sql`insert into programs (name, kind, description, monthly_fee, learning_methods, indicators, sort_order, active)
+              values (${data.name}, ${kind}, ${data.description}, ${data.monthlyFee}, ${JSON.stringify(methods)}::jsonb, ${JSON.stringify(data.indicators)}::jsonb, ${nextSort}, true)
+              returning id`,
+        )
+      ).rows[0];
+      await audit(tx, actor.id, "PROGRAM_CREATED", "programs", String(inserted.id), {
+        name: data.name,
+        methods,
+      });
+      return String(inserted.id);
+    });
+    return { ok: true, id: createdId };
+  }
+
+  if (action === "delete-program") {
+    const data = z.object({ id: uuid }).parse(input);
+    await db.transaction(async (tx) => {
+      const activeCount = (
+        await tx.execute(sql`select count(*)::int as n from programs where active=true`)
+      ).rows[0];
+      if (Number(activeCount?.n ?? 0) <= 1) {
+        fail(400, "Minimal harus tersisa 1 program aktif di sistem.");
+      }
+      await tx.execute(
+        sql`update programs set active=false, updated_at=now() where id=${data.id}`,
+      );
+      await audit(tx, actor.id, "PROGRAM_DELETED", "programs", data.id);
+    });
+    return { ok: true };
+  }
+
   if (action === "save-programs") {
     const data = z
       .object({
@@ -1771,6 +2943,7 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
               name: z.string().trim().min(2).max(100),
               monthlyFee: z.coerce.number().int().min(0),
               description: z.string().trim().min(2).max(1000),
+              learningMethods: z.array(z.string().trim().min(1).max(40)).min(1).optional(),
               indicators: z.array(z.string().trim().min(1).max(120)).min(3).max(3).optional(),
             }),
           )
@@ -1781,20 +2954,30 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
     const period = currentJakartaPeriod();
     await db.transaction(async (tx) => {
       for (const prog of data.programs) {
+        const cleanMethods = prog.learningMethods
+          ? [...new Set(prog.learningMethods.map((m) => m.trim()).filter(Boolean))]
+          : null;
         await tx.execute(
           sql`update programs
               set name=${prog.name},
                   monthly_fee=${prog.monthlyFee},
                   description=${prog.description},
+                  learning_methods=coalesce(${cleanMethods ? JSON.stringify(cleanMethods) : null}::jsonb, learning_methods),
                   indicators=coalesce(${prog.indicators ? JSON.stringify(prog.indicators) : null}::jsonb, indicators),
                   updated_at=now()
               where id=${prog.id}`,
         );
         if (data.syncUnpaid) {
+          // Hormati settingan iuran kustom khusus admin (custom_fee_enabled = false saja yang disinkronkan!)
           await tx.execute(
             sql`update student_profiles
                 set monthly_fee=${prog.monthlyFee}, level=${prog.name}, updated_at=now()
-                where program_id=${prog.id} and status='AKTIF'`,
+                where program_id=${prog.id} and status='AKTIF' and custom_fee_enabled=false`,
+          );
+          await tx.execute(
+            sql`update student_profiles
+                set level=${prog.name}, updated_at=now()
+                where program_id=${prog.id} and status='AKTIF' and custom_fee_enabled=true`,
           );
           await tx.execute(
             sql`update invoices
@@ -1803,7 +2986,9 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
                   and paid=0
                   and status='BELUM_BAYAR'
                   and (ui_status is null or ui_status='BELUM_BAYAR')
-                  and student_id in (select id from student_profiles where program_id=${prog.id})`,
+                  and student_id in (
+                    select id from student_profiles where program_id=${prog.id} and custom_fee_enabled=false
+                  )`,
           );
         }
       }

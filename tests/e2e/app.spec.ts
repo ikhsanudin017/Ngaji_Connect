@@ -311,7 +311,7 @@ test("weekly agenda remains scoped and works on mobile", async ({ page }) => {
 });
 test("production dashboard screenshot", async ({ page }) => {
   await login(page, "admin");
-  await expect(page.getByRole("heading", { name: /Pusat Kendali Admin/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Operasional lembaga/ })).toBeVisible();
   await page.screenshot({ path: "test-results/dashboard.png", fullPage: true });
   await page.goto("/");
   await page.screenshot({ path: "test-results/landing.png", fullPage: true });
@@ -684,9 +684,9 @@ test("end-to-end index2 portal workflow: auto santri registration, BSI proof, te
     "base64",
   );
 
-  // 1. Public santri navigates from `/` to `/daftar` via Buat Akun Santri Baru
+  // 1. Public santri navigates from `/` to `/daftar` via Daftar Santri Sekarang
   await page.goto("/");
-  await page.getByRole("link", { name: /Buat Akun Santri Baru/ }).first().click();
+  await page.getByRole("link", { name: /Daftar Santri Sekarang/ }).first().click();
   await expect(page).toHaveURL(/\/daftar$/);
   await page.locator("#pub-nama").fill("Rayyan Pratama");
   await page.locator("#pub-gender").selectOption("Putra");
@@ -728,7 +728,7 @@ test("end-to-end index2 portal workflow: auto santri registration, BSI proof, te
 
   // 3. Admin logs in via 🔑 modal and creates a Putra teacher invite code
   await login(page, "admin");
-  await page.locator("button").filter({ hasText: /^Pengajar \(/ }).click();
+  await page.getByRole("navigation", {name:"Navigasi administrasi",exact:true}).getByRole("button", {name:"Pengajar",exact:true}).click();
   await page.getByRole("button", { name: "+ Buat Kode Undangan Baru" }).click();
   const invDialog = page.getByRole("dialog");
   await invDialog.getByPlaceholder("Contoh: Undangan Ustadz Tahfidz Baru").fill("Undangan E2E Putra");
@@ -781,16 +781,16 @@ test("end-to-end index2 portal workflow: auto santri registration, BSI proof, te
   const rayyanAdminRow = page.getByRole("row").filter({ hasText: "Rayyan Pratama" });
   await expect(rayyanAdminRow).toContainText("meet.google.com");
 
-  await page.locator("button").filter({ hasText: /^Iuran BSI/ }).click();
+  await page.getByRole("navigation", {name:"Navigasi administrasi",exact:true}).getByRole("button", {name:"Keuangan",exact:true}).click();
   const bsiRow = page.getByRole("row").filter({ hasText: "Rayyan Pratama" });
   await bsiRow.getByRole("button", { name: "✓ Lunas" }).click();
   await expect(bsiRow).toContainText("Lunas");
 
   await page.getByRole("button", { name: "Gaji Pengajar", exact: true }).click();
   const salaryRow = page.getByRole("row").filter({ hasText: "Ustadz Farhan" });
-  await salaryRow.getByRole("button", { name: /Bayar & Upload Bukti/ }).click();
+  await salaryRow.getByRole("button", { name: /Bayar Gaji Sekarang/ }).click();
   const payDialog = page.getByRole("dialog");
-  await payDialog.getByRole("button", { name: "Simpan Status & Bukti Gaji" }).click();
+  await payDialog.getByRole("button", { name: "Simpan pembayaran gaji" }).click();
   await expect(payDialog).toBeHidden();
   await expect(salaryRow).toContainText("Sudah Digaji");
 

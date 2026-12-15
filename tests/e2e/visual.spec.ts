@@ -155,7 +155,7 @@ for (const width of widths) {
     await page.getByRole("button", { name: "Kalender", exact: true }).click();
     await capture(page, width, "calendar");
     await page.goto("/dashboard");
-    await page.locator("button").filter({ hasText: /^Iuran BSI/ }).click();
+    await page.getByRole("navigation", {name:"Navigasi administrasi",exact:true}).getByRole("button", {name:"Keuangan",exact:true}).click();
     await capture(page, width, "admin-bsi");
     await page.getByRole("button", { name: "Tema & Logo", exact: true }).click();
     await capture(page, width, "admin-tema");

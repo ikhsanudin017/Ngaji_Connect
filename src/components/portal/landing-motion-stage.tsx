@@ -10,7 +10,7 @@ import {
   useSpring,
   useTransform,
 } from "motion/react";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { money } from "@/lib/domain";
 import type { PublicPortalData } from "@/lib/portal";
 
@@ -32,6 +32,7 @@ export function IslamicGeometryScrollAccent({
   size?: number;
   className?: string;
 }) {
+  const reducedMotion = useReducedMotion();
   const { scrollYProgress } = useScroll();
   const rawRotate = useTransform(scrollYProgress, [0, 1], [0, 36]);
   const rotate = useSpring(rawRotate, {
@@ -47,7 +48,7 @@ export function IslamicGeometryScrollAccent({
       viewBox="0 0 200 200"
       fill="none"
       aria-hidden="true"
-      style={{ rotate }}
+      style={{ rotate: reducedMotion ? 0 : rotate }}
       className={`pointer-events-none select-none will-change-transform ${className}`}
     >
       <circle cx="100" cy="100" r="88" stroke="currentColor" strokeWidth="0.9" strokeDasharray="3 5" />
@@ -126,25 +127,25 @@ export function LandingMotionStage({ portalData }: { portalData: PublicPortalDat
         initial={{ opacity: 0.94, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-10 rounded-2xl border border-stone-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-soft-xl p-5 sm:p-6"
+        className="relative z-10 rounded-2xl border border-stone-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-none p-5 sm:p-6"
       >
         <div className="flex items-start justify-between gap-3 pb-4 border-b border-stone-200/80 dark:border-slate-800">
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-slate-900 dark:text-white tracking-tight">
-                Pratinjau Rapor Otomatis
+                Indikator belajar
               </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-200/80 dark:border-amber-800">
-                <Sparkles className="w-2.5 h-2.5" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-200/80 dark:border-amber-800">
+                
                 Ilustrasi
               </span>
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
               Contoh skor rubrik 0–100 dari catatan Ustadz/Ustadzah
             </p>
           </div>
           <div className="text-right shrink-0">
-            <span className="block text-[10px] font-medium text-slate-500 dark:text-slate-400">
+            <span className="block text-xs font-medium text-slate-500 dark:text-slate-400">
               Iuran / bln
             </span>
             <span className="font-heading font-extrabold text-sm theme-primary-text tabular-nums">
@@ -172,7 +173,7 @@ export function LandingMotionStage({ portalData }: { portalData: PublicPortalDat
                   setPaused(true);
                   setActiveIdx(idx);
                 }}
-                className={`relative px-2.5 py-2 rounded-lg text-[11px] font-bold transition-colors text-center sm:flex-1 ${
+                className={`relative min-h-11 px-2.5 py-2 rounded-lg text-xs font-bold transition-colors text-center sm:flex-1 ${
                   isActive
                     ? "text-white"
                     : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
@@ -185,14 +186,15 @@ export function LandingMotionStage({ portalData }: { portalData: PublicPortalDat
                     className="absolute inset-0 rounded-lg theme-primary-bg shadow-xs"
                   />
                 )}
-                <span className="relative z-10 whitespace-nowrap">{shortLabel}</span>
+                <span className="relative z-10">{shortLabel}</span>
               </button>
             );
           })}
         </div>
 
+        <p className="mt-4 text-xs text-slate-600 dark:text-slate-300">{activeProgram.learningMethods.join(" · ")} · 2x / 3x per minggu</p>
         {/* Animated 3 Rubric Indicators */}
-        <div className="mt-5">
+        <div className="mt-5" role="tabpanel" aria-label={activeProgram.name}>
           <AnimatePresence mode="wait">
             <motion.div
               key={activeProgram.id}
@@ -207,7 +209,7 @@ export function LandingMotionStage({ portalData }: { portalData: PublicPortalDat
                 return (
                   <div key={indicator}>
                     <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
-                      <span className="font-medium text-slate-700 dark:text-slate-200 truncate">
+                      <span className="font-medium text-slate-700 dark:text-slate-200">
                         {indicator}
                       </span>
                       <span className="font-heading font-bold theme-primary-text tabular-nums shrink-0">
@@ -233,14 +235,14 @@ export function LandingMotionStage({ portalData }: { portalData: PublicPortalDat
 
               <div className="pt-4 mt-4 border-t border-stone-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
                 <div>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 block">
                     Rata-rata Rapor Contoh
                   </span>
                   <div className="flex items-baseline gap-2 mt-0.5">
                     <span className="font-heading font-extrabold text-lg theme-primary-text tabular-nums">
                       {avgScore}/100
                     </span>
-                    <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                    <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
                       • Mumtaz
                     </span>
                   </div>

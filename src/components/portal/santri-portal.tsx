@@ -20,11 +20,12 @@ export function SantriPortal({
   onRefresh: () => Promise<void>;
 }) {
   const santri = data.santri!;
-  const bsi = data.bsi;
+  const banks = data.banks && data.banks.length > 0 ? data.banks : [data.bsi];
   const autoEval = santri.autoEval;
   const isPutra = santri.gender === "Putra";
 
   const [uploadInvoice, setUploadInvoice] = useState<PortalInvoiceRow | null>(null);
+  const [selectedBankName, setSelectedBankName] = useState(banks[0]?.bankName || "Bank Syariah Indonesia (BSI)");
   const [senderName, setSenderName] = useState("");
   const [paymentNote, setPaymentNote] = useState("");
   const [proofName, setProofName] = useState("");
@@ -34,6 +35,8 @@ export function SantriPortal({
   const [previewInvoice, setPreviewInvoice] = useState<PortalInvoiceRow | null>(null);
 
   function openUploadModal(bill: PortalInvoiceRow) {
+    const matchedBank = banks.find((b) => b.bankName === bill.bankName) ?? banks[0];
+    setSelectedBankName(matchedBank?.bankName || banks[0]?.bankName || "Bank Syariah Indonesia (BSI)");
     setSenderName(bill.senderName || santri.guardianName || santri.name);
     setPaymentNote(bill.paymentNote || "");
     setProofName(bill.proofFileName || "");
@@ -57,7 +60,7 @@ export function SantriPortal({
     e.preventDefault();
     if (!uploadInvoice) return;
     if (!proofDataUrl) {
-      toast.error("Silakan pilih foto bukti transfer BSI terlebih dahulu.");
+      toast.error("Silakan pilih foto bukti transfer terlebih dahulu.");
       return;
     }
     setSubmitting(true);
@@ -65,12 +68,13 @@ export function SantriPortal({
       await api("/api/portal/action", "POST", {
         action: "upload-bukti-tf",
         invoiceId: uploadInvoice.id,
+        bankName: selectedBankName,
         senderName: senderName.trim(),
         paymentNote: paymentNote.trim(),
-        proofFileName: proofName || "bukti-tf-bsi.jpg",
+        proofFileName: proofName || "bukti-tf.jpg",
         proofDataUrl,
       });
-      toast.success("Bukti transfer BSI berhasil dikirim! Menunggu verifikasi Bendahara.");
+      toast.success(`Bukti transfer ke ${selectedBankName} berhasil dikirim! Menunggu verifikasi Bendahara.`);
       setUploadInvoice(null);
       await onRefresh();
     } catch (err) {
@@ -87,7 +91,7 @@ export function SantriPortal({
         <div>
           <div className="inline-flex flex-wrap items-center gap-2 bg-white/15 px-3 py-1 rounded-full text-xs font-semibold text-amber-200 mb-2">
             <span>
-              {santri.gender} • {santri.programName} • {santri.learningMode}
+              {santri.gender} • {santri.programName} • {santri.learningMode} ({santri.meetingsPerWeek ?? 2}x/minggu)
             </span>
           </div>
           <h1 className="font-heading font-extrabold text-2xl sm:text-3xl">
@@ -114,13 +118,20 @@ export function SantriPortal({
           >
             Grup WA Santri {santri.gender} ↗
           </a>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="w-full sm:w-auto px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-heading font-bold text-xs sm:text-sm shadow-gold-glow transition"
+          <a
+            href="/api/portal/export-rapor?format=pdf"
+            download
+            className="w-full sm:w-auto text-center px-4 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-heading font-bold text-xs sm:text-sm shadow-gold-glow transition"
           >
-            Cetak / Simpan Rapor PDF
-          </button>
+            Unduh Rapor PDF
+          </a>
+          <a
+            href="/api/portal/export-rapor?format=xlsx"
+            download
+            className="w-full sm:w-auto text-center px-4 py-3 rounded-2xl bg-emerald-100 hover:bg-white text-emerald-950 font-heading font-bold text-xs sm:text-sm shadow-xs transition"
+          >
+            Unduh Rapor Excel
+          </a>
         </div>
       </div>
 
@@ -164,7 +175,7 @@ export function SantriPortal({
         </div>
       )}
 
-      {/* Main Grid: Rapor Otomatis (7 cols) & Iuran BSI + Upload Bukti TF (5 cols) */}
+      {/* Main Grid: Rapor Otomatis (7 cols) & Iuran Multi-Bank + Upload Bukti TF (5 cols) */}
       <div className="grid lg:grid-cols-12 gap-8 items-start">
         <div
           id="printable-rapor"
@@ -173,13 +184,13 @@ export function SantriPortal({
           <div className="flex flex-wrap items-start justify-between gap-3 pb-5 border-b border-stone-200 dark:border-slate-800">
             <div>
               <span className="text-[11px] font-bold uppercase tracking-wider theme-accent-text">
-                Rapor Perkembangan
+                Rapor Perkembangan Otomatis
               </span>
               <h2 className="font-heading font-extrabold text-2xl text-slate-900 dark:text-white mt-0.5">
                 {santri.name}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Program: <strong>{santri.programName}</strong> • Pembimbing:{" "}
+                Program: <strong>{santri.programName}</strong> ({santri.meetingsPerWeek ?? 2}x/minggu) • Pembimbing:{" "}
                 <strong>{santri.teacherName || "Menunggu Penempatan"}</strong>
               </p>
             </div>
@@ -197,7 +208,7 @@ export function SantriPortal({
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
                 Begitu pengajar mencatat evaluasi pertemuan, nilai akhir dan indikator rapor Anda
-                akan dihitung otomatis oleh sistem.
+                akan dihitung otomatis oleh sistem dan bisa diunduh dalam PDF maupun Excel.
               </p>
               {autoEval.pemetaanAwal && (
                 <div className="mt-5 p-4 rounded-2xl bg-goldSoft/80 dark:bg-amber-950/60 border border-amber-300/70 dark:border-amber-800 text-xs max-w-md mx-auto text-left">
@@ -315,7 +326,7 @@ export function SantriPortal({
           )}
         </div>
 
-        {/* Right Column: Iuran Bulanan (BSI Only) & Bukti TF */}
+        {/* Right Column: Iuran Bulanan (Multi-Bank) & Bukti TF */}
         <div className="lg:col-span-5 space-y-6 no-print">
           <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-stone-200 dark:border-slate-800 shadow-soft-xl">
             <div className="flex items-center justify-between gap-2 mb-3">
@@ -323,43 +334,51 @@ export function SantriPortal({
                 Iuran Bulanan
               </span>
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold theme-soft-badge border">
-                Bank BSI ({bsi.bankCode})
+                {banks.length} Rekening Resmi
               </span>
             </div>
             <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white mb-2">
-              {bsi.bankName}
+              Pilihan Rekening Transfer Lembaga
             </h3>
-            <div className="p-4 rounded-2xl bg-sandWarm dark:bg-slate-800/80 border border-stone-200 dark:border-slate-700 text-xs space-y-1.5 mb-5">
-              <div className="flex justify-between gap-2">
-                <span className="text-slate-500 dark:text-slate-400">Bank:</span>
-                <span className="font-bold">
-                  {bsi.bankName} (Kode {bsi.bankCode})
-                </span>
-              </div>
-              <div className="flex justify-between items-center gap-2">
-                <span className="text-slate-500 dark:text-slate-400">No. Rekening BSI:</span>
-                <span className="font-mono font-extrabold text-sm theme-primary-text">
-                  {bsi.accountNumber}
-                </span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-slate-500 dark:text-slate-400">Atas Nama:</span>
-                <span className="font-bold text-right">{bsi.accountHolder}</span>
-              </div>
-              <div className="pt-1.5 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() =>
-                    copyTextWithToast(
-                      bsi.accountNumber,
-                      `No. Rekening BSI ${bsi.accountNumber} disalin!`,
-                    )
-                  }
-                  className="text-[11px] font-bold theme-primary-text hover:underline"
+
+            <div className="space-y-2.5 mb-5">
+              {banks.map((bank, idx) => (
+                <div
+                  key={bank.id || `${bank.bankCode}-${idx}`}
+                  className="p-3.5 rounded-2xl bg-sandWarm dark:bg-slate-800/80 border border-stone-200 dark:border-slate-700 text-xs space-y-1"
                 >
-                  Salin No. Rekening BSI
-                </button>
-              </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      {bank.bankName} (Kode {bank.bankCode})
+                    </span>
+                    {bank.isPrimary && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold theme-soft-badge border">
+                        Utama
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex justify-between items-center gap-2 pt-0.5">
+                    <span className="font-mono font-extrabold text-sm theme-primary-text">
+                      {bank.accountNumber}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyTextWithToast(
+                          bank.accountNumber,
+                          `No. Rekening ${bank.bankName} (${bank.accountNumber}) disalin!`,
+                        )
+                      }
+                      className="text-[11px] font-bold theme-primary-text hover:underline"
+                    >
+                      Salin No. Rek
+                    </button>
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    a.n. <strong className="text-slate-700 dark:text-slate-200">{bank.accountHolder}</strong>
+                  </div>
+                </div>
+              ))}
             </div>
 
             <div className="space-y-3">
@@ -392,9 +411,14 @@ export function SantriPortal({
                           {bill.statusLabel}
                         </span>
                       </div>
-                      <p className="font-heading font-extrabold text-base theme-primary-text mb-2">
+                      <p className="font-heading font-extrabold text-base theme-primary-text mb-1">
                         {money(bill.amount)}
                       </p>
+                      {bill.bankName && (
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-1.5">
+                          Tujuan: <strong>{bill.bankName}</strong>
+                        </p>
+                      )}
                       {bill.adminNote && (
                         <p className="text-[11px] text-slate-600 dark:text-slate-300 mb-2">
                           Catatan Bendahara: {bill.adminNote}
@@ -408,8 +432,8 @@ export function SantriPortal({
                             className="px-3.5 py-2 rounded-xl theme-primary-bg hover:opacity-95 text-white text-xs font-bold transition"
                           >
                             {bill.proofFileName
-                              ? "Upload Ulang Bukti TF (BSI)"
-                              : "Upload Bukti TF (BSI)"}
+                              ? "Upload Ulang Bukti TF"
+                              : "Upload Bukti TF"}
                           </button>
                         )}
                         {bill.proofDataUrl && (
@@ -437,21 +461,39 @@ export function SantriPortal({
         onOpenChange={(open) => {
           if (!open) setUploadInvoice(null);
         }}
-        title={uploadInvoice ? `Upload Bukti Transfer BSI — ${uploadInvoice.periodLabel}` : ""}
+        title={uploadInvoice ? `Upload Bukti Transfer — ${uploadInvoice.periodLabel}` : ""}
       >
         {uploadInvoice && (
           <form onSubmit={handleUploadSubmit} className="space-y-4 text-sm">
-            <div className="p-3.5 rounded-2xl theme-soft-badge border text-xs">
-              <strong>Tujuan Transfer Wajib:</strong> {bsi.bankName} ({bsi.bankCode}) • No. Rek{" "}
-              <strong>{bsi.accountNumber}</strong> a.n. <strong>{bsi.accountHolder}</strong> •
-              Nominal <strong>{money(uploadInvoice.amount)}</strong>
+            <div>
+              <label htmlFor="m-tf-bank" className="block text-xs font-bold mb-1">
+                Pilih Rekening Bank Tujuan Transfer *
+              </label>
+              <select
+                id="m-tf-bank"
+                value={selectedBankName}
+                onChange={(e) => setSelectedBankName(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 font-bold text-xs"
+              >
+                {banks.map((b, idx) => (
+                  <option key={b.id || `${b.bankCode}-${idx}`} value={b.bankName}>
+                    {b.bankName} — {b.accountNumber} (a.n. {b.accountHolder})
+                  </option>
+                ))}
+              </select>
             </div>
+
+            <div className="p-3.5 rounded-2xl theme-soft-badge border text-xs">
+              <strong>Nominal Tagihan:</strong>{" "}
+              <span className="font-extrabold">{money(uploadInvoice.amount)}</span>
+            </div>
+
             <div>
               <label
                 htmlFor="m-tf-pengirim"
                 className="block text-xs font-bold mb-1"
               >
-                Nama Pengirim di Rekening BSI *
+                Nama Pengirim di Rekening *
               </label>
               <input
                 id="m-tf-pengirim"
@@ -465,7 +507,7 @@ export function SantriPortal({
             </div>
             <div>
               <label htmlFor="m-tf-file" className="block text-xs font-bold mb-1">
-                Foto / Screenshot Bukti Transfer BSI *
+                Foto / Screenshot Bukti Transfer *
               </label>
               <input
                 id="m-tf-file"
@@ -496,7 +538,7 @@ export function SantriPortal({
                 type="text"
                 value={paymentNote}
                 onChange={(e) => setPaymentNote(e.target.value)}
-                placeholder="Contoh: Transfer via BSI Mobile"
+                placeholder="Contoh: Transfer via Mobile Banking"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700"
               />
             </div>
@@ -513,7 +555,7 @@ export function SantriPortal({
                 disabled={submitting}
                 className="px-5 py-2.5 rounded-xl theme-primary-bg text-white text-xs font-bold"
               >
-                {submitting ? "Mengirim…" : "Kirim Bukti TF BSI"}
+                {submitting ? "Mengirim…" : "Kirim Bukti Transfer"}
               </button>
             </div>
           </form>
@@ -526,7 +568,7 @@ export function SantriPortal({
         onOpenChange={(open) => {
           if (!open) setPreviewInvoice(null);
         }}
-        title={previewInvoice ? `Bukti Transfer BSI — ${previewInvoice.periodLabel}` : ""}
+        title={previewInvoice ? `Bukti Transfer — ${previewInvoice.periodLabel}` : ""}
       >
         {previewInvoice && (
           <div className="space-y-4 text-sm">
@@ -536,6 +578,9 @@ export function SantriPortal({
                 <span className="theme-primary-text font-bold">
                   {money(previewInvoice.amount)}
                 </span>
+              </p>
+              <p>
+                <strong>Bank Tujuan:</strong> {previewInvoice.bankName || "-"}
               </p>
               <p>
                 <strong>Nama Pengirim:</strong> {previewInvoice.senderName || "-"}

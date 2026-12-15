@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { jakartaDate, money } from "@/lib/domain";
 import { api } from "@/lib/client";
+import { BANK_PRESETS, formatWeekdaysLabel, WEEKDAY_OPTIONS } from "@/lib/portal";
 import { copyTextWithToast, type PortalDashboardPayload } from "./portal-helpers";
 import { PortalModal } from "./portal-modal";
 
@@ -25,6 +26,13 @@ export function PengajarPortal({
 
   const [studentFilter, setStudentFilter] = useState("all");
   const [proofModalOpen, setProofModalOpen] = useState(false);
+
+  // Jadwal Disepakati Modal
+  const [schedStudentId, setSchedStudentId] = useState<string | null>(null);
+  const [schedFreq, setSchedFreq] = useState<number>(2);
+  const [schedDays, setSchedDays] = useState<number[]>([1, 4]);
+  const [schedTime, setSchedTime] = useState("16:00");
+  const [savingSched, setSavingSched] = useState(false);
 
   // Pemetaan Awal Modal
   const [mapStudentId, setMapStudentId] = useState<string | null>(null);
@@ -78,6 +86,51 @@ export function PengajarPortal({
       toast.error(err instanceof Error ? err.message : "Gagal menyimpan rekening.");
     } finally {
       setSavingBank(false);
+    }
+  }
+
+  function openScheduleModal(studentId: string) {
+    const s = teacher.students.find((item) => item.id === studentId);
+    if (!s) return;
+    setSchedStudentId(studentId);
+    setSchedFreq(s.meetingsPerWeek ?? 2);
+    setSchedDays(s.scheduleDays && s.scheduleDays.length > 0 ? s.scheduleDays : [1, 4]);
+    setSchedTime(s.scheduleTime || "16:00");
+  }
+
+  function toggleSchedDay(dayVal: number) {
+    setSchedDays((prev) => {
+      const next = prev.includes(dayVal)
+        ? prev.filter((d) => d !== dayVal)
+        : [...prev, dayVal].sort((a, b) => a - b);
+      if (next.length > 0) setSchedFreq(next.length);
+      return next;
+    });
+  }
+
+  async function handleSaveSchedule(e: React.FormEvent) {
+    e.preventDefault();
+    if (!schedStudentId) return;
+    if (schedDays.length === 0) {
+      toast.error("Pilih minimal 1 hari pertemuan dalam seminggu.");
+      return;
+    }
+    setSavingSched(true);
+    try {
+      await api("/api/portal/action", "POST", {
+        action: "save-santri-schedule",
+        studentId: schedStudentId,
+        meetingsPerWeek: schedFreq,
+        scheduleDays: schedDays,
+        scheduleTime: schedTime,
+      });
+      toast.success("Jadwal belajar disepakati & pengingat otomatis WhatsApp diperbarui!");
+      setSchedStudentId(null);
+      await onRefresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal menyimpan jadwal.");
+    } finally {
+      setSavingSched(false);
     }
   }
 
@@ -176,10 +229,28 @@ export function PengajarPortal({
             Ahlan wa Sahlan, {teacher.name}
           </h1>
           <p className="text-xs sm:text-sm text-white/90 mt-1">
-            Evaluasi pertemuan otomatis terhitung ke rapor santri.
+            Evaluasi pertemuan otomatis terhitung ke rapor santri &amp; siap diunduh PDF/Excel.
           </p>
         </div>
         <div className="flex flex-wrap gap-2.5 shrink-0">
+          {teacher.students.length > 0 && (
+            <>
+              <a
+                href="/api/portal/export-rapor?format=pdf"
+                download
+                className="w-full sm:w-auto text-center px-4 py-3.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white border border-white/25 font-heading font-bold text-xs sm:text-sm transition"
+              >
+                Rekap Rapor PDF
+              </a>
+              <a
+                href="/api/portal/export-rapor?format=xlsx"
+                download
+                className="w-full sm:w-auto text-center px-4 py-3.5 rounded-2xl bg-emerald-100 hover:bg-white text-emerald-950 font-heading font-bold text-xs sm:text-sm transition"
+              >
+                Rekap Rapor Excel
+              </a>
+            </>
+          )}
           <button
             type="button"
             onClick={() => openEvalModal()}
@@ -221,12 +292,18 @@ export function PengajarPortal({
               <input
                 id="pgj-bank-input"
                 type="text"
+                list="pgj-portal-bank-presets"
                 required
                 value={bankName}
                 onChange={(e) => setBankName(e.target.value)}
-                placeholder="Contoh: BSI / BCA / Mandiri"
+                placeholder="BSI / BCA / Mandiri / BRI..."
                 className="w-full px-3 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 font-semibold"
               />
+              <datalist id="pgj-portal-bank-presets">
+                {BANK_PRESETS.map((b) => (
+                  <option key={b.bankCode} value={b.bankName} />
+                ))}
+              </datalist>
             </div>
             <div>
               <label htmlFor="pgj-rek-input" className="block font-bold mb-1">
@@ -372,7 +449,7 @@ export function PengajarPortal({
                     {s.programName}
                   </span>
                   <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
-                    {s.learningMode}
+                    {s.learningMode} • {s.meetingsPerWeek ?? 2}x/mg
                   </span>
                 </div>
                 <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
@@ -424,21 +501,46 @@ export function PengajarPortal({
                 )}
               </div>
 
-              <div className="mt-4 pt-3 border-t border-stone-200 dark:border-slate-800 flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => openEvalModal(s.id)}
-                  className="px-3.5 py-2 rounded-xl theme-primary-bg text-white text-xs font-bold"
-                >
-                  + Evaluasi Pertemuan
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openPemetaan(s.id)}
-                  className="px-3 py-2 rounded-xl bg-goldSoft dark:bg-amber-950/70 text-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-800 text-xs font-bold"
-                >
-                  Pemetaan Awal
-                </button>
+              <div className="mt-4 pt-3 border-t border-stone-200 dark:border-slate-800 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openEvalModal(s.id)}
+                    className="px-3 py-2 rounded-xl theme-primary-bg text-white text-xs font-bold"
+                  >
+                    + Evaluasi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openScheduleModal(s.id)}
+                    className="px-2.5 py-2 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-900 dark:text-sky-200 border border-sky-200 dark:border-sky-800 text-xs font-bold"
+                  >
+                    Jadwal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openPemetaan(s.id)}
+                    className="px-2.5 py-2 rounded-xl bg-goldSoft dark:bg-amber-950/70 text-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-800 text-xs font-bold"
+                  >
+                    Pemetaan
+                  </button>
+                </div>
+                <div className="flex items-center gap-2 text-[11px]">
+                  <a
+                    href={`/api/portal/export-rapor?format=pdf&studentId=${encodeURIComponent(s.id)}`}
+                    download
+                    className="flex-1 text-center py-1.5 rounded-lg bg-stone-100 dark:bg-slate-800 hover:bg-stone-200 text-slate-700 dark:text-slate-200 font-bold transition"
+                  >
+                    Rapor PDF
+                  </a>
+                  <a
+                    href={`/api/portal/export-rapor?format=xlsx&studentId=${encodeURIComponent(s.id)}`}
+                    download
+                    className="flex-1 text-center py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-200 font-bold transition"
+                  >
+                    Rapor Excel
+                  </a>
+                </div>
               </div>
             </div>
           ))}
@@ -536,6 +638,96 @@ export function PengajarPortal({
           )}
         </div>
       </div>
+
+      {/* Jadwal Disepakati Modal */}
+      <PortalModal
+        open={Boolean(schedStudentId)}
+        onOpenChange={(open) => {
+          if (!open) setSchedStudentId(null);
+        }}
+        title={`Jadwal Disepakati & Pengingat WA — ${studentMap.get(schedStudentId ?? "")?.name ?? ""}`}
+      >
+        <form onSubmit={handleSaveSchedule} className="space-y-4 text-sm">
+          <p className="text-xs text-slate-600 dark:text-slate-300">
+            Atur hari dan jam belajar yang telah disepakati bersama santri. Sistem akan mengirim pengingat otomatis WhatsApp pada hari tersebut.
+          </p>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="m-sched-freq" className="block text-xs font-bold mb-1">
+                Frekuensi Pertemuan / Minggu *
+              </label>
+              <select
+                id="m-sched-freq"
+                value={schedFreq}
+                onChange={(e) => setSchedFreq(Number(e.target.value))}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 font-bold text-xs"
+              >
+                {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                  <option key={n} value={n}>
+                    {n}x Pertemuan / Minggu
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="m-sched-time" className="block text-xs font-bold mb-1">
+                Jam Mulai (WIB) *
+              </label>
+              <input
+                id="m-sched-time"
+                type="time"
+                required
+                value={schedTime}
+                onChange={(e) => setSchedTime(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 font-bold text-xs"
+              />
+            </div>
+          </div>
+
+          <div>
+            <span className="block text-xs font-bold mb-1.5">Hari Pertemuan Disepakati *</span>
+            <div className="flex flex-wrap gap-1.5">
+              {WEEKDAY_OPTIONS.map((w) => {
+                const active = schedDays.includes(w.value);
+                return (
+                  <button
+                    key={w.value}
+                    type="button"
+                    onClick={() => toggleSchedDay(w.value)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                      active
+                        ? "theme-primary-bg text-white border-transparent"
+                        : "bg-sandWarm dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-stone-300 dark:border-slate-700"
+                    }`}
+                  >
+                    {w.label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-slate-500 mt-1.5">
+              Preview: <strong>{formatWeekdaysLabel(schedDays) || "-"}, {schedTime} WIB ({schedFreq}x/minggu)</strong>
+            </p>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setSchedStudentId(null)}
+              className="px-4 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={savingSched}
+              className="px-5 py-2 rounded-xl theme-primary-bg text-white text-xs font-bold"
+            >
+              {savingSched ? "Menyimpan…" : "Simpan Jadwal"}
+            </button>
+          </div>
+        </form>
+      </PortalModal>
 
       {/* Pemetaan Awal Modal */}
       <PortalModal

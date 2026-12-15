@@ -91,7 +91,7 @@ export function SantriAutoRegisterCard({
 
   return (
     <>
-      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-stone-200 dark:border-slate-800 shadow-soft-xl overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-stone-200 dark:border-slate-800 shadow-none overflow-hidden">
         <div className="theme-primary-bg text-white p-5 sm:p-8">
           <h2 className="font-heading font-extrabold text-xl sm:text-3xl">
             Buat Akun Santri
@@ -336,7 +336,7 @@ export function SantriAutoRegisterCard({
             <button
               type="submit"
               disabled={busy}
-              className="w-full sm:w-auto px-7 py-3.5 rounded-2xl theme-primary-bg hover:opacity-95 text-white font-heading font-bold text-sm shadow-md transition disabled:opacity-60"
+              className="w-full sm:w-auto px-7 py-3.5 rounded-2xl theme-primary-bg hover:opacity-95 text-white font-heading font-bold text-sm shadow-none transition disabled:opacity-60"
             >
               {busy ? "Memproses…" : "Buat Akun Otomatis →"}
             </button>
@@ -468,7 +468,6 @@ export function SantriAutoRegisterCard({
 export function LandingPortal({ portalData }: { portalData: PublicPortalData }) {
   const brand = portalData.settings.name || "Ngaji Connect";
   const domainSlug = getBrandDomainSlug(brand);
-  const bsi = portalData.bsi;
   const programs = portalData.programs;
   const [activeMode, setActiveMode] = useState<"online" | "offline">("online");
   const [hoveredProgramId, setHoveredProgramId] = useState<string | null>(null);
@@ -500,45 +499,35 @@ export function LandingPortal({ portalData }: { portalData: PublicPortalData }) 
                 </span>
               </div>
 
-              <h1 className="font-heading font-extrabold text-[1.9rem] sm:text-5xl lg:text-[3.2rem] text-slate-900 dark:text-white leading-[1.15] tracking-[-0.025em]">
+              <h1 className="font-heading font-extrabold text-[1.85rem] sm:text-4xl lg:text-[3rem] text-slate-900 dark:text-white leading-[1.15] tracking-[-0.025em]">
                 Pendampingan Ngaji Privat{" "}
-                <span className="theme-primary-text">Online &amp; Offline</span>{" "}
+                <span className="theme-primary-text relative inline-block">Online &amp; Offline<motion.span aria-hidden="true" className="absolute left-0 right-0 -bottom-1 h-0.5 theme-primary-bg origin-left" initial={{scaleX:0}} animate={{scaleX:1}} transition={{duration:0.45,delay:0.2}}/></span>{" "}
                 yang Terukur.
               </h1>
 
               <p className="text-sm sm:text-[15.5px] text-slate-600 dark:text-slate-300 leading-relaxed mt-4 sm:mt-5 max-w-[52ch]">
                 Bimbingan personal untuk anak, remaja, hingga dewasa di{" "}
                 <strong className="text-slate-900 dark:text-white">{brand}</strong>.
-                Setiap pertemuan langsung terekap ke Rapor Otomatis dan administrasi iuran Bank BSI.
+                Pantau catatan belajar dan perkembangan di satu tempat.
               </p>
 
               {/* Decisive Action Row */}
               <div className="flex flex-col sm:flex-row sm:items-center gap-3 mt-7">
                 <Link
                   href="/daftar"
-                  className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 theme-primary-bg hover:opacity-95 text-white font-heading font-bold px-6 py-3.5 rounded-xl shadow-md transition"
+                  className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 theme-primary-bg hover:opacity-95 text-white font-heading font-bold px-6 py-3.5 rounded-xl shadow-none transition"
                 >
-                  <span>Buat Akun Santri Baru</span>
+                  <span>Daftar Santri Sekarang</span>
                   <ArrowRight
                     className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1"
                     aria-hidden="true"
                   />
                 </Link>
                 <Link
-                  href="/login"
+                  href="#program"
                   className="w-full sm:w-auto inline-flex items-center justify-center bg-white dark:bg-slate-900 hover:bg-stone-50 dark:hover:bg-slate-800 text-slate-900 dark:text-white border border-stone-300 dark:border-slate-700 font-heading font-bold px-5 py-3.5 rounded-xl transition"
                 >
-                  Masuk Portal Santri / Wali
-                </Link>
-              </div>
-
-              <div className="mt-4">
-                <Link
-                  href="/login-pengajar"
-                  className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white underline decoration-stone-300 dark:decoration-slate-600 underline-offset-4 transition"
-                >
-                  <span>Masuk sebagai Pengajar (Ustadz / Ustadzah)</span>
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  Lihat Program &amp; Biaya
                 </Link>
               </div>
 
@@ -562,10 +551,10 @@ export function LandingPortal({ portalData }: { portalData: PublicPortalData }) 
                 </div>
                 <div>
                   <span className="text-xs font-bold text-slate-900 dark:text-white block">
-                    Iuran Bank BSI
+                    Multi-bank
                   </span>
                   <span className="text-xs text-slate-600 dark:text-slate-400 mt-1 block tabular-nums">
-                    Rek. {bsi.accountNumber} &amp; pengingat WA
+                    Pilihan rekening &amp; pengingat iuran
                   </span>
                 </div>
               </div>
@@ -728,7 +717,7 @@ export function LandingPortal({ portalData }: { portalData: PublicPortalData }) 
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
             <div>
               <h2 className="font-heading font-extrabold text-2xl sm:text-4xl text-slate-900 dark:text-white tracking-[-0.025em]">
-                4 Program Ngaji Privat
+                Program Ngaji Privat
               </h2>
             </div>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-md leading-relaxed">
@@ -790,7 +779,7 @@ export function LandingPortal({ portalData }: { portalData: PublicPortalData }) 
                         <span className="font-heading font-extrabold text-base sm:text-lg theme-primary-text tabular-nums">
                           {money(prog.monthlyFee)}
                         </span>
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+                        <span className="text-xs text-slate-500 dark:text-slate-400 block">
                           iuran / bulan
                         </span>
                       </div>
@@ -831,20 +820,15 @@ export function LandingPortal({ portalData }: { portalData: PublicPortalData }) 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
             <Link
               href="/daftar"
-              className="group inline-flex items-center justify-center gap-2 bg-white hover:bg-amber-50 text-slate-900 font-heading font-bold px-6 py-3.5 rounded-xl shadow-md transition whitespace-nowrap"
+              className="group inline-flex items-center justify-center gap-2 bg-white hover:bg-amber-50 text-slate-900 font-heading font-bold px-6 py-3.5 rounded-xl shadow-none transition whitespace-nowrap"
             >
-              <span>Buat Akun Santri Baru</span>
+              <span>Daftar Santri Sekarang</span>
               <ArrowRight
                 className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1"
                 aria-hidden="true"
               />
             </Link>
-            <Link
-              href="/login"
-              className="inline-flex items-center justify-center bg-white/10 hover:bg-white/15 text-white border border-white/25 font-heading font-bold px-5 py-3.5 rounded-xl transition whitespace-nowrap"
-            >
-              Masuk Portal Santri / Wali
-            </Link>
+
           </div>
         </div>
       </section>

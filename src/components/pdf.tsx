@@ -2,7 +2,10 @@ import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 import { money } from "@/lib/domain";
 const styles = StyleSheet.create({
   page: {
-    padding: 42,
+    paddingTop: 36,
+    paddingHorizontal: 36,
+    paddingBottom: 58,
+    lineHeight: 1.45,
     fontSize: 10,
     color: "#102A43",
     fontFamily: "Helvetica",
@@ -21,8 +24,10 @@ const styles = StyleSheet.create({
   footer: {
     position: "absolute",
     bottom: 24,
-    left: 42,
-    right: 42,
+    left: 36,
+    right: 36,
+    paddingTop: 8,
+    borderTop: "1px solid #CBD5E1",
     fontSize: 8,
     color: "#475569",
   },
@@ -122,7 +127,7 @@ export function ReportPdf({
           <Text style={styles.muted}>Penanggung jawab</Text>
         </View>
         <Text style={styles.footer} fixed>
-          Dokumen pribadi • Diunduh melalui portal NgajiConnect
+          Dokumen pribadi • Diunduh melalui portal Ngaji Connect
         </Text>
       </Page>
     </Document>
@@ -199,7 +204,7 @@ export function TablePdf({
           </View>
         ))}
         <Text style={styles.footer} fixed>
-          NgajiConnect • Laporan pribadi
+          Ngaji Connect • Laporan pribadi
         </Text>
       </Page>
     </Document>
@@ -247,6 +252,7 @@ export function PortalStudentRaporPdf({
   return (
     <Document title={`Rapor ${student.name} — ${orgName}`}>
       <Page size="A4" style={styles.page}>
+        <View style={{borderTop: "5px solid #064E3B", paddingTop: 14, borderBottom: "1px solid #D4AF70", marginBottom: 16}}>
         <Text style={{ fontSize: 18, fontWeight: "bold", color: "#064E3B", marginBottom: 3 }}>
           {orgName}
         </Text>
@@ -254,8 +260,10 @@ export function PortalStudentRaporPdf({
           {orgTagline} • WhatsApp Pengelola: {orgWa}
         </Text>
         <Text style={{ fontSize: 15, fontWeight: "bold", color: "#0F172A", marginBottom: 12 }}>
-          Rapor Perkembangan Ngaji Otomatis
+          RAPOR PERKEMBANGAN NGAJI SANTRI
         </Text>
+        <Text style={{fontSize: 9, color: "#475569", marginBottom: 12}}>{student.studentCode}  |  Dicetak {new Date().toLocaleDateString("id-ID", {timeZone:"Asia/Jakarta"})}</Text>
+        </View>
 
         {[
           ["Nama Santri", `${student.name} (${student.gender})`],
@@ -266,14 +274,14 @@ export function PortalStudentRaporPdf({
           ["Kehadiran", `${student.totalHadir} / ${student.totalSesi} pertemuan`],
           ["Nilai Akhir Otomatis", `${student.skorAkhir} / 100 — ${student.predikatLabel}`],
         ].map(([k, v]) => (
-          <View style={styles.row} key={k}>
+          <View style={{...styles.row, paddingHorizontal: 10, backgroundColor: "#FAF8F5"}} key={k} wrap={false}>
             <Text style={{ width: "36%", fontWeight: "bold", color: "#334155" }}>{k}</Text>
             <Text style={{ width: "64%", color: "#0F172A" }}>{val(v)}</Text>
           </View>
         ))}
 
         {student.pemetaanAwal && (
-          <View style={{ marginTop: 12, padding: 8, backgroundColor: "#FFFBEB", borderRadius: 4 }}>
+          <View style={{ marginTop: 12, padding: 8, backgroundColor: "#FAF8F5", borderRadius: 4 }}>
             <Text style={{ fontWeight: "bold", color: "#92400E", marginBottom: 2 }}>
               Pemetaan Awal: {student.pemetaanAwal.skorAwal} / 100
             </Text>
@@ -287,13 +295,13 @@ export function PortalStudentRaporPdf({
         {student.indikatorLabels.map((lbl, idx) => {
           const score = Number(student.rataIndikator[idx] ?? 0);
           return (
-            <View style={styles.row} key={lbl}>
+            <View style={styles.row} key={lbl} wrap={false}>
               <Text style={{ width: "54%" }}>{lbl}</Text>
-              <Text style={{ width: "18%", fontWeight: "bold", color: "#064E3B" }}>
+              <Text style={{ width: "18%", textAlign:"right", paddingRight: 12, fontFamily:"Courier-Bold", color: "#064E3B" }}>
                 {score} / 100
               </Text>
-              <View style={{ width: "28%", height: 7, backgroundColor: "#E2E8F0", marginTop: 3 }}>
-                <View style={{ width: `${score}%`, height: 7, backgroundColor: "#064E3B" }} />
+              <View style={{ width: "28%", height: 7, borderRadius: 4, backgroundColor: "#E2E8F0", marginTop: 3 }}>
+                <View style={{ width: `${Math.max(0, Math.min(100, score))}%`, height: 7, borderRadius: 4, backgroundColor: "#064E3B" }} />
               </View>
             </View>
           );
@@ -320,20 +328,18 @@ export function PortalStudentRaporPdf({
         {student.sessions.length === 0 ? (
           <Text style={{ color: "#64748B", marginTop: 6 }}>Belum ada riwayat evaluasi pertemuan.</Text>
         ) : (
-          student.sessions.slice(0, 30).map((s, i) => (
-            <View style={{ ...styles.row, paddingHorizontal: 6 }} key={`${s.sessionDate}-${i}`} wrap={false}>
+          student.sessions.map((s, i) => (
+            <View style={{ ...styles.row, paddingHorizontal: 6, backgroundColor: i % 2 ? "#FAF8F5" : "#FFFFFF" }} key={`${s.sessionDate}-${i}`} wrap={false}>
               <Text style={{ width: "16%" }}>{s.sessionDate}</Text>
               <Text style={{ width: "30%" }}>{s.material}</Text>
               <Text style={{ width: "12%" }}>{s.attendance}</Text>
-              <Text style={{ width: "10%", fontWeight: "bold" }}>{s.averageScore}</Text>
+              <Text style={{ width: "10%", textAlign:"center", fontFamily:"Courier-Bold" }}>{s.averageScore}</Text>
               <Text style={{ width: "32%", color: "#475569" }}>{s.notes}</Text>
             </View>
           ))
         )}
 
-        <Text style={styles.footer} fixed>
-          {orgName} • Rapor Otomatis • Dicetak {new Date().toISOString().slice(0, 10)}
-        </Text>
+        <Text style={styles.footer} fixed render={({pageNumber,totalPages})=>`${orgName || "Ngaji Connect"}  |  ${student.studentCode}  |  Halaman ${pageNumber} / ${totalPages}`}/>
       </Page>
     </Document>
   );
@@ -351,8 +357,8 @@ export function PortalRecapRaporPdf({
   return (
     <Document title={`Rekap Rapor Santri — ${orgName}`}>
       <Page size="A4" orientation="landscape" style={styles.page}>
-        <Text style={{ fontSize: 16, fontWeight: "bold", color: "#064E3B", marginBottom: 3 }}>
-          {orgName} — Rekapitulasi Rapor Otomatis Santri
+        <Text style={{ fontSize: 18, fontWeight: "bold", color: "#064E3B", borderTop: "5px solid #064E3B", paddingTop: 14, marginBottom: 8 }}>
+          {orgName || "Ngaji Connect"} — Rekap Rapor Santri
         </Text>
         <Text style={{ fontSize: 9, color: "#475569", marginBottom: 14 }}>{subtitle}</Text>
         <View style={{ ...styles.row, backgroundColor: "#ECFDF5", paddingHorizontal: 4 }}>
@@ -364,8 +370,8 @@ export function PortalRecapRaporPdf({
           <Text style={{ width: "16%", fontWeight: "bold" }}>Predikat</Text>
           <Text style={{ width: "16%", fontWeight: "bold" }}>Materi Terakhir</Text>
         </View>
-        {students.map((s) => (
-          <View style={{ ...styles.row, paddingHorizontal: 4 }} key={s.studentCode} wrap={false}>
+        {students.map((s, index) => (
+          <View style={{ ...styles.row, paddingHorizontal: 4, backgroundColor: index % 2 ? "#FAF8F5" : "#FFFFFF" }} key={s.studentCode} wrap={false}>
             <Text style={{ width: "18%" }}>
               {s.name} ({s.gender})
             </Text>
@@ -376,16 +382,14 @@ export function PortalRecapRaporPdf({
             <Text style={{ width: "10%" }}>
               {s.totalHadir}/{s.totalSesi}
             </Text>
-            <Text style={{ width: "11%", fontWeight: "bold", color: "#064E3B" }}>
+            <Text style={{ width: "11%", fontFamily: "Courier-Bold", color: "#064E3B" }}>
               {s.skorAkhir}/100
             </Text>
             <Text style={{ width: "16%" }}>{s.predikatLabel}</Text>
             <Text style={{ width: "16%" }}>{s.materiTerakhir}</Text>
           </View>
         ))}
-        <Text style={styles.footer} fixed>
-          {orgName} • Rekap Penilaian Otomatis • {students.length} santri
-        </Text>
+        <Text style={styles.footer} fixed render={({pageNumber,totalPages})=>`${orgName || "Ngaji Connect"}  |  ${students.length} santri  |  Halaman ${pageNumber} / ${totalPages}`}/>
       </Page>
     </Document>
   );

@@ -2,6 +2,7 @@
 
 import { toast } from "sonner";
 import type {
+  PortalBankInfo,
   PortalBsiInfo,
   PortalOrgSettings,
   PortalProgram,
@@ -95,10 +96,16 @@ export type AdminStudentRow = {
   onlinePlatform: string;
   learningLink: string;
   schedulePreference: string;
+  meetingsPerWeek: number;
+  scheduleDays: number[];
+  scheduleTime: string;
   domicile: string;
   programId: string;
   programName: string;
+  programDefaultFee: number;
   monthlyFee: number;
+  customFeeEnabled: boolean;
+  adminFeeNote: string;
   teacherId: string;
   initialAchievement: string;
   initialScore: number | null;
@@ -123,11 +130,13 @@ export type AdminTeacherRow = {
   binaanCount: number;
   binaanNames: string[];
   salary: {
+    period?: string;
     status: string;
     statusLabel: string;
     paidDate: string;
     bonusAmount: number;
     ratePerStudent: number;
+    binaanCount?: number;
     baseSalary: number;
     totalSalary: number;
     adminNote: string;
@@ -135,6 +144,74 @@ export type AdminTeacherRow = {
     proofDataUrl: string;
     proofUploadedAt: string;
   };
+};
+
+export type AdminPayrollHistoryRow = {
+  id: string;
+  teacherId: string;
+  teacherCode: string;
+  teacherName: string;
+  teacherGender: UiGender;
+  bankName: string;
+  bankAccountNumber: string;
+  bankAccountHolder: string;
+  period: string;
+  periodLabel: string;
+  status: string;
+  statusLabel: string;
+  paidDate: string;
+  binaanCount: number;
+  ratePerStudent: number;
+  baseSalary: number;
+  bonusAmount: number;
+  totalSalary: number;
+  adminNote: string;
+  proofFileName: string;
+  proofDataUrl: string;
+  proofUploadedAt: string;
+};
+
+export type FinancePeriodRecap = {
+  period: string;
+  periodLabel: string;
+  invoiceCount: number;
+  paidInvoiceCount: number;
+  waitingInvoiceCount: number;
+  unpaidInvoiceCount: number;
+  totalBilled: number;
+  totalIncome: number;
+  totalReceivable: number;
+  paidTeacherCount: number;
+  totalPayrollExpense: number;
+  netCashflow: number;
+};
+
+export type FinanceOverallRecap = {
+  totalBilled: number;
+  totalIncome: number;
+  totalReceivable: number;
+  totalPayrollExpense: number;
+  netCashflow: number;
+  totalPaidInvoices: number;
+  totalWaitingInvoices: number;
+  totalUnpaidInvoices: number;
+  totalPaidPayrolls: number;
+};
+
+export type TodayScheduleReminderItem = {
+  studentId: string;
+  studentName: string;
+  studentWhatsapp: string;
+  teacherId: string;
+  teacherName: string;
+  teacherWhatsapp: string;
+  programName: string;
+  learningMode: string;
+  meetingsPerWeek: number;
+  dayLabel: string;
+  timeLabel: string;
+  studentWaUrl: string;
+  teacherWaUrl: string;
 };
 
 export type PortalInvoiceRow = {
@@ -150,6 +227,8 @@ export type PortalInvoiceRow = {
   period: string;
   periodLabel: string;
   amount: number;
+  discount?: number;
+  paid?: number;
   status: string;
   uiStatus: string;
   statusLabel: string;
@@ -166,17 +245,28 @@ export type PortalInvoiceRow = {
 export type PortalDashboardPayload = {
   role: "SUPER_ADMIN" | "BENDAHARA" | "PENGAJAR" | "SANTRI" | "ORANG_TUA";
   actorName: string;
+  actorUsername?: string;
+  actorEmail?: string;
+  actorWhatsapp?: string;
+  waGatewayReady?: boolean;
   currentPeriod: string;
   currentPeriodLabel: string;
   configured: boolean;
   settings: PortalOrgSettings;
   bsi: PortalBsiInfo;
+  banks: PortalBankInfo[];
   programs: PortalProgram[];
   admin?: {
     canEditSettings: boolean;
     students: AdminStudentRow[];
     teachers: AdminTeacherRow[];
     invoices: PortalInvoiceRow[];
+    payrollHistory: AdminPayrollHistoryRow[];
+    financeRecap: {
+      periods: FinancePeriodRecap[];
+      overall: FinanceOverallRecap;
+    };
+    todaySchedules: TodayScheduleReminderItem[];
     invites: {
       id: string;
       inviteCode: string;
@@ -197,6 +287,7 @@ export type PortalDashboardPayload = {
     name: string;
     username: string;
     email: string;
+    whatsapp?: string;
     gender: UiGender;
     bankName: string;
     bankAccountNumber: string;
@@ -216,6 +307,17 @@ export type PortalDashboardPayload = {
       proofDataUrl: string;
       proofUploadedAt: string;
     };
+    payrollHistory?: {
+      period: string;
+      periodLabel: string;
+      status: string;
+      statusLabel: string;
+      paidDate: string;
+      totalSalary: number;
+      bonusAmount: number;
+      proofFileName: string;
+      proofDataUrl: string;
+    }[];
     students: {
       id: string;
       name: string;
@@ -224,6 +326,9 @@ export type PortalDashboardPayload = {
       onlinePlatform: string;
       learningLink: string;
       schedulePreference: string;
+      meetingsPerWeek: number;
+      scheduleDays: number[];
+      scheduleTime: string;
       domicile: string;
       programId: string;
       programName: string;
@@ -240,6 +345,7 @@ export type PortalDashboardPayload = {
     name: string;
     username: string;
     email: string;
+    whatsapp?: string;
     gender: UiGender;
     guardianName: string;
     programId: string;
@@ -248,6 +354,9 @@ export type PortalDashboardPayload = {
     onlinePlatform: string;
     learningLink: string;
     schedulePreference: string;
+    meetingsPerWeek: number;
+    scheduleDays: number[];
+    scheduleTime: string;
     teacherName: string;
     waGroupUrl: string;
     autoEval: AutoEvalSummary;

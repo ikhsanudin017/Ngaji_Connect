@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { motion } from "motion/react";
+import { AdminFinanceOverview, AdminProgramTools, AdminFeeModal, AdminScheduleReminders, AdminPayrollHistory } from "./admin-tools";
+import { Eye, EyeOff, Users, WalletCards, CircleDollarSign, GraduationCap, BookOpen, Palette, Settings2, Menu } from "lucide-react";
 import { toast } from "sonner";
 import { jakartaDate, money } from "@/lib/domain";
 import { api } from "@/lib/client";
@@ -49,6 +51,18 @@ export function AdminPortal({
   const [activeTab, setActiveTab] = useState<AdminTab>(
     isSuperAdmin ? "santri" : "bendahara",
   );
+  const [studentSearch, setStudentSearch] = useState("");
+  const [studentPlacement, setStudentPlacement] = useState("all");
+  const [studentGender, setStudentGender] = useState("all");
+  const [invoicePeriod, setInvoicePeriod] = useState(data.currentPeriod);
+  const [invoiceStatus, setInvoiceStatus] = useState("all");
+  const [teacherSearch, setTeacherSearch] = useState("");
+  const [payPeriod, setPayPeriod] = useState(data.currentPeriod);
+  const [feeStudent, setFeeStudent] = useState<AdminStudentRow | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [sFrequency, setSFrequency] = useState(2);
+  const [sDays, setSDays] = useState<number[]>([]);
+  const [sTime, setSTime] = useState("");
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [busyAction, setBusyAction] = useState(false);
 
@@ -69,12 +83,6 @@ export function AdminPortal({
 
   // Invoice Proof & Edit BSI Modals
   const [previewInvoice, setPreviewInvoice] = useState<PortalInvoiceRow | null>(null);
-  const [bsiModalOpen, setBsiModalOpen] = useState(false);
-  const [bsiBank, setBsiBank] = useState(data.bsi.bankName);
-  const [bsiCode, setBsiCode] = useState(data.bsi.bankCode);
-  const [bsiRek, setBsiRek] = useState(data.bsi.accountNumber);
-  const [bsiHolder, setBsiHolder] = useState(data.bsi.accountHolder);
-
   // WA Reminder Modal
   const [waModalOpen, setWaModalOpen] = useState(false);
 
@@ -134,6 +142,8 @@ export function AdminPortal({
   const [reminderDay, setReminderDay] = useState(data.settings.reminderDayStart);
 
   const [progDrafts, setProgDrafts] = useState(data.programs);
+  const [programSource, setProgramSource] = useState(data.programs);
+  if (programSource !== data.programs) { setProgramSource(data.programs); setProgDrafts(data.programs); }
   const [syncUnpaid, setSyncUnpaid] = useState(true);
 
   const [wgSantriPutra, setWgSantriPutra] = useState(data.settings.waGroups.santriPutra);
@@ -145,12 +155,24 @@ export function AdminPortal({
     data.settings.waGroups.pengajarPutri,
   );
 
+  const currentRecap = admin.financeRecap.periods.find(p=>p.period===data.currentPeriod);
+  const filteredStudents = admin.students.filter(s => `${s.name} ${s.email} ${s.studentCode} ${s.username}`.toLowerCase().includes(studentSearch.toLowerCase()) && (studentPlacement === "all" || (studentPlacement === "unassigned" ? !s.teacherId : !!s.teacherId)) && (studentGender === "all" || s.gender === studentGender));
+  const filteredInvoices = admin.invoices.filter(i=>(!invoicePeriod || i.period === invoicePeriod) && (invoiceStatus === "all" || i.statusLabel === invoiceStatus));
+  const filteredTeachers = admin.teachers.filter(t=>`${t.name} ${t.email} ${t.teacherCode}`.toLowerCase().includes(teacherSearch.toLowerCase()));
+  const payrollTeachers = filteredTeachers.map(t => {
+    const saved = admin.payrollHistory.find(p => p.teacherId === t.id && p.period === payPeriod);
+    return {...t, binaanCount: saved?.binaanCount ?? t.binaanCount, salary: saved ? {...saved} : {...t.salary, status:"BELUM_DIGAJI", statusLabel:"Belum Digaji", period:payPeriod, bonusAmount:0, paidDate:"", proofDataUrl:"", proofFileName:"", adminNote:"", ratePerStudent:data.settings.honorPerSantriBulan, baseSalary:t.binaanCount*data.settings.honorPerSantriBulan, totalSalary:t.binaanCount*data.settings.honorPerSantriBulan}};
+  });
+  const navigation = [
+    ...(isSuperAdmin ? [{id:"santri" as AdminTab,label:"Santri",icon:Users}] : []),
+    {id:"bendahara" as AdminTab,label:"Keuangan",icon:WalletCards},
+    {id:"gaji_pengajar" as AdminTab,label:"Gaji Pengajar",icon:CircleDollarSign},
+    ...(isSuperAdmin ? [{id:"pengajar" as AdminTab,label:"Pengajar",icon:GraduationCap},{id:"rapor" as AdminTab,label:"Rapor",icon:BookOpen},{id:"logo_tema" as AdminTab,label:"Tema & Logo",icon:Palette},{id:"pengaturan" as AdminTab,label:"Program & pengaturan",icon:Settings2}] : [])
+  ];
   const totalSantri = admin.students.length;
   const waitingPlacement = admin.students.filter((s) => !s.teacherId).length;
   const currentMonthBills = admin.invoices.filter((i) => i.period === data.currentPeriod);
-  const paidIncome = currentMonthBills
-    .filter((i) => i.statusLabel === "Lunas")
-    .reduce((acc, cur) => acc + cur.amount, 0);
+  const paidIncome = currentRecap?.totalIncome ?? 0;
   const waitingVerifyCount = currentMonthBills.filter(
     (i) => i.statusLabel === "Menunggu Verifikasi",
   ).length;
@@ -179,6 +201,7 @@ export function AdminPortal({
   }
 
   function openAddSantri() {
+    setSFrequency(2); setSDays([]); setSTime("");
     setEditingSantriId("");
     setSName("");
     setSGender("Putra");
@@ -195,6 +218,7 @@ export function AdminPortal({
   }
 
   function openEditSantri(s: AdminStudentRow) {
+    setSFrequency(s.meetingsPerWeek); setSDays(s.scheduleDays); setSTime(s.scheduleTime);
     setEditingSantriId(s.id);
     setSName(s.name);
     setSGender(s.gender);
@@ -222,6 +246,7 @@ export function AdminPortal({
         programId: sProgramId,
         learningMode: sMode,
         schedulePreference: sSchedule.trim(),
+        meetingsPerWeek: sFrequency, scheduleDays: sDays, scheduleTime: sTime,
         onlinePlatform: sMode === "Online" ? sPlatform : "",
         learningLink: sMode === "Online" ? sLink.trim() : "",
         whatsapp: sWhatsapp.trim(),
@@ -255,6 +280,9 @@ export function AdminPortal({
   }
 
   function openPayTeacherModal(t: AdminTeacherRow) {
+    const saved = admin.payrollHistory.find(p => p.teacherId === t.id && p.period === payPeriod);
+    t = { ...t, salary: saved ? { ...saved } : { ...t.salary, status: "BELUM_DIGAJI", statusLabel: "Belum digaji", bonusAmount: 0, paidDate: "", adminNote: "", proofFileName: "", proofDataUrl: "", ratePerStudent: data.settings.honorPerSantriBulan, baseSalary: t.binaanCount * data.settings.honorPerSantriBulan, totalSalary: t.binaanCount * data.settings.honorPerSantriBulan } };
+    t = {...t, binaanCount: admin.teachers.find(p=>p.id===t.id)?.binaanCount ?? t.binaanCount};
     setPayTeacher(t);
     setPayStatus("SUDAH_DIGAJI");
     setPayBonus(t.salary.bonusAmount || 0);
@@ -283,6 +311,8 @@ export function AdminPortal({
       {
         action: "pay-teacher",
         teacherId: payTeacher.id,
+        period: payPeriod,
+        ratePerStudent: payTeacher.salary.ratePerStudent,
         status: payStatus,
         bonusAmount: payBonus,
         paidDate: payDate,
@@ -374,193 +404,25 @@ export function AdminPortal({
   });
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      {/* Admin Header */}
-      <div className="theme-primary-bg text-white rounded-3xl p-5 sm:p-8 mb-5 sm:mb-6 shadow-soft-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <h1 className="font-heading font-extrabold text-2xl sm:text-3xl">
-            Pusat Kendali Admin &amp; Bendahara
-          </h1>
-          <p className="text-xs sm:text-sm text-white/90 mt-1">
-            Kelola santri, pengajar, iuran BSI, gaji, dan pengaturan lembaga.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setWaModalOpen(true)}
-            className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-heading font-bold text-xs transition shadow-xs"
-          >
-            Pengingat WA ({unpaidCount})
-          </button>
-          {isSuperAdmin && (
-            <button
-              type="button"
-              onClick={openAddSantri}
-              className="px-4 py-2.5 rounded-xl bg-white text-slate-900 hover:bg-stone-100 font-heading font-bold text-xs transition"
-            >
-              + Tambah Santri
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5 sm:mb-6">
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-stone-200 dark:border-slate-800 shadow-2xs">
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Total Santri
-          </span>
-          <p className="font-heading font-extrabold text-2xl sm:text-3xl text-slate-900 dark:text-white mt-1">
-            {totalSantri}
-          </p>
-          <span
-            className={`text-[11px] font-bold ${
-              waitingPlacement > 0
-                ? "text-rose-600 dark:text-rose-400"
-                : "theme-primary-text"
-            } mt-1 block`}
-          >
-            {waitingPlacement > 0
-              ? `${waitingPlacement} Belum Ditempatkan`
-              : "Semua ditempatkan"}
-          </span>
-        </div>
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-stone-200 dark:border-slate-800 shadow-2xs">
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Honor / Santri
-          </span>
-          <p className="font-heading font-extrabold text-xl sm:text-2xl theme-accent-text mt-1">
-            {money(data.settings.honorPerSantriBulan)}
-          </p>
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
-            Tarif per bulan
-          </span>
-        </div>
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-stone-200 dark:border-slate-800 shadow-2xs">
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Iuran Lunas ({data.currentPeriodLabel})
-          </span>
-          <p className="font-heading font-extrabold text-xl sm:text-2xl theme-primary-text mt-1">
-            {money(paidIncome)}
-          </p>
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
-            Bank BSI ({data.bsi.bankCode})
-          </span>
-        </div>
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-stone-200 dark:border-slate-800 shadow-2xs">
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Bukti TF Pending
-          </span>
-          <p className="font-heading font-extrabold text-2xl sm:text-3xl text-amber-600 dark:text-amber-400 mt-1">
-            {waitingVerifyCount}
-          </p>
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
-            Perlu verifikasi
-          </span>
-        </div>
-      </div>
-
-      {/* 7 Admin Navigation Tabs (Single row on desktop, horizontal scroll on phones) */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar bg-white dark:bg-slate-900 p-1.5 rounded-2xl border border-stone-200 dark:border-slate-800 mb-6 shadow-2xs">
-        {isSuperAdmin && (
-          <button
-            type="button"
-            onClick={() => setActiveTab("santri")}
-            className={`shrink-0 whitespace-nowrap px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 ${
-              activeTab === "santri"
-                ? "theme-primary-bg text-white"
-                : "text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800"
-            }`}
-          >
-            <span>Santri</span>
-            {waitingPlacement > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] bg-rose-500 text-white font-extrabold">
-                {waitingPlacement}
-              </span>
-            )}
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => setActiveTab("bendahara")}
-          className={`shrink-0 whitespace-nowrap px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 ${
-            activeTab === "bendahara"
-              ? "theme-primary-bg text-white"
-              : "text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800"
-          }`}
-        >
-          <span>Iuran BSI</span>
-          {waitingVerifyCount > 0 && (
-            <span className="px-2 py-0.5 rounded-full text-[10px] bg-amber-400 text-slate-950 font-extrabold">
-              {waitingVerifyCount}
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("gaji_pengajar")}
-          className={`shrink-0 whitespace-nowrap px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
-            activeTab === "gaji_pengajar"
-              ? "theme-primary-bg text-white"
-              : "text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800"
-          }`}
-        >
-          Gaji Pengajar
-        </button>
-        {isSuperAdmin && (
-          <>
-            <button
-              type="button"
-              onClick={() => setActiveTab("pengajar")}
-              className={`shrink-0 whitespace-nowrap px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
-                activeTab === "pengajar"
-                  ? "theme-primary-bg text-white"
-                  : "text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800"
-              }`}
-            >
-              Pengajar ({admin.teachers.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("rapor")}
-              className={`shrink-0 whitespace-nowrap px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
-                activeTab === "rapor"
-                  ? "theme-primary-bg text-white"
-                  : "text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800"
-              }`}
-            >
-              Rapor
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("logo_tema")}
-              className={`shrink-0 whitespace-nowrap px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
-                activeTab === "logo_tema"
-                  ? "theme-primary-bg text-white"
-                  : "text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800"
-              }`}
-            >
-              Tema &amp; Logo
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("pengaturan")}
-              className={`shrink-0 whitespace-nowrap px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
-                activeTab === "pengaturan"
-                  ? "theme-primary-bg text-white"
-                  : "text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800"
-              }`}
-            >
-              Pengaturan
-            </button>
-          </>
-        )}
-      </div>
-
+    <div className="admin-portal max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-24 lg:pb-8">
+      <header className="admin-command">
+        <div><p className="text-xs font-semibold theme-primary-text">{isSuperAdmin ? "Administrator Utama" : "Bendahara"} · {data.currentPeriodLabel}</p><h1 className="font-heading font-bold text-xl sm:text-2xl mt-1">Operasional lembaga</h1></div>
+        <div className="admin-command-actions"><motion.button whileTap={{ scale: 0.98 }} onClick={() => setWaModalOpen(true)}>Pengingat WA ({unpaidCount})</motion.button>{isSuperAdmin && <motion.button whileTap={{ scale: 0.98 }} className="theme-primary-bg text-white" onClick={openAddSantri}>+ Santri Baru</motion.button>}</div>
+      </header>
+      <dl className="admin-metrics">
+        <div><dt>Santri aktif</dt><dd>{totalSantri}</dd><p>{waitingPlacement} belum ditempatkan</p></div>
+        <div><dt>Pemasukan bulan ini</dt><dd>{money(paidIncome)}</dd><p>{waitingVerifyCount} menunggu verifikasi</p></div>
+        <div><dt>Pengeluaran gaji</dt><dd>{money(currentRecap?.totalPayrollExpense ?? 0)}</dd><p>{data.currentPeriodLabel}</p></div>
+        <div><dt>Saldo kas bersih</dt><dd>{money(currentRecap?.netCashflow ?? 0)}</dd><p>Pemasukan dikurangi gaji</p></div>
+      </dl>
+      <div className="admin-workspace">
+      <nav className="admin-navigation" aria-label="Navigasi administrasi">
+        {navigation.map(({id,label,icon: Icon}) => <motion.button key={id} whileTap={{scale:0.98}} aria-current={activeTab === id ? "page" : undefined} onClick={() => setActiveTab(id)}><Icon size={19} aria-hidden="true"/><span>{label}</span>{activeTab === id && <motion.span className="admin-nav-indicator" layoutId="admin-navigation" transition={{type:"spring",stiffness:420,damping:35}}/>}</motion.button>)}
+      </nav>
+      <div className="admin-workspace-content" id="admin-panel">
       {/* TAB 1: SANTRI & PENENTUAN PENGAJAR */}
       {activeTab === "santri" && isSuperAdmin && (
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-stone-200 dark:border-slate-800 shadow-2xs overflow-hidden">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-stone-200 dark:border-slate-800 shadow-none overflow-hidden">
           <div className="p-5 sm:p-6 border-b border-stone-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
@@ -577,13 +439,18 @@ export function AdminPortal({
               Impor / Ekspor Lanjutan →
             </Link>
           </div>
-          <div className="px-5 py-2 bg-stone-50 dark:bg-slate-800/40 text-[11px] text-slate-500 dark:text-slate-400 sm:hidden border-b border-stone-200 dark:border-slate-800">
+          <div className="admin-swipe-hint px-5 py-2 bg-stone-50 dark:bg-slate-800/40 text-xs text-slate-500 dark:text-slate-400 sm:hidden border-b border-stone-200 dark:border-slate-800">
             Geser tabel ke samping untuk melihat seluruh kolom →
           </div>
+          <div className="admin-filters">
+            <label>Cari santri<input type="search" value={studentSearch} onChange={e=>setStudentSearch(e.target.value)} placeholder="Nama, kode, atau email"/></label>
+            <label>Penempatan<select value={studentPlacement} onChange={e=>setStudentPlacement(e.target.value)}><option value="all">Semua penempatan</option><option value="unassigned">Belum ditempatkan</option><option value="assigned">Sudah ditempatkan</option></select></label>
+            <label>Gender<select value={studentGender} onChange={e=>setStudentGender(e.target.value)}><option value="all">Putra & Putri</option><option>Putra</option><option>Putri</option></select></label>
+          </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px] text-left border-collapse">
+            <table className="admin-responsive-table admin-students w-full min-w-[680px] text-left border-collapse">
               <thead>
-                <tr className="bg-sandWarm dark:bg-slate-800/70 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 border-b border-stone-200 dark:border-slate-800">
+                <tr className="bg-sandWarm dark:bg-slate-800/70 text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 border-b border-stone-200 dark:border-slate-800">
                   <th className="py-3.5 px-4">Santri &amp; Akun</th>
                   <th className="py-3.5 px-4">Program &amp; Mode</th>
                   <th className="py-3.5 px-4">Tentukan Pengajar (Admin)</th>
@@ -592,14 +459,14 @@ export function AdminPortal({
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-200 dark:divide-slate-800 text-xs sm:text-sm">
-                {admin.students.length === 0 ? (
+                {filteredStudents.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-8 text-center text-slate-500">
                       Belum ada data santri aktif.
                     </td>
                   </tr>
                 ) : (
-                  admin.students.map((s) => {
+                  filteredStudents.map((s) => {
                     const isPutra = s.gender === "Putra";
                     const genderTeachers = admin.teachers.filter((t) => t.gender === s.gender);
                     const revealed = Boolean(revealedIds[s.id]);
@@ -609,7 +476,7 @@ export function AdminPortal({
                           <div className="font-bold text-slate-900 dark:text-white">{s.name}</div>
                           <div className="flex flex-wrap items-center gap-1.5 mt-1">
                             <span
-                              className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                              className={`px-2 py-0.5 rounded-md text-xs font-bold ${
                                 isPutra
                                   ? "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200"
                                   : "bg-pink-100 text-pink-900 dark:bg-pink-950 dark:text-pink-200"
@@ -617,10 +484,10 @@ export function AdminPortal({
                             >
                               {s.gender}
                             </span>
-                            <span className="text-[11px] font-mono text-slate-600 dark:text-slate-300">
+                            <span className="text-xs font-mono text-slate-600 dark:text-slate-300">
                               {s.email || s.username}
                             </span>
-                            <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+                            <span className="inline-flex items-center gap-1 text-xs text-slate-500">
                               • Pass:{" "}
                               <code className="font-mono font-semibold text-slate-800 dark:text-slate-200">
                                 {s.currentPassword
@@ -654,7 +521,7 @@ export function AdminPortal({
                               ? ` (${s.onlinePlatform})`
                               : ""}
                           </span>
-                          <span className="text-[11px] text-slate-400 block">
+                          <span className="text-xs text-slate-400 block">
                             {s.schedulePreference || "Jadwal fleksibel"}
                           </span>
                         </td>
@@ -682,6 +549,7 @@ export function AdminPortal({
                             <option value="">
                               -- Menunggu Penempatan ({isPutra ? "Ustadz" : "Ustadzah"}) --
                             </option>
+                            {s.teacherId && !genderTeachers.some(t=>t.id===s.teacherId) && <option value={s.teacherId} disabled>{admin.teachers.find(t=>t.id===s.teacherId)?.name ?? "Pengajar sebelumnya"} · Periksa penempatan</option>}
                             {genderTeachers.map((gt) => (
                               <option key={gt.id} value={gt.id}>
                                 {gt.name}
@@ -710,7 +578,7 @@ export function AdminPortal({
                                         `Link kelas online baru dibuat untuk ${s.name}!`,
                                       )
                                     }
-                                    className="mt-1 text-[11px] bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-stone-200 dark:hover:bg-slate-700 px-2 py-0.5 rounded"
+                                    className="mt-1 text-xs bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-stone-200 dark:hover:bg-slate-700 px-2 py-0.5 rounded"
                                   >
                                     Buat Ulang
                                   </button>
@@ -730,7 +598,7 @@ export function AdminPortal({
                                 </button>
                               )
                             ) : (
-                              <span className="text-[11px] text-amber-800 dark:text-amber-300">
+                              <span className="text-xs text-amber-800 dark:text-amber-300">
                                 Tentukan pengajar dulu
                               </span>
                             )
@@ -741,6 +609,7 @@ export function AdminPortal({
                           )}
                         </td>
                         <td className="py-4 px-4 text-right space-x-1 whitespace-nowrap">
+                          <button type="button" className="text-xs font-semibold px-3 py-2 theme-primary-text" onClick={()=>setFeeStudent(s)}>Iuran khusus</button>
                           <button
                             type="button"
                             onClick={() => openEditSantri(s)}
@@ -769,52 +638,13 @@ export function AdminPortal({
       {/* TAB 2: IURAN BSI & PENGINGAT WA */}
       {activeTab === "bendahara" && (
         <div className="space-y-6">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-stone-200 dark:border-slate-800 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider theme-primary-text">
-                Rekening Resmi Iuran Bulanan ({data.bsi.bankName} • Kode {data.bsi.bankCode})
-              </span>
-              <p className="font-mono font-bold text-base mt-1">
-                No. Rek: {data.bsi.accountNumber}{" "}
-                <span className="font-sans font-normal text-xs text-slate-600 dark:text-slate-300">
-                  a.n. {data.bsi.accountHolder}
-                </span>
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Pengingat otomatis aktif setiap tanggal{" "}
-                <strong>{data.settings.reminderDayStart}</strong> awal bulan ke grup Putra/Putri
-                &amp; WA pribadi.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setWaModalOpen(true)}
-                className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold"
-              >
-                Kirim Pengingat WA Grup &amp; Pribadi
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setBsiBank(data.bsi.bankName);
-                  setBsiCode(data.bsi.bankCode);
-                  setBsiRek(data.bsi.accountNumber);
-                  setBsiHolder(data.bsi.accountHolder);
-                  setBsiModalOpen(true);
-                }}
-                className="px-3.5 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold"
-              >
-                Edit Rekening BSI
-              </button>
-            </div>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-stone-200 dark:border-slate-800 shadow-2xs overflow-hidden">
+          <AdminFinanceOverview data={data} onAction={runAction}/>
+          <div className="admin-filters"><label>Periode tagihan<input type="month" value={invoicePeriod} onChange={e=>setInvoicePeriod(e.target.value)}/></label><label>Status pembayaran<select value={invoiceStatus} onChange={e=>setInvoiceStatus(e.target.value)}><option value="all">Semua status</option><option>Lunas</option><option>Menunggu Verifikasi</option><option>Belum Bayar</option></select></label><button onClick={()=>{setInvoicePeriod("");setInvoiceStatus("all");}}>Semua periode</button></div>
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-stone-200 dark:border-slate-800 shadow-none overflow-hidden">
             <div className="p-5 sm:p-6 border-b border-stone-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
-                  Tagihan &amp; Verifikasi Iuran BSI
+                  Tagihan &amp; Verifikasi Iuran bulanan
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Verifikasi bukti transfer atau kirim pengingat lewat WhatsApp.
@@ -825,38 +655,38 @@ export function AdminPortal({
                 disabled={busyAction}
                 onClick={() =>
                   runAction(
-                    { action: "sync-monthly-invoices" },
-                    `Tagihan ${data.currentPeriodLabel} disinkronkan!`,
+                    { action: "sync-monthly-invoices", period: invoicePeriod || data.currentPeriod },
+                    `Tagihan ${invoicePeriod || data.currentPeriod} disinkronkan!`,
                   )
                 }
                 className="px-4 py-2 rounded-xl theme-primary-bg text-white text-xs font-bold shrink-0"
               >
-                Sinkronkan Tagihan {data.currentPeriodLabel}
+                Sinkronkan tagihan {invoicePeriod || data.currentPeriod}
               </button>
             </div>
-            <div className="px-5 py-2 bg-stone-50 dark:bg-slate-800/40 text-[11px] text-slate-500 dark:text-slate-400 sm:hidden border-b border-stone-200 dark:border-slate-800">
+            <div className="admin-swipe-hint px-5 py-2 bg-stone-50 dark:bg-slate-800/40 text-xs text-slate-500 dark:text-slate-400 sm:hidden border-b border-stone-200 dark:border-slate-800">
               Geser tabel ke samping untuk melihat seluruh kolom →
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[680px] text-left border-collapse">
+              <table className="admin-responsive-table admin-invoices w-full min-w-[680px] text-left border-collapse">
                 <thead>
-                  <tr className="bg-sandWarm dark:bg-slate-800/70 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 border-b border-stone-200 dark:border-slate-800">
+                  <tr className="bg-sandWarm dark:bg-slate-800/70 text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 border-b border-stone-200 dark:border-slate-800">
                     <th className="py-3.5 px-4">Santri &amp; WA</th>
-                    <th className="py-3.5 px-4">Nominal (BSI)</th>
+                    <th className="py-3.5 px-4">Nominal</th>
                     <th className="py-3.5 px-4">Status</th>
                     <th className="py-3.5 px-4">Bukti Transfer</th>
                     <th className="py-3.5 px-4 text-right">Aksi Bendahara &amp; WA</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-200 dark:divide-slate-800 text-xs sm:text-sm">
-                  {admin.invoices.length === 0 ? (
+                  {filteredInvoices.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="py-8 text-center text-slate-500">
                         Belum ada tagihan tercatat.
                       </td>
                     </tr>
                   ) : (
-                    admin.invoices.map((item) => {
+                    filteredInvoices.map((item) => {
                       let badgeClass =
                         "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200";
                       if (item.statusLabel === "Lunas") {
@@ -890,7 +720,7 @@ export function AdminPortal({
                           <td className="py-4 px-4">
                             <span className="font-bold text-slate-900 dark:text-white block">
                               {item.studentName}{" "}
-                              <span className="text-[11px] font-normal text-slate-500">
+                              <span className="text-xs font-normal text-slate-500">
                                 ({item.studentGender})
                               </span>
                             </span>
@@ -902,18 +732,18 @@ export function AdminPortal({
                             <span className="font-heading font-bold theme-primary-text block">
                               {money(item.amount)}
                             </span>
-                            <span className="text-[11px] text-slate-500">
+                            <span className="text-xs text-slate-500">
                               {data.bsi.bankName} ({data.bsi.bankCode})
                             </span>
                           </td>
                           <td className="py-4 px-4">
                             <span
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${badgeClass}`}
+                              className={`px-2.5 py-1 rounded-full text-xs font-bold ${badgeClass}`}
                             >
                               {item.statusLabel}
                             </span>
                             {item.lastReminderSentAt && (
-                              <span className="text-[10px] theme-primary-text block mt-1">
+                              <span className="text-xs theme-primary-text block mt-1">
                                 Diingatkan WA: {item.lastReminderSentAt}
                               </span>
                             )}
@@ -956,7 +786,7 @@ export function AdminPortal({
                                   onClick={() =>
                                     runAction(
                                       { action: "verify-iuran", invoiceId: item.id },
-                                      "Iuran BSI berhasil diverifikasi LUNAS!",
+                                      "Iuran berhasil diverifikasi LUNAS!",
                                     )
                                   }
                                   className="px-3 py-1.5 rounded-lg theme-primary-bg text-white text-xs font-bold"
@@ -1023,9 +853,12 @@ export function AdminPortal({
       {/* TAB 3: REKENING & GAJI PENGAJAR */}
       {activeTab === "gaji_pengajar" && (
         <div className="space-y-6">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-stone-200 dark:border-slate-800 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="admin-filters"><label>Cari pengajar<input type="search" value={teacherSearch} onChange={e=>setTeacherSearch(e.target.value)} placeholder="Nama atau email"/></label><label>Periode gaji<input type="month" required value={payPeriod} onChange={e=>{if(e.target.value)setPayPeriod(e.target.value);}}/></label></div>
+          <AdminPayrollHistory data={data} period={payPeriod}/>
+
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-stone-200 dark:border-slate-800 shadow-none flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider theme-accent-text">
+              <span className="text-xs font-bold uppercase tracking-wider theme-accent-text">
                 Pengaturan Honor Bulanan Pengajar
               </span>
               <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white mt-0.5">
@@ -1069,19 +902,19 @@ export function AdminPortal({
             )}
           </div>
 
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-stone-200 dark:border-slate-800 shadow-2xs overflow-hidden">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-stone-200 dark:border-slate-800 shadow-none overflow-hidden">
             <div className="p-5 sm:p-6 border-b border-stone-200 dark:border-slate-800">
               <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
                 Honor &amp; Status Gaji Pengajar ({data.currentPeriodLabel})
               </h3>
             </div>
-            <div className="px-5 py-2 bg-stone-50 dark:bg-slate-800/40 text-[11px] text-slate-500 dark:text-slate-400 sm:hidden border-b border-stone-200 dark:border-slate-800">
+            <div className="admin-swipe-hint px-5 py-2 bg-stone-50 dark:bg-slate-800/40 text-xs text-slate-500 dark:text-slate-400 sm:hidden border-b border-stone-200 dark:border-slate-800">
               Geser tabel ke samping untuk melihat seluruh kolom →
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[680px] text-left border-collapse">
+              <table className="admin-responsive-table admin-payroll w-full min-w-[680px] text-left border-collapse">
                 <thead>
-                  <tr className="bg-sandWarm dark:bg-slate-800/70 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 border-b border-stone-200 dark:border-slate-800">
+                  <tr className="bg-sandWarm dark:bg-slate-800/70 text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 border-b border-stone-200 dark:border-slate-800">
                     <th className="py-3.5 px-4">Pengajar</th>
                     <th className="py-3.5 px-4">Rekening Aktif Pengajar</th>
                     <th className="py-3.5 px-4">Santri × Tarif = Total</th>
@@ -1090,14 +923,14 @@ export function AdminPortal({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-200 dark:divide-slate-800 text-xs sm:text-sm">
-                  {admin.teachers.length === 0 ? (
+                  {payrollTeachers.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="py-8 text-center text-slate-500">
                         Belum ada pengajar terdaftar.
                       </td>
                     </tr>
                   ) : (
-                    admin.teachers.map((p) => {
+                    payrollTeachers.map((p) => {
                       const isPaid = p.salary.status === "SUDAH_DIGAJI";
                       return (
                         <tr
@@ -1109,7 +942,7 @@ export function AdminPortal({
                               {p.name}
                             </span>
                             <span
-                              className={`text-[11px] font-semibold ${
+                              className={`text-xs font-semibold ${
                                 p.gender === "Putra"
                                   ? "text-sky-700 dark:text-sky-300"
                                   : "text-pink-700 dark:text-pink-300"
@@ -1125,7 +958,7 @@ export function AdminPortal({
                                 <span className="font-mono text-xs theme-primary-text font-bold">
                                   {p.bankAccountNumber}
                                 </span>
-                                <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+                                <span className="text-xs text-slate-500 dark:text-slate-400 block">
                                   a.n. {p.bankAccountHolder || "-"}
                                 </span>
                               </>
@@ -1145,7 +978,7 @@ export function AdminPortal({
                           </td>
                           <td className="py-4 px-4">
                             <span
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                              className={`px-2.5 py-1 rounded-full text-xs font-bold ${
                                 isPaid
                                   ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"
                                   : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200"
@@ -1174,7 +1007,7 @@ export function AdminPortal({
                                     : "theme-primary-bg text-white"
                                 }`}
                               >
-                                {isPaid ? "Edit / Upload Bukti" : "Bayar & Upload Bukti"}
+                                {isPaid ? "Edit / Upload Bukti" : "Bayar Gaji Sekarang"}
                               </button>
                             </div>
                           </td>
@@ -1191,8 +1024,8 @@ export function AdminPortal({
 
       {/* TAB 4: AKUN PENGAJAR & UNDANGAN */}
       {activeTab === "pengajar" && isSuperAdmin && (
-        <div className="space-y-6">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-stone-200 dark:border-slate-800 shadow-2xs">
+        <div className="space-y-6"><div className="admin-filters"><label>Cari pengajar<input type="search" value={teacherSearch} onChange={e=>setTeacherSearch(e.target.value)} placeholder="Nama, kode, atau email"/></label></div>
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-stone-200 dark:border-slate-800 shadow-none">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <div>
                 <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
@@ -1225,7 +1058,7 @@ export function AdminPortal({
                   >
                     <div className="min-w-0">
                       <span className="text-xs font-bold block">{inv.label}</span>
-                      <span className="text-[11px] font-mono theme-primary-text font-bold block mt-0.5">
+                      <span className="text-xs font-mono theme-primary-text font-bold block mt-0.5">
                         Kode: {inv.inviteCode} ({inv.genderTarget})
                       </span>
                     </div>
@@ -1263,7 +1096,7 @@ export function AdminPortal({
             </div>
           </div>
 
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-stone-200 dark:border-slate-800 shadow-2xs overflow-hidden">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-stone-200 dark:border-slate-800 shadow-none overflow-hidden">
             <div className="p-5 sm:p-6 border-b border-stone-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
@@ -1282,7 +1115,7 @@ export function AdminPortal({
               </button>
             </div>
             <div className="grid md:grid-cols-2 gap-4 p-5 sm:p-6">
-              {admin.teachers.map((p) => {
+              {filteredTeachers.map((p) => {
                 const isUstadz = p.gender === "Putra";
                 const revealed = Boolean(revealedIds[p.id]);
                 return (
@@ -1293,7 +1126,7 @@ export function AdminPortal({
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-2">
                         <span
-                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                          className={`px-2.5 py-1 rounded-full text-xs font-bold ${
                             isUstadz
                               ? "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200"
                               : "bg-pink-100 text-pink-900 dark:bg-pink-950 dark:text-pink-200"
@@ -1362,7 +1195,7 @@ export function AdminPortal({
 
       {/* TAB 5: RAPOR OTOMATIS */}
       {activeTab === "rapor" && isSuperAdmin && (
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-stone-200 dark:border-slate-800 shadow-2xs overflow-hidden">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-stone-200 dark:border-slate-800 shadow-none overflow-hidden">
           <div className="p-5 sm:p-6 border-b border-stone-200 dark:border-slate-800">
             <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
               Rekap Rapor Santri
@@ -1371,6 +1204,7 @@ export function AdminPortal({
               Nilai akhir dihitung otomatis dari evaluasi pertemuan pengajar.
             </p>
           </div>
+          <div className="flex flex-wrap gap-2 px-5 py-4">{["pdf","xlsx"].map(format=><a key={format} className="admin-button" href={`/api/portal/export-rapor?format=${format}`}>Rekap semua · {format === "pdf" ? "PDF" : "Excel"}</a>)}</div>
           <div className="divide-y divide-stone-200 dark:divide-slate-800">
             {admin.students.map((s) => {
               const teacher = admin.teachers.find((t) => t.id === s.teacherId);
@@ -1390,16 +1224,17 @@ export function AdminPortal({
                       Pertemuan: <strong>{s.autoEval.totalSesi}x</strong>
                     </span>
                   </div>
+                  <div className="flex flex-wrap gap-2 mb-4">{["pdf","xlsx"].map(format=><a key={format} className="admin-button" href={`/api/portal/export-rapor?format=${format}&studentId=${encodeURIComponent(s.id)}`}>Rapor {format === "pdf" ? "PDF" : "Excel"}</a>)}</div>
                   {s.autoEval.hasSessions ? (
                     <div className="grid md:grid-cols-4 gap-3 text-xs">
                       <div className="p-3 rounded-2xl theme-soft-badge border">
-                        <span className="text-[10px] font-bold uppercase block">
+                        <span className="text-xs font-bold uppercase block">
                           Nilai Akhir Otomatis
                         </span>
-                        <span className="font-heading font-extrabold text-xl">
+                        <span className="font-heading font-extrabold text-xl tabular-nums">
                           {s.autoEval.skorAkhir}/100
                         </span>
-                        <span className="text-[11px] font-bold block">
+                        <span className="text-xs font-bold block">
                           {s.autoEval.predikat.label}
                         </span>
                       </div>
@@ -1408,10 +1243,10 @@ export function AdminPortal({
                           key={lbl}
                           className="p-3 rounded-2xl bg-sandWarm dark:bg-slate-800/70 border border-stone-200 dark:border-slate-700"
                         >
-                          <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block line-clamp-1">
+                          <span className="text-xs font-bold text-slate-500 dark:text-slate-400 block">
                             {lbl}
                           </span>
-                          <span className="font-heading font-extrabold text-lg mt-1 block">
+                          <span className="font-heading font-extrabold text-lg tabular-nums mt-1 block">
                             {s.autoEval.rataIndikator[idx]}/100
                           </span>
                         </div>
@@ -1432,7 +1267,7 @@ export function AdminPortal({
       {/* TAB 6: LOGO & DESAIN TEMA */}
       {activeTab === "logo_tema" && isSuperAdmin && (
         <div className="space-y-6">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-stone-200 dark:border-slate-800 shadow-2xs">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 border border-stone-200 dark:border-slate-800 shadow-none">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
               <div>
                 <h3 className="font-heading font-bold text-xl text-slate-900 dark:text-white">
@@ -1488,7 +1323,7 @@ export function AdminPortal({
                         />
                       </div>
                       <span
-                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                        className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                           active
                             ? "theme-primary-bg text-white"
                             : "bg-stone-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
@@ -1509,7 +1344,7 @@ export function AdminPortal({
             </div>
           </div>
 
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-stone-200 dark:border-slate-800 shadow-2xs">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 border border-stone-200 dark:border-slate-800 shadow-none">
             <h3 className="font-heading font-bold text-xl text-slate-900 dark:text-white mb-5">
               Logo Lembaga
             </h3>
@@ -1534,7 +1369,7 @@ export function AdminPortal({
               <label className="flex items-center justify-between p-4 rounded-2xl bg-sandWarm dark:bg-slate-800/70 border border-stone-200 dark:border-slate-700 cursor-pointer">
                 <div>
                   <span className="font-bold text-xs block">Tampilkan Ikon Logo di Header</span>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
                     Aktifkan atau sembunyikan kotak logo di samping nama web.
                   </span>
                 </div>
@@ -1583,7 +1418,7 @@ export function AdminPortal({
                             {lp.glyph}
                           </span>
                         </div>
-                        <span className="text-[11px] font-bold leading-tight">{lp.label}</span>
+                        <span className="text-xs font-bold leading-tight">{lp.label}</span>
                       </label>
                     );
                   })}
@@ -1636,8 +1471,8 @@ export function AdminPortal({
 
       {/* TAB 7: NAMA WEB, PROGRAM & TARIF */}
       {activeTab === "pengaturan" && isSuperAdmin && (
-        <div className="space-y-6">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-stone-200 dark:border-slate-800 shadow-2xs">
+        <div className="space-y-6"><AdminProgramTools programs={data.programs} onAction={runAction}/>
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 border border-stone-200 dark:border-slate-800 shadow-none">
             <h3 className="font-heading font-bold text-xl text-slate-900 dark:text-white mb-4">
               Identitas Lembaga &amp; Honor
             </h3>
@@ -1749,7 +1584,7 @@ export function AdminPortal({
             </form>
           </div>
 
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-stone-200 dark:border-slate-800 shadow-2xs">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 border border-stone-200 dark:border-slate-800 shadow-none">
             <div className="mb-5">
               <h3 className="font-heading font-bold text-xl text-slate-900 dark:text-white">
                 Program &amp; Tarif Bulanan
@@ -1769,6 +1604,7 @@ export function AdminPortal({
                       monthlyFee: p.monthlyFee,
                       description: p.description,
                       indicators: p.indicators,
+                      learningMethods: p.learningMethods,
                     })),
                   },
                   "Nama program dan nominal iuran bulanan berhasil diperbarui!",
@@ -1783,7 +1619,7 @@ export function AdminPortal({
                     className="p-5 rounded-2xl bg-sandWarm dark:bg-slate-800/70 border border-stone-200 dark:border-slate-700 space-y-3"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="px-2.5 py-0.5 rounded-full theme-primary-bg text-white text-[11px] font-bold">
+                      <span className="px-2.5 py-0.5 rounded-full theme-primary-bg text-white text-xs font-bold">
                         Program 0{idx + 1}
                       </span>
                     </div>
@@ -1825,6 +1661,8 @@ export function AdminPortal({
                         className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-stone-300 dark:border-slate-700 font-heading font-extrabold theme-primary-text"
                       />
                     </div>
+                    <fieldset><legend className="text-xs font-semibold mb-2">Metode belajar</legend><div className="flex flex-wrap gap-3">{["Online","Offline"].map(method=><label key={method} className="admin-checkbox text-sm"><input type="checkbox" checked={prog.learningMethods.includes(method)} onChange={e=>setProgDrafts(prev=>prev.map((p,i)=>i===idx ? {...p,learningMethods:e.target.checked ? [...p.learningMethods,method] : p.learningMethods.filter(m=>m!==method)} : p))}/>{method}</label>)}</div></fieldset>
+                    {prog.indicators.map((value, indicatorIndex)=><label key={indicatorIndex} className="block text-xs font-semibold">Indikator {indicatorIndex+1}<input required maxLength={120} className="w-full border rounded-lg px-3 py-2 mt-1 bg-white dark:bg-slate-900" value={value} onChange={e=>setProgDrafts(prev=>prev.map((p,i)=>i===idx ? {...p,indicators:p.indicators.map((v,n)=>n===indicatorIndex ? e.target.value : v)} : p))}/></label>)}
                     <div>
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Deskripsi Singkat Program *
@@ -1870,7 +1708,7 @@ export function AdminPortal({
             </form>
           </div>
 
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-stone-200 dark:border-slate-800 shadow-2xs">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 border border-stone-200 dark:border-slate-800 shadow-none">
             <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white mb-4">
               Link Grup WhatsApp
             </h3>
@@ -1951,6 +1789,13 @@ export function AdminPortal({
         </div>
       )}
 
+      </div></div>
+      <nav className="admin-bottom-nav" aria-label="Akses cepat administrasi">
+        {navigation.filter(n => ["santri","bendahara","gaji_pengajar"].includes(n.id)).map(({id,label,icon: Icon}) => <motion.button key={id} whileTap={{scale:0.98}} aria-current={activeTab === id ? "page" : undefined} onClick={() => {setActiveTab(id); document.getElementById("admin-panel")?.scrollIntoView({block:"start"});}}><Icon size={21} aria-hidden="true"/><span>{label === "Gaji Pengajar" ? "Gaji guru" : label}</span></motion.button>)}
+        {isSuperAdmin && <button onClick={() => setMoreOpen(true)} aria-haspopup="dialog"><Menu size={21} aria-hidden="true"/><span>Lainnya</span></button>}
+      </nav>
+      <PortalModal open={moreOpen} onOpenChange={setMoreOpen} title="Menu administrasi"><div className="admin-more-menu">{navigation.filter(n=>!["santri","bendahara","gaji_pengajar"].includes(n.id)).map(({id,label,icon:Icon})=><button key={id} onClick={()=>{setActiveTab(id);setMoreOpen(false);}}><Icon size={20}/>{label}</button>)}</div></PortalModal>
+      <AdminFeeModal key={feeStudent?.id ?? "closed"} student={feeStudent} onClose={()=>setFeeStudent(null)} onAction={runAction}/>
       {/* MODALS */}
       {/* 1. Add/Edit Santri Modal */}
       <PortalModal
@@ -1961,6 +1806,9 @@ export function AdminPortal({
         }
       >
         <form onSubmit={handleSaveSantri} className="space-y-4 text-sm">
+          <div className="admin-filters"><label>Pertemuan per minggu<input type="number" min={1} max={7} value={sFrequency} onChange={e=>setSFrequency(Number(e.target.value))}/></label><label>Jam belajar<input type="time" value={sTime} onChange={e=>setSTime(e.target.value)}/></label></div>
+          <fieldset><legend className="text-xs font-semibold mb-2">Hari belajar</legend><div className="flex flex-wrap gap-2">{["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"].map((day,i)=><label key={day} className="inline-flex items-center gap-2 min-h-11 px-2 text-sm"><input type="checkbox" checked={sDays.includes(i)} onChange={e=>setSDays(e.target.checked ? [...sDays,i] : sDays.filter(n=>n!==i))}/>{day}</label>)}</div></fieldset>
+
           {editingStudentObj && (
             <div className="p-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-200 dark:border-slate-700 text-xs flex flex-wrap gap-3 justify-between">
               <span>
@@ -2212,7 +2060,7 @@ export function AdminPortal({
                     onClick={async () => {
                       await runAction(
                         { action: "verify-iuran", invoiceId: previewInvoice.id },
-                        "Iuran BSI berhasil diverifikasi LUNAS!",
+                        "Iuran berhasil diverifikasi LUNAS!",
                       );
                       setPreviewInvoice(null);
                     }}
@@ -2227,95 +2075,13 @@ export function AdminPortal({
         )}
       </PortalModal>
 
-      {/* 3. Edit Rekening BSI Modal */}
-      <PortalModal
-        open={bsiModalOpen}
-        onOpenChange={setBsiModalOpen}
-        title="Pengaturan Rekening Khusus Bank BSI"
-      >
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            await runAction(
-              {
-                action: "save-bsi",
-                bankName: bsiBank.trim(),
-                bankCode: bsiCode.trim(),
-                accountNumber: bsiRek.trim(),
-                accountHolder: bsiHolder.trim(),
-              },
-              "Rekening BSI diperbarui!",
-            );
-            setBsiModalOpen(false);
-          }}
-          className="space-y-4 text-sm"
-        >
-          <div className="grid sm:grid-cols-3 gap-3">
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-bold mb-1">Nama Bank *</label>
-              <input
-                type="text"
-                required
-                value={bsiBank}
-                onChange={(e) => setBsiBank(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold mb-1">Kode Bank *</label>
-              <input
-                type="text"
-                required
-                value={bsiCode}
-                onChange={(e) => setBsiCode(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 font-mono"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block text-xs font-bold mb-1">Nomor Rekening BSI *</label>
-            <input
-              type="text"
-              required
-              value={bsiRek}
-              onChange={(e) => setBsiRek(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 font-mono"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold mb-1">Atas Nama *</label>
-            <input
-              type="text"
-              required
-              value={bsiHolder}
-              onChange={(e) => setBsiHolder(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700"
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setBsiModalOpen(false)}
-              className="px-4 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              className="px-5 py-2 rounded-xl theme-primary-bg text-white text-xs font-bold"
-            >
-              Simpan Rekening BSI
-            </button>
-          </div>
-        </form>
-      </PortalModal>
-
       {/* 4. WA Reminder Modal */}
       <PortalModal
         open={waModalOpen}
         onOpenChange={setWaModalOpen}
         title="Pengingat Iuran Bulanan WhatsApp (Grup Putra/Putri & Personal)"
       >
+        <AdminScheduleReminders data={data} onAction={runAction}/>
         <div className="space-y-5 text-sm">
           <div className="p-3.5 rounded-2xl theme-soft-badge border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
@@ -2337,7 +2103,7 @@ export function AdminPortal({
                 <span className="text-xs font-bold text-sky-950 dark:text-sky-200 block mb-1">
                   Grup WA Santri Putra
                 </span>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 mb-3">
+                <p className="text-xs text-slate-600 dark:text-slate-300 mb-3">
                   Pesan otomatis khusus daftar tagihan santri Putra + rek. BSI.
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -2373,7 +2139,7 @@ export function AdminPortal({
                 <span className="text-xs font-bold text-pink-950 dark:text-pink-200 block mb-1">
                   Grup WA Santri Putri
                 </span>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 mb-3">
+                <p className="text-xs text-slate-600 dark:text-slate-300 mb-3">
                   Pesan otomatis khusus daftar tagihan santri Putri + rek. BSI.
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -2443,7 +2209,7 @@ export function AdminPortal({
                         <span className="text-xs font-bold text-slate-900 dark:text-white block">
                           {s.name} ({s.gender}) • {money(bill.amount)}
                         </span>
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+                        <span className="text-xs text-slate-500 dark:text-slate-400 block">
                           WA: {s.whatsapp || "Belum diisi"} • Status:{" "}
                           <strong>{bill.statusLabel}</strong>
                         </span>
@@ -2483,7 +2249,7 @@ export function AdminPortal({
         title={payTeacher ? `Penggajian & Bukti Transfer — ${payTeacher.name}` : ""}
       >
         {payTeacher && (
-          <form onSubmit={handlePayTeacherSubmit} className="space-y-4 text-sm">
+          <form onSubmit={handlePayTeacherSubmit} className="space-y-4 text-sm"><p className="text-sm font-semibold">Periode {payPeriod}</p><p className="text-lg font-heading font-bold tabular-nums">Total: {money(payTeacher.binaanCount * payTeacher.salary.ratePerStudent + payBonus)}</p>
             <div className="p-4 rounded-2xl bg-sandWarm dark:bg-slate-800 border border-stone-200 dark:border-slate-700 text-xs space-y-1">
               <p>
                 <strong>Rekening Tujuan Pengajar:</strong> {payTeacher.bankName || "-"} •{" "}
@@ -2496,7 +2262,7 @@ export function AdminPortal({
                 <strong>Perhitungan Otomatis:</strong> {payTeacher.binaanCount} santri ×{" "}
                 {money(payTeacher.salary.ratePerStudent)} ={" "}
                 <strong className="theme-primary-text">
-                  {money(payTeacher.salary.baseSalary)}
+                  {money(payTeacher.binaanCount * payTeacher.salary.ratePerStudent)}
                 </strong>
               </p>
             </div>
@@ -2582,7 +2348,7 @@ export function AdminPortal({
                 disabled={busyAction}
                 className="px-5 py-2.5 rounded-xl theme-primary-bg text-white text-xs font-bold"
               >
-                Simpan Status &amp; Bukti Gaji
+                Simpan pembayaran gaji
               </button>
             </div>
           </form>

@@ -5,8 +5,10 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/lib/client";
 import {
+  BANK_PRESETS,
   buildAutoIdentity,
   getBrandDomainSlug,
+  normalizeWaDigits,
   type PublicPortalData,
   type UiGender,
 } from "@/lib/portal";
@@ -57,7 +59,7 @@ export function SantriLoginView({
           Masuk Portal Santri
         </h1>
         <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">
-          Masuk menggunakan email atau username akun santri.
+          Masuk menggunakan email pribadi, email sistem, atau username santri.
         </p>
 
         {!configured && (
@@ -81,7 +83,7 @@ export function SantriLoginView({
               autoComplete="username"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              placeholder={`nama@${domainSlug} atau username`}
+              placeholder={`nama@gmail.com atau nama@${domainSlug}`}
               className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm focus:outline-none"
             />
           </div>
@@ -184,7 +186,7 @@ export function PengajarLoginView({
           Masuk Portal Pengajar
         </h1>
         <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">
-          Masuk menggunakan email atau username akun Ustadz/Ustadzah.
+          Masuk menggunakan email pribadi, email sistem, atau username Ustadz/Ustadzah.
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -202,7 +204,7 @@ export function PengajarLoginView({
               autoComplete="username"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              placeholder={`ustadz@${domainSlug}`}
+              placeholder={`ustadz@gmail.com atau ustadz@${domainSlug}`}
               className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm focus:outline-none"
             />
           </div>
@@ -268,6 +270,13 @@ type CreatedPengajarState = {
   teacherCode: string;
   waGroupPengajar: string;
   waGroupSantri: string;
+  registrationWaMessage?: string;
+  waDispatch?: {
+    sent: boolean;
+    provider: string;
+    waUrl: string;
+    error?: string;
+  };
 };
 
 export function PengajarRegisterView({ portalData }: { portalData: PublicPortalData }) {
@@ -276,6 +285,7 @@ export function PengajarRegisterView({ portalData }: { portalData: PublicPortalD
 
   const [name, setName] = useState("");
   const [gender, setGender] = useState<UiGender>("Putra");
+  const [personalEmail, setPersonalEmail] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
   const [domicile, setDomicile] = useState("");
   const [inviteCode, setInviteCode] = useState("");
@@ -288,9 +298,10 @@ export function PengajarRegisterView({ portalData }: { portalData: PublicPortalD
   const [created, setCreated] = useState<CreatedPengajarState | null>(null);
 
   const previewEmail = useMemo(() => {
+    if (personalEmail.trim()) return personalEmail.trim().toLowerCase();
     if (!name.trim()) return `pengajar@${domainSlug}`;
     return buildAutoIdentity(name, domainSlug).email;
-  }, [name, domainSlug]);
+  }, [name, domainSlug, personalEmail]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -300,6 +311,7 @@ export function PengajarRegisterView({ portalData }: { portalData: PublicPortalD
       const result = (await api("/api/portal/register-pengajar", "POST", {
         name: name.trim(),
         gender,
+        email: personalEmail.trim() || undefined,
         whatsapp: whatsapp.trim(),
         domicile: domicile.trim(),
         inviteCode: inviteCode.trim(),
@@ -319,6 +331,11 @@ export function PengajarRegisterView({ portalData }: { portalData: PublicPortalD
     }
   }
 
+  const fallbackWaUrl = created
+    ? created.waDispatch?.waUrl ||
+      `https://wa.me/${normalizeWaDigits(whatsapp)}?text=${encodeURIComponent(created.registrationWaMessage || "")}`
+    : "";
+
   return (
     <>
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
@@ -328,7 +345,7 @@ export function PengajarRegisterView({ portalData }: { portalData: PublicPortalD
               Daftar Ustadz / Ustadzah Baru
             </h1>
             <p className="text-xs sm:text-sm text-white/90 mt-1">
-              Daftar menggunakan kode undangan dari Admin. Akun <code>@{domainSlug}</code> &amp; tautan Grup WA dibuat otomatis.
+              Daftar menggunakan kode undangan dari Admin. Rincian pendaftaran &amp; akun langsung siap dikirim ke WhatsApp Anda.
             </p>
           </div>
 
@@ -372,7 +389,9 @@ export function PengajarRegisterView({ portalData }: { portalData: PublicPortalD
 
             <div className="p-3.5 rounded-2xl bg-goldSoft/80 dark:bg-amber-950/50 border border-amber-300/80 dark:border-amber-800 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <span className="font-bold text-amber-950 dark:text-amber-200">Email Otomatis:</span>
+                <span className="font-bold text-amber-950 dark:text-amber-200">
+                  {personalEmail.trim() ? "Email Pribadi Login:" : "Email Otomatis:"}
+                </span>
                 <span className="font-mono font-bold theme-primary-text ml-1">{previewEmail}</span>
               </div>
               <span className="text-slate-600 dark:text-slate-300">
@@ -411,7 +430,7 @@ export function PengajarRegisterView({ portalData }: { portalData: PublicPortalD
                   required
                   value={domicile}
                   onChange={(e) => setDomicile(e.target.value)}
-                  placeholder="Contoh: Klaten"
+                  placeholder="Contoh: Yogyakarta / Klaten"
                   className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700"
                 />
               </div>
@@ -434,9 +453,46 @@ export function PengajarRegisterView({ portalData }: { portalData: PublicPortalD
               </div>
             </div>
 
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label
+                  htmlFor="reg-pgj-email-pribadi"
+                  className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1"
+                >
+                  Email Pribadi di HP (Opsional)
+                </label>
+                <input
+                  id="reg-pgj-email-pribadi"
+                  type="email"
+                  value={personalEmail}
+                  onChange={(e) => setPersonalEmail(e.target.value)}
+                  placeholder="Contoh: ustadz.luqman@gmail.com"
+                  className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="reg-pgj-pass"
+                  className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1"
+                >
+                  Password Pilihan Sendiri (Opsional, Min. 5 Karakter)
+                </label>
+                <PasswordInput
+                  id="reg-pgj-pass"
+                  minLength={5}
+                  maxLength={72}
+                  autoComplete="new-password"
+                  value={customPassword}
+                  onChange={(e) => setCustomPassword(e.target.value)}
+                  placeholder="Kosongkan agar dibuat otomatis"
+                  className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
+                />
+              </div>
+            </div>
+
             <div className="p-4 rounded-2xl bg-sandWarm dark:bg-slate-800/70 border border-stone-200 dark:border-slate-700 space-y-3">
               <span className="text-xs font-bold uppercase theme-primary-text block">
-                Rekening Aktif untuk Transfer Gaji Bulanan
+                Rekening Aktif untuk Transfer Gaji Bulanan (Semua Bank Didukung)
               </span>
               <div className="grid sm:grid-cols-3 gap-3">
                 <div>
@@ -449,11 +505,18 @@ export function PengajarRegisterView({ portalData }: { portalData: PublicPortalD
                   <input
                     id="reg-pgj-bank"
                     type="text"
+                    list="pengajar-bank-presets"
                     required
                     value={bankName}
                     onChange={(e) => setBankName(e.target.value)}
+                    placeholder="BSI / BCA / Mandiri / BRI..."
                     className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-stone-300 dark:border-slate-700 text-xs"
                   />
+                  <datalist id="pengajar-bank-presets">
+                    {BANK_PRESETS.map((b) => (
+                      <option key={b.bankCode} value={b.bankName} />
+                    ))}
+                  </datalist>
                 </div>
                 <div>
                   <label
@@ -492,25 +555,6 @@ export function PengajarRegisterView({ portalData }: { portalData: PublicPortalD
               </div>
             </div>
 
-            <div>
-              <label
-                htmlFor="reg-pgj-pass"
-                className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1"
-              >
-                Password Pilihan Sendiri (Opsional — Min. 5 Karakter)
-              </label>
-              <PasswordInput
-                id="reg-pgj-pass"
-                minLength={5}
-                maxLength={72}
-                autoComplete="new-password"
-                value={customPassword}
-                onChange={(e) => setCustomPassword(e.target.value)}
-                placeholder="Kosongkan agar dibuat otomatis oleh sistem"
-                className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
-              />
-            </div>
-
             {error && (
               <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">
                 {error}
@@ -529,7 +573,7 @@ export function PengajarRegisterView({ portalData }: { portalData: PublicPortalD
                 disabled={busy}
                 className="w-full sm:w-auto px-6 py-3.5 rounded-2xl theme-primary-bg hover:opacity-95 text-white font-heading font-bold text-sm shadow-md transition disabled:opacity-60"
               >
-                {busy ? "Memproses…" : "Buat Akun Otomatis →"}
+                {busy ? "Memproses…" : "Buat Akun & Kirim Rincian WA →"}
               </button>
             </div>
           </form>
@@ -541,16 +585,34 @@ export function PengajarRegisterView({ portalData }: { portalData: PublicPortalD
         onOpenChange={(open) => {
           if (!open && created) window.location.assign("/dashboard");
         }}
-        title="Pendaftaran Pengajar Berhasil — Akun Otomatis & Grup WA"
+        title="Pendaftaran Pengajar Berhasil — Rincian Akun & Grup WA"
       >
         {created && (
           <div className="space-y-4 text-sm">
+            {created.waDispatch?.sent ? (
+              <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+                ✓ Data pendaftaran &amp; kredensial login telah dikirim otomatis ke WhatsApp Anda!
+              </div>
+            ) : (
+              <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-xs text-amber-950 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <span>Simpan rincian pendaftaran Anda langsung ke chat WhatsApp:</span>
+                <a
+                  href={fallbackWaUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs text-center shrink-0"
+                >
+                  Kirim Rincian ke WA ↗
+                </a>
+              </div>
+            )}
+
             <div className="p-4 rounded-2xl theme-soft-badge border">
               <p className="font-bold text-base">Ahlan wa Sahlan, {created.name}!</p>
               <div className="mt-2 p-3 rounded-xl bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-700 text-xs space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span>
-                    Email Otomatis:{" "}
+                    Email Login:{" "}
                     <strong className="font-mono text-slate-900 dark:text-white">
                       {created.email}
                     </strong>
@@ -558,6 +620,21 @@ export function PengajarRegisterView({ portalData }: { portalData: PublicPortalD
                   <button
                     type="button"
                     onClick={() => copyTextWithToast(created.email, "Email disalin!")}
+                    className="px-2 py-0.5 rounded theme-soft-badge font-bold"
+                  >
+                    Salin
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span>
+                    Username:{" "}
+                    <strong className="font-mono text-slate-900 dark:text-white">
+                      {created.username}
+                    </strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => copyTextWithToast(created.username, "Username disalin!")}
                     className="px-2 py-0.5 rounded theme-soft-badge font-bold"
                   >
                     Salin
@@ -579,9 +656,6 @@ export function PengajarRegisterView({ portalData }: { portalData: PublicPortalD
                   </button>
                 </div>
               </div>
-              <p className="text-xs mt-2">
-                Simpan email dan password di atas untuk masuk ke Portal Pengajar kapan saja.
-              </p>
             </div>
 
             <div className="space-y-2.5">

@@ -1,4 +1,4 @@
-import {
+﻿import {
   randomBytes,
   createHmac,
   timingSafeEqual,
@@ -276,7 +276,7 @@ export async function updateOwnAccount(
           set email = coalesce(${nextEmail ?? null}, email),
               whatsapp = coalesce(${nextWa ?? null}, whatsapp),
               password_hash = ${passwordChanged && nextPassword ? await hashPassword(nextPassword) : String(u.password_hash)},
-              password_encrypted = ${passwordChanged && nextPassword ? encryptPassword(nextPassword) : undefined},
+              password_encrypted = ${passwordChanged && nextPassword ? encryptPassword(nextPassword) : sql`password_encrypted`},
               must_change_password = ${passwordChanged ? false : sql`must_change_password`},
               updated_at = now()
           where id = ${actor.id}`,
@@ -306,3 +306,4 @@ export function validSecret(
     b = Buffer.from(expected);
   return a.length === b.length && timingSafeEqual(a, b);
 }
+

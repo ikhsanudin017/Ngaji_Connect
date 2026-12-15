@@ -36,6 +36,54 @@ function parseScores(raw: unknown): number[] {
   return [80, 80, 80];
 }
 
+
+function createRaporDocument(students: PortalRaporPdfStudent[], settings: {name:string;tagline:string;whatsapp:string}) {
+  return students.length === 1 ? (
+        <PortalStudentRaporPdf
+          orgName={settings.name || "Ngaji Connect"}
+          orgTagline={settings.tagline}
+          orgWa={settings.whatsapp}
+          student={students[0]}
+        />
+      ) : (
+        <PortalRecapRaporPdf
+          orgName={settings.name || "Ngaji Connect"}
+          subtitle={`Rekap Penilaian ${students.length} Santri • ${settings.tagline}`}
+          students={students}
+        />
+      );
+}
+
+function styleReportSheet(sheet: ExcelJS.Worksheet, title: string, brand: string, widths: number[], numeric: number[]) {
+  sheet.spliceRows(1, 0, [safeCell(brand || "Ngaji Connect")], [title], ["Dicetak " + new Date().toLocaleDateString("id-ID", {timeZone:"Asia/Jakarta"})], []);
+  for (const n of [1,2,3]) sheet.mergeCells(n,1,n,widths.length);
+  sheet.getRow(1).font={name:"Arial",bold:true,size:18,color:{argb:"FF064E3B"}};
+  sheet.getRow(1).height=32;
+  sheet.getRow(2).font={name:"Arial",bold:true,size:13};
+  sheet.getRow(2).height=24;
+  sheet.getRow(3).font={name:"Arial",size:10,color:{argb:"FF475569"}};
+  sheet.getRow(5).height=36;
+  sheet.views=[{state:"frozen",ySplit:5,showGridLines:false}];
+  sheet.autoFilter={from:{row:5,column:1},to:{row:5,column:widths.length}};
+  widths.forEach((width,i)=>{sheet.getColumn(i+1).width=width;});
+  sheet.eachRow((row,n)=>{
+    if(n<5)return;
+    row.eachCell({includeEmpty:true},(cell,c)=>{
+      cell.font={name:"Arial",size:11,bold:n===5,color:{argb:n===5?"FFFFFFFF":"FF0F172A"}};
+      cell.alignment={vertical:"middle",wrapText:true,horizontal:numeric.includes(c)?"center":"left"};
+      cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:n===5?"FF064E3B":n%2===0?"FFFAF8F5":"FFFFFFFF"}};
+      cell.border={bottom:{style:"hair",color:{argb:"FFE2E8F0"}}};
+      if(n>5 && typeof cell.value==="number") cell.numFmt="0.##";
+    });
+    if(n>5) {
+      const values = Array.isArray(row.values) ? row.values : [];
+      row.height=Math.max(32,...values.map((v,i)=>Math.ceil(String(v??"").length/(widths[i-1]||20))*16+12));
+    }
+  });
+  sheet.pageSetup={orientation:"landscape",paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:"1:5"};
+  sheet.headerFooter={oddFooter:"&L"+(brand||"Ngaji Connect")+"&RHalaman &P / &N"};
+}
+
 export async function GET(request: Request) {
   try {
     const actor = await requireActor();
@@ -273,6 +321,8 @@ export async function GET(request: Request) {
         c.width = 22;
       });
 
+      styleReportSheet(summarySheet, "REKAP RAPOR SANTRI", publicData.settings.name, [18,28,12,24,14,18,30,26,16,12,36,26,16,26,16,26,16,18,22,36,44], [1,6,9,10,13,15,17,18]);
+      styleReportSheet(historySheet, "RIWAYAT PERTEMUAN", publicData.settings.name, [16,28,24,26,42,16,14,52], [1,6,7]);
       const buf = await workbook.xlsx.writeBuffer();
       return new Response(new Uint8Array(buf), {
         headers: {
@@ -284,21 +334,7 @@ export async function GET(request: Request) {
       });
     }
 
-    const pdfDoc =
-      students.length === 1 ? (
-        <PortalStudentRaporPdf
-          orgName={publicData.settings.name}
-          orgTagline={publicData.settings.tagline}
-          orgWa={publicData.settings.whatsapp}
-          student={students[0]}
-        />
-      ) : (
-        <PortalRecapRaporPdf
-          orgName={publicData.settings.name}
-          subtitle={`Rekap Penilaian ${students.length} Santri • ${publicData.settings.tagline}`}
-          students={students}
-        />
-      );
+    const pdfDoc = createRaporDocument(students, publicData.settings);
     const buffer = await renderToBuffer(pdfDoc);
     return new Response(new Uint8Array(buffer), {
       headers: {
