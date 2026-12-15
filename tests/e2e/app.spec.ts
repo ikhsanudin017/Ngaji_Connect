@@ -440,6 +440,12 @@ test("emerald and gold theme engine and dark mode work consistently", async ({ p
   expect(daftarBannerParaRgb[1]).toBeGreaterThanOrEqual(220);
   expect(daftarBannerParaRgb[2]).toBeGreaterThanOrEqual(220);
 
+  await page.emulateMedia({ colorScheme: "dark" });
+  for (const route of ["/", "/daftar", "/login", "/login-pengajar", "/daftar-pengajar"]) {
+    await page.goto(route);
+    await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
+  }
+  await page.goto("/daftar");
   await page.getByRole("button", { name: "Ganti Mode Terang atau Gelap" }).click();
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
   const darkInput = await page.evaluate(() => {

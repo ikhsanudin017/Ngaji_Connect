@@ -32,6 +32,7 @@ export function PortalDashboard({
     } catch {
       // ignore
     }
+    window.dispatchEvent(new Event("nc-scheme-change"));
     toast.success(isDark ? "Mode Gelap aktif" : "Mode Terang aktif");
   }
 

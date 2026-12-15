@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AnimatePresence, MotionConfig, motion, useScroll, useSpring } from "motion/react";
-import { Moon, Sun } from "lucide-react";
 import { toast } from "sonner";
 import type { Actor } from "@/lib/domain";
 import {
@@ -30,11 +29,7 @@ function subscribeScheme(onStoreChange: () => void) {
 
 function getSchemeSnapshot() {
   try {
-    const saved = localStorage.getItem(SCHEME_KEY);
-    return (
-      saved === "dark" ||
-      (!saved && Boolean(window.matchMedia?.("(prefers-color-scheme: dark)").matches))
-    );
+    return localStorage.getItem(SCHEME_KEY) === "dark";
   } catch {
     return false;
   }
@@ -215,16 +210,16 @@ export function PortalShell({
           className="absolute inset-x-0 bottom-0 h-[2px] origin-left pointer-events-none"
           aria-hidden="true"
         />
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between min-h-[64px] sm:min-h-[76px] gap-2 py-2">
+        <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between min-h-[64px] sm:min-h-[76px] gap-1.5 sm:gap-2 py-2">
             <Link
               href="/"
-              className="flex items-center gap-2 sm:gap-3 min-w-0 group"
+              className="flex items-center gap-1.5 sm:gap-3 min-w-0 group"
               title="Kembali ke Beranda"
             >
               {logoCfg.showLogo !== false && (
                 logoCfg.mode === "custom" && logoCfg.customDataUrl ? (
-                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-2xl bg-white dark:bg-slate-800 flex items-center justify-center shadow-md border border-stone-200 dark:border-slate-700 shrink-0 overflow-hidden p-1 transition group-hover:scale-105">
+                  <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-2xl bg-white dark:bg-slate-800 flex items-center justify-center shadow-md border border-stone-200 dark:border-slate-700 shrink-0 overflow-hidden p-1 transition group-hover:scale-105">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={logoCfg.customDataUrl}
@@ -233,11 +228,11 @@ export function PortalShell({
                     />
                   </div>
                 ) : (
-                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-2xl theme-primary-bg flex items-center justify-center text-amber-200 shadow-md border border-black/15 shrink-0 overflow-hidden transition group-hover:scale-105">
+                  <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-2xl theme-primary-bg flex items-center justify-center text-amber-200 shadow-md border border-black/15 shrink-0 overflow-hidden transition group-hover:scale-105">
                     <span
                       className={
                         logoPreset.isArabic
-                          ? "font-arabic text-xl sm:text-2xl leading-none pt-0.5 sm:pt-1"
+                          ? "font-arabic text-lg sm:text-2xl leading-none pt-0.5 sm:pt-1"
                           : "font-heading font-extrabold text-xs sm:text-sm tracking-tight leading-none"
                       }
                     >
@@ -248,7 +243,7 @@ export function PortalShell({
               )}
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="font-heading font-extrabold text-[15px] sm:text-xl theme-primary-text tracking-tight leading-none whitespace-nowrap">
+                  <span className="font-heading font-extrabold text-[14px] sm:text-xl theme-primary-text tracking-tight leading-none whitespace-nowrap">
                     {brand}
                   </span>
                   {roleBadge && (
@@ -268,40 +263,129 @@ export function PortalShell({
                 type="button"
                 onClick={toggleDarkMode}
                 aria-label="Ganti Mode Terang atau Gelap"
-                title="Ganti Mode Terang / Gelap"
-                className="min-w-[40px] min-h-[40px] sm:min-w-[42px] sm:min-h-[42px] p-2 rounded-xl bg-stone-100 hover:bg-stone-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-amber-300 border border-stone-200 dark:border-slate-700 transition flex items-center justify-center"
+                aria-pressed={dark}
+                title={dark ? "Pindah ke Mode Terang" : "Pindah ke Mode Gelap"}
+                className={`group relative inline-flex items-center ${
+                  dark
+                    ? "justify-end bg-gradient-to-r from-slate-900 via-emeraldDeep/90 to-slate-800 border-amber-500/40"
+                    : "justify-start bg-gradient-to-r from-amber-100/95 via-amber-50 to-sky-100/90 border-amber-300/90"
+                } w-[60px] sm:w-[74px] h-[36px] sm:h-[42px] p-1 rounded-full border shadow-inner transition-colors duration-300 overflow-hidden shrink-0`}
               >
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.span
-                    key={dark ? "sun" : "moon"}
-                    initial={{ opacity: 0, rotate: -30, scale: 0.8 }}
-                    animate={{ opacity: 1, rotate: 0, scale: 1 }}
-                    exit={{ opacity: 0, rotate: 30, scale: 0.8 }}
-                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                    className="inline-flex items-center justify-center"
-                    aria-hidden="true"
+                {/* Ambient Celestial Track Detail */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 flex items-center justify-between px-2"
+                >
+                  <motion.svg
+                    width="11"
+                    height="11"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    animate={{
+                      opacity: dark ? 0.85 : 0.2,
+                      scale: dark ? 1 : 0.65,
+                    }}
+                    transition={{ duration: 0.25 }}
+                    className={dark ? "text-amber-300" : "text-amber-500"}
                   >
+                    <path
+                      d="M8 1.5L9.4 6.6L14.5 8L9.4 9.4L8 14.5L6.6 9.4L1.5 8L6.6 6.6L8 1.5Z"
+                      fill="currentColor"
+                    />
+                  </motion.svg>
+                  <motion.svg
+                    width="11"
+                    height="11"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    animate={{
+                      opacity: dark ? 0.18 : 0.55,
+                      scale: dark ? 0.7 : 0.95,
+                    }}
+                    transition={{ duration: 0.25 }}
+                    className={dark ? "text-slate-400" : "text-slate-500"}
+                  >
+                    <path
+                      d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.8 6.8 0 0 0 9.8 9.8Z"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </motion.svg>
+                </span>
+
+                {/* Spring Celestial Orb */}
+                <motion.span
+                  layout
+                  transition={{ type: "spring", stiffness: 420, damping: 28 }}
+                  className={`relative z-10 inline-flex items-center justify-center w-7 h-7 sm:w-[34px] sm:h-[34px] rounded-full shadow-sm ${
+                    dark
+                      ? "bg-slate-950 text-amber-300 ring-1 ring-amber-400/50"
+                      : "bg-gradient-to-br from-amber-400 to-amber-500 text-white ring-1 ring-amber-300"
+                  }`}
+                  aria-hidden="true"
+                >
+                  <AnimatePresence mode="wait" initial={false}>
                     {dark ? (
-                      <Sun className="w-4 h-4" strokeWidth={1.85} />
+                      <motion.svg
+                        key="crescent"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        initial={{ opacity: 0, rotate: -45, scale: 0.7 }}
+                        animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                        exit={{ opacity: 0, rotate: 45, scale: 0.7 }}
+                        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                      >
+                        <path
+                          d="M20.4 13.4A8.2 8.2 0 1 1 10.6 3.6a6.4 6.4 0 0 0 9.8 9.8Z"
+                          fill="currentColor"
+                        />
+                        <path
+                          d="M17.5 4.5L18.2 6.3L20 7L18.2 7.7L17.5 9.5L16.8 7.7L15 7L16.8 6.3L17.5 4.5Z"
+                          fill="currentColor"
+                        />
+                      </motion.svg>
                     ) : (
-                      <Moon className="w-4 h-4" strokeWidth={1.85} />
+                      <motion.svg
+                        key="sun"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        initial={{ opacity: 0, rotate: -45, scale: 0.7 }}
+                        animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                        exit={{ opacity: 0, rotate: 45, scale: 0.7 }}
+                        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                        className="transition-transform duration-300 group-hover:rotate-45"
+                      >
+                        <circle cx="12" cy="12" r="4.2" fill="currentColor" />
+                        <path
+                          d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                        />
+                      </motion.svg>
                     )}
-                  </motion.span>
-                </AnimatePresence>
+                  </AnimatePresence>
+                </motion.span>
               </button>
 
               {!actor ? (
                 <>
                   <Link
                     href="/login-pengajar"
-                    className="inline-flex items-center justify-center min-h-[40px] sm:min-h-[42px] bg-goldSoft hover:bg-amber-100 dark:bg-amber-950/70 dark:hover:bg-amber-900/70 text-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-xs sm:text-sm font-bold px-2.5 sm:px-4 py-2 rounded-xl transition whitespace-nowrap"
+                    className="inline-flex items-center justify-center min-h-[38px] sm:min-h-[42px] bg-goldSoft hover:bg-amber-100 dark:bg-amber-950/70 dark:hover:bg-amber-900/70 text-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-xs sm:text-sm font-bold px-2 sm:px-4 py-2 rounded-xl transition whitespace-nowrap"
                   >
                     <span className="sm:hidden">Pengajar</span>
                     <span className="hidden sm:inline">Portal Pengajar</span>
                   </Link>
                   <Link
                     href="/login"
-                    className="inline-flex items-center justify-center min-h-[40px] sm:min-h-[42px] theme-primary-bg hover:opacity-95 text-white text-xs sm:text-sm font-bold px-2.5 sm:px-4 py-2 rounded-xl shadow-sm transition whitespace-nowrap"
+                    className="inline-flex items-center justify-center min-h-[38px] sm:min-h-[42px] theme-primary-bg hover:opacity-95 text-white text-xs sm:text-sm font-bold px-2 sm:px-4 py-2 rounded-xl shadow-sm transition whitespace-nowrap"
                   >
                     <span className="sm:hidden">Santri</span>
                     <span className="hidden sm:inline">Portal Santri</span>

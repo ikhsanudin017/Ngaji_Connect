@@ -476,39 +476,37 @@ export function LandingPortal({ portalData }: { portalData: PublicPortalData }) 
   return (
     <>
       {/* 1. Asymmetric 12-Column Editorial Hero + Motion.dev Interactive Rapor Stage */}
-      <section className="relative overflow-hidden hero-gradient pt-10 pb-14 sm:pt-16 sm:pb-20 border-b border-stone-200/80 dark:border-slate-800">
+      <section className="relative overflow-hidden hero-gradient pt-8 pb-12 sm:pt-14 sm:pb-18 border-b border-stone-200/80 dark:border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
-          <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             <motion.div
               initial={{ opacity: 0.94, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.48, ease: [0.16, 1, 0.3, 1] }}
               className="lg:col-span-7 text-left"
             >
-              {/* Pure typographic Arabic lead-in (zero kicker pill) */}
-              <div className="flex items-center gap-3 mb-5">
+              {/* Pure typographic Arabic lead-in */}
+              <div className="flex items-center gap-3 mb-4">
                 <span
-                  className="font-arabic text-2xl theme-accent-text font-bold leading-none"
+                  className="font-arabic text-2xl theme-accent-text font-bold leading-normal py-0.5"
                   lang="ar"
                   dir="rtl"
                 >
                   اقْرَأْ
                 </span>
-                <span className="h-px w-10 bg-amber-600/45 dark:bg-amber-400/45" aria-hidden="true" />
-                <span className="text-xs font-medium tracking-wide text-slate-600 dark:text-slate-400">
+                <span className="h-px w-8 bg-amber-600/50 dark:bg-amber-400/50" aria-hidden="true" />
+                <span className="text-xs font-semibold tracking-wide text-slate-600 dark:text-slate-300">
                   Ngaji Privat Putra &amp; Putri Terpisah
                 </span>
               </div>
 
-              <h1 className="font-heading font-extrabold text-3xl sm:text-5xl lg:text-[3.35rem] text-slate-900 dark:text-white leading-[1.09] tracking-[-0.025em]">
+              <h1 className="font-heading font-extrabold text-[1.9rem] sm:text-5xl lg:text-[3.2rem] text-slate-900 dark:text-white leading-[1.15] tracking-[-0.025em]">
                 Pendampingan Ngaji Privat{" "}
-                <span className="font-editorial-italic font-semibold theme-primary-text">
-                  Online &amp; Offline
-                </span>{" "}
+                <span className="theme-primary-text">Online &amp; Offline</span>{" "}
                 yang Terukur.
               </h1>
 
-              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed mt-5 max-w-[54ch]">
+              <p className="text-sm sm:text-[15.5px] text-slate-600 dark:text-slate-300 leading-relaxed mt-4 sm:mt-5 max-w-[52ch]">
                 Bimbingan personal untuk anak, remaja, hingga dewasa di{" "}
                 <strong className="text-slate-900 dark:text-white">{brand}</strong>.
                 Setiap pertemuan langsung terekap ke Rapor Otomatis dan administrasi iuran Bank BSI.
