@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { AnimatePresence, MotionConfig, motion, useScroll, useSpring } from "motion/react";
+import { Moon, Sun } from "lucide-react";
 import { toast } from "sonner";
 import type { Actor } from "@/lib/domain";
 import {
@@ -186,8 +188,15 @@ export function PortalShell({
 
   const waDigits = normalizeWaDigits(settings.whatsapp) || "6285236774235";
   const themeVars = getThemeCssVariables(settings.themeId);
+  const { scrollYProgress } = useScroll();
+  const scrollProgress = useSpring(scrollYProgress, {
+    stiffness: 220,
+    damping: 32,
+    restDelta: 0.001,
+  });
 
   return (
+    <MotionConfig reducedMotion="user">
     <div
       className="portal-root font-sans antialiased min-h-screen flex flex-col"
       style={themeVars as React.CSSProperties}
@@ -196,8 +205,16 @@ export function PortalShell({
         Lewati ke konten
       </a>
 
-      {/* Sticky Global Header */}
+      {/* Sticky Global Header + Scroll Progress Hairline */}
       <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-stone-200/80 dark:border-slate-800 shadow-2xs no-print">
+        <motion.div
+          style={{
+            scaleX: scrollProgress,
+            background: "linear-gradient(90deg, var(--nc-primary), var(--nc-accent))",
+          }}
+          className="absolute inset-x-0 bottom-0 h-[2px] origin-left pointer-events-none"
+          aria-hidden="true"
+        />
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between min-h-[64px] sm:min-h-[76px] gap-2 py-2">
             <Link
@@ -254,9 +271,23 @@ export function PortalShell({
                 title="Ganti Mode Terang / Gelap"
                 className="min-w-[40px] min-h-[40px] sm:min-w-[42px] sm:min-h-[42px] p-2 rounded-xl bg-stone-100 hover:bg-stone-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-amber-300 border border-stone-200 dark:border-slate-700 transition flex items-center justify-center"
               >
-                <span className="text-sm leading-none" aria-hidden="true">
-                  {dark ? "☀️" : "🌙"}
-                </span>
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.span
+                    key={dark ? "sun" : "moon"}
+                    initial={{ opacity: 0, rotate: -30, scale: 0.8 }}
+                    animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                    exit={{ opacity: 0, rotate: 30, scale: 0.8 }}
+                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    className="inline-flex items-center justify-center"
+                    aria-hidden="true"
+                  >
+                    {dark ? (
+                      <Sun className="w-4 h-4" strokeWidth={1.85} />
+                    ) : (
+                      <Moon className="w-4 h-4" strokeWidth={1.85} />
+                    )}
+                  </motion.span>
+                </AnimatePresence>
               </button>
 
               {!actor ? (
@@ -558,5 +589,6 @@ export function PortalShell({
         </form>
       </PortalModal>
     </div>
+    </MotionConfig>
   );
 }

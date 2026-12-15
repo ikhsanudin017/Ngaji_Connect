@@ -81,6 +81,14 @@ body {
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
 }
+::selection {
+  background: rgba(6, 78, 59, 0.16);
+  color: #064E3B;
+}
+html.dark ::selection {
+  background: rgba(245, 158, 11, 0.28);
+  color: #FEF3C7;
+}
 button,
 input,
 select,
@@ -3500,12 +3508,23 @@ html.dark {
 .portal-root {
   background-color: var(--nc-bg);
   color: var(--nc-text);
+  caret-color: var(--nc-primary);
   transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.font-editorial-italic {
+  font-family: var(--font-display);
+  font-style: italic;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 html.dark .portal-root {
   background-color: #070E1A;
   color: #F8FAFC;
+  caret-color: var(--nc-accent-bright);
 }
 
 .islamic-pattern {
@@ -3520,14 +3539,14 @@ html.dark .islamic-pattern {
 }
 
 .hero-gradient {
-  background: radial-gradient(circle at top right, var(--nc-glow-1), transparent 46%),
-              radial-gradient(circle at bottom left, var(--nc-glow-2), transparent 52%),
+  background: radial-gradient(circle at 85% 12%, rgba(217, 119, 6, 0.07), transparent 44%),
+              radial-gradient(circle at 12% 88%, rgba(6, 78, 59, 0.06), transparent 48%),
               var(--nc-bg);
 }
 
 html.dark .hero-gradient {
-  background: radial-gradient(circle at top right, var(--nc-glow-1), transparent 46%),
-              radial-gradient(circle at bottom left, var(--nc-glow-2), transparent 52%),
+  background: radial-gradient(circle at 85% 12%, rgba(245, 158, 11, 0.09), transparent 46%),
+              radial-gradient(circle at 12% 88%, rgba(15, 118, 110, 0.12), transparent 50%),
               #070E1A;
 }
 
