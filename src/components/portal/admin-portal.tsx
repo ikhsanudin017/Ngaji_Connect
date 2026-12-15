@@ -714,7 +714,7 @@ export function AdminPortal({
                                         `Link kelas online baru dibuat untuk ${s.name}!`,
                                       )
                                     }
-                                    className="mt-1 text-[11px] bg-stone-100 dark:bg-slate-800 hover:bg-stone-200 px-2 py-0.5 rounded"
+                                    className="mt-1 text-[11px] bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-stone-200 dark:hover:bg-slate-700 px-2 py-0.5 rounded"
                                   >
                                     Buat Ulang
                                   </button>
@@ -748,7 +748,7 @@ export function AdminPortal({
                           <button
                             type="button"
                             onClick={() => openEditSantri(s)}
-                            className="px-3 py-1.5 rounded-lg bg-stone-100 dark:bg-slate-800 hover:opacity-90 text-xs font-semibold transition"
+                            className="px-3 py-1.5 rounded-lg bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:opacity-90 text-xs font-semibold transition"
                           >
                             Edit
                           </button>
@@ -989,7 +989,7 @@ export function AdminPortal({
                                     "Status iuran dikembalikan ke Belum Bayar.",
                                   )
                                 }
-                                className="px-2.5 py-1.5 rounded-lg bg-stone-100 dark:bg-slate-800 text-xs font-medium"
+                                className="px-2.5 py-1.5 rounded-lg bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium"
                               >
                                 Batal Lunas
                               </button>
@@ -1169,7 +1169,7 @@ export function AdminPortal({
                                 onClick={() => openPayTeacherModal(p)}
                                 className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
                                   isPaid
-                                    ? "bg-stone-100 dark:bg-slate-800"
+                                    ? "bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
                                     : "theme-primary-bg text-white"
                                 }`}
                               >
@@ -1451,7 +1451,7 @@ export function AdminPortal({
                 <button
                   type="button"
                   onClick={onToggleDark}
-                  className="px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-xs font-bold flex items-center gap-2 self-start"
+                  className="px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-stone-300 dark:border-slate-700 text-xs font-bold flex items-center gap-2 self-start"
                 >
                   <span>🌙 / ☀️ Ganti Mode Terang / Gelap</span>
                 </button>
@@ -2143,7 +2143,7 @@ export function AdminPortal({
             <button
               type="button"
               onClick={() => setSantriModalOpen(false)}
-              className="px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-slate-800 text-xs font-semibold"
+              className="px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
             >
               Batal
             </button>
@@ -2203,7 +2203,7 @@ export function AdminPortal({
               <button
                 type="button"
                 onClick={() => setPreviewInvoice(null)}
-                className="px-4 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 text-xs font-semibold"
+                className="px-4 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
               >
                 Tutup
               </button>
@@ -2311,7 +2311,7 @@ export function AdminPortal({
             <button
               type="button"
               onClick={() => setBsiModalOpen(false)}
-              className="px-4 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 text-xs font-semibold"
+              className="px-4 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
             >
               Batal
             </button>
@@ -2588,7 +2588,7 @@ export function AdminPortal({
               <button
                 type="button"
                 onClick={() => setPayTeacher(null)}
-                className="px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-slate-800 text-xs font-semibold"
+                className="px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
               >
                 Batal
               </button>
@@ -2658,7 +2658,7 @@ export function AdminPortal({
               <button
                 type="button"
                 onClick={() => setPreviewSalaryTeacher(null)}
-                className="px-4 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 text-xs font-semibold"
+                className="px-4 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
               >
                 Tutup
               </button>
@@ -2710,7 +2710,7 @@ export function AdminPortal({
             <button
               type="button"
               onClick={() => setInviteModalOpen(false)}
-              className="px-4 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 text-xs font-semibold"
+              className="px-4 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
             >
               Batal
             </button>
@@ -2818,7 +2818,7 @@ export function AdminPortal({
             <button
               type="button"
               onClick={() => setAddTeacherOpen(false)}
-              className="px-4 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 text-xs font-semibold"
+              className="px-4 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
             >
               Batal
             </button>
@@ -2880,7 +2880,7 @@ export function AdminPortal({
               <button
                 type="button"
                 onClick={() => setCreatedTeacherInfo(null)}
-                className="px-5 py-2.5 rounded-xl bg-stone-100 dark:bg-slate-800 text-xs font-bold"
+                className="px-5 py-2.5 rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold"
               >
                 Tutup
               </button>

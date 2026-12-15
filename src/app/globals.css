@@ -64,6 +64,7 @@
   --type-label: 0.875rem;
   --type-meta: 0.8125rem;
 }
+@layer base {
 * {
   box-sizing: border-box;
 }
@@ -158,6 +159,13 @@ select {
   color: var(--ink);
   transition: border-color var(--ease);
 }
+html.dark input,
+html.dark textarea,
+html.dark select {
+  background: #1e293b;
+  border-color: #334155;
+  color: #f8fafc;
+}
 input:hover,
 select:hover,
 textarea:hover {
@@ -166,6 +174,10 @@ textarea:hover {
 input::placeholder,
 textarea::placeholder {
   color: var(--subtle);
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #94a3b8;
 }
 input[type="checkbox"] {
   width: 18px;
@@ -177,8 +189,7 @@ input[type="checkbox"] {
 input[type="month"],
 input[type="date"],
 input[type="time"],
-table,
-.stat-card strong {
+table {
   font-variant-numeric: tabular-nums;
 }
 select {
@@ -188,6 +199,9 @@ select {
   background-position: right 12px center;
   padding-right: 34px;
 }
+html.dark select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%23CBD5E1' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
 select[multiple] {
   background-image: none;
   min-height: 130px;
@@ -195,6 +209,10 @@ select[multiple] {
 textarea {
   min-height: 108px;
   resize: vertical;
+}
+}
+.stat-card strong {
+  font-variant-numeric: tabular-nums;
 }
 .muted {
   color: var(--muted);
@@ -1422,7 +1440,7 @@ textarea {
   max-width: 100%;
   scrollbar-width: thin;
 }
-table {
+.table-wrap table {
   border-collapse: collapse;
   width: 100%;
   text-align: left;
@@ -1430,7 +1448,7 @@ table {
 }
 th.numeric-cell,
 td.numeric-cell { text-align: right; font-variant-numeric: tabular-nums; }
-th {
+.table-wrap th {
   background: var(--bg);
   color: var(--muted);
   font-weight: 600;
@@ -1439,19 +1457,19 @@ th {
   white-space: nowrap;
   border-bottom: 1px solid var(--line-strong);
 }
-td {
+.table-wrap td {
   padding: var(--space-4) 20px;
   border-bottom: 1px solid var(--line);
   max-width: 280px;
   vertical-align: middle;
 }
-td:first-child {
+.table-wrap td:first-child {
   font-weight: 550;
 }
-tbody tr:hover {
+.table-wrap tbody tr:hover {
   background: #F4F8FF;
 }
-tbody tr:last-child td {
+.table-wrap tbody tr:last-child td {
   border-bottom: none;
 }
 .table-actions {
@@ -1527,6 +1545,13 @@ tbody tr:last-child td {
 .password-toggle:focus-visible {
   outline: 2px solid var(--teal);
   outline-offset: 2px;
+}
+html.dark .password-toggle {
+  color: #cbd5e1;
+}
+html.dark .password-toggle:hover {
+  background: rgba(148, 163, 184, 0.16);
+  color: #f8fafc;
 }
 .field small {
   font-size: var(--type-meta);
@@ -3281,7 +3306,7 @@ tbody tr:last-child td {
 .setup-page .button-primary:hover { background: var(--brand-hover); color: var(--ink-deep); }
 .card { border-color: var(--line); border-radius: 12px; }
 .table-wrap { background: white; }
-th { background: #EFF5FF; color: var(--ink-deep); }
+.table-wrap th { background: #EFF5FF; color: var(--ink-deep); }
 
 @media (max-width: 1023px) {
   .hero { gap: 36px; padding-block: 48px; }
@@ -3471,6 +3496,7 @@ html.dark {
   --nc-muted: #94A3B8;
 }
 
+@layer components {
 .portal-root {
   background-color: var(--nc-bg);
   color: var(--nc-text);
@@ -3545,11 +3571,15 @@ html.dark .theme-soft-badge {
 html.dark .glass-card {
   background: rgba(15, 23, 42, 0.88);
 }
+}
 
 @media (max-width: 767px) {
   .portal-root input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
   .portal-root select,
-  .portal-root textarea {
+  .portal-root textarea,
+  [role="dialog"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  [role="dialog"] select,
+  [role="dialog"] textarea {
     font-size: 16px;
   }
 }

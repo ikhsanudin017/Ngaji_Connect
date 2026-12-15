@@ -589,7 +589,7 @@ export function PengajarPortal({
             <button
               type="button"
               onClick={() => setMapStudentId(null)}
-              className="px-4 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 text-xs font-semibold"
+              className="px-4 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
             >
               Batal
             </button>
@@ -751,7 +751,7 @@ export function PengajarPortal({
               <button
                 type="button"
                 onClick={() => setEvalModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 text-xs font-semibold"
+                className="px-4 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
               >
                 Batal
               </button>
@@ -808,7 +808,7 @@ export function PengajarPortal({
             <button
               type="button"
               onClick={() => setProofModalOpen(false)}
-              className="px-4 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 text-xs font-semibold"
+              className="px-4 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
             >
               Tutup
             </button>

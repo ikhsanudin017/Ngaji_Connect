@@ -535,7 +535,7 @@ export function PengajarRegisterView({ portalData }: { portalData: PublicPortalD
             <div className="pt-3 flex flex-wrap items-center justify-between gap-3">
               <Link
                 href="/login-pengajar"
-                className="px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-slate-800 text-xs font-semibold"
+                className="px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
               >
                 ← Kembali Login Pengajar
               </Link>
@@ -634,7 +634,7 @@ export function PengajarRegisterView({ portalData }: { portalData: PublicPortalD
               <button
                 type="button"
                 onClick={() => window.location.assign("/dashboard")}
-                className="px-5 py-2.5 rounded-xl bg-stone-100 dark:bg-slate-800 text-xs font-bold"
+                className="px-5 py-2.5 rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold"
               >
                 Masuk Dashboard Pengajar →
               </button>

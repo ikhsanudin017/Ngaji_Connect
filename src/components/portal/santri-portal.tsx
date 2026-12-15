@@ -506,7 +506,7 @@ export function SantriPortal({
               <button
                 type="button"
                 onClick={() => setUploadInvoice(null)}
-                className="px-4 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 text-xs font-semibold"
+                className="px-4 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
               >
                 Batal
               </button>
@@ -563,7 +563,7 @@ export function SantriPortal({
               <button
                 type="button"
                 onClick={() => setPreviewInvoice(null)}
-                className="px-4 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 text-xs font-semibold"
+                className="px-4 py-2 rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
               >
                 Tutup
               </button>

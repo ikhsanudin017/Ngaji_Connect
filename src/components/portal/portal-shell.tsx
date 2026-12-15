@@ -430,7 +430,7 @@ export function PortalShell({
             <button
               type="button"
               onClick={() => setAdminModalOpen(false)}
-              className="px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-slate-800 text-xs font-semibold"
+              className="px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
             >
               Batal
             </button>
@@ -516,7 +516,7 @@ export function PortalShell({
             <button
               type="button"
               onClick={() => setChangePwOpen(false)}
-              className="px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-slate-800 text-xs font-semibold"
+              className="px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
             >
               Batal
             </button>

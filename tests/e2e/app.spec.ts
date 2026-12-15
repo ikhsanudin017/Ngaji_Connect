@@ -395,8 +395,59 @@ test("emerald and gold theme engine and dark mode work consistently", async ({ p
     expect(palette.bg).toBe("#faf8f5");
   }
   await page.goto("/");
+  const contrast = await page.evaluate(() => {
+    const toRgb = (cssColor: string): [number, number, number] => {
+      const c = document.createElement("canvas");
+      c.width = 1;
+      c.height = 1;
+      const ctx = c.getContext("2d")!;
+      ctx.fillStyle = cssColor;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+      return [r, g, b];
+    };
+    const headerLogin = document.querySelector('header a[href="/login"]') as HTMLElement;
+    const heroCta = document.querySelector('a[href="#form-buat-akun-santri"]') as HTMLElement;
+    const bannerPara = document.querySelector("#form-buat-akun-santri .theme-primary-bg p") as HTMLElement;
+    return {
+      headerLoginRgb: toRgb(getComputedStyle(headerLogin).color),
+      heroCtaRgb: toRgb(getComputedStyle(heroCta).color),
+      bannerParaRgb: toRgb(getComputedStyle(bannerPara).color),
+    };
+  });
+  expect(contrast.headerLoginRgb).toEqual([255, 255, 255]);
+  expect(contrast.heroCtaRgb).toEqual([255, 255, 255]);
+  expect(contrast.bannerParaRgb[0]).toBeGreaterThanOrEqual(220);
+  expect(contrast.bannerParaRgb[1]).toBeGreaterThanOrEqual(220);
+  expect(contrast.bannerParaRgb[2]).toBeGreaterThanOrEqual(220);
+
   await page.getByRole("button", { name: "Ganti Mode Terang atau Gelap" }).click();
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  const darkInput = await page.evaluate(() => {
+    const toRgb = (cssColor: string): [number, number, number] => {
+      const c = document.createElement("canvas");
+      c.width = 1;
+      c.height = 1;
+      const ctx = c.getContext("2d")!;
+      ctx.fillStyle = cssColor;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+      return [r, g, b];
+    };
+    const el = document.querySelector("#pub-nama") as HTMLInputElement;
+    const s = getComputedStyle(el);
+    return {
+      bg: toRgb(s.backgroundColor),
+      fg: toRgb(s.color),
+    };
+  });
+  expect(darkInput.bg[0]).toBeLessThan(60);
+  expect(darkInput.bg[1]).toBeLessThan(60);
+  expect(darkInput.bg[2]).toBeLessThan(80);
+  expect(darkInput.fg[0]).toBeGreaterThan(200);
+  expect(darkInput.fg[1]).toBeGreaterThan(200);
+  expect(darkInput.fg[2]).toBeGreaterThan(200);
+
   await page.getByRole("button", { name: "Ganti Mode Terang atau Gelap" }).click();
   await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
 });
