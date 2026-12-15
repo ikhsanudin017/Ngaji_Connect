@@ -3571,6 +3571,14 @@ html.dark .theme-soft-badge {
 html.dark .glass-card {
   background: rgba(15, 23, 42, 0.88);
 }
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
 }
 
 @media (max-width: 767px) {

@@ -51,16 +51,13 @@ export function SantriLoginView({
   }
 
   return (
-    <div className="max-w-md mx-auto px-4 sm:px-6 py-12 sm:py-14">
+    <div className="max-w-md mx-auto px-4 sm:px-6 py-10 sm:py-14">
       <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-stone-200 dark:border-slate-800 shadow-soft-xl">
-        <span className="px-3 py-1 rounded-full text-[11px] font-bold theme-soft-badge border">
-          Autentikasi Santri &amp; Wali Murid
-        </span>
-        <h1 className="font-heading font-extrabold text-2xl text-slate-900 dark:text-white mt-3 mb-1">
+        <h1 className="font-heading font-extrabold text-2xl text-slate-900 dark:text-white mb-1">
           Masuk Portal Santri
         </h1>
         <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">
-          Masukkan email atau username dan password akun santri yang telah terdaftar.
+          Masuk menggunakan email atau username akun santri.
         </p>
 
         {!configured && (
@@ -181,17 +178,13 @@ export function PengajarLoginView({
   }
 
   return (
-    <div className="max-w-md mx-auto px-4 sm:px-6 py-12 sm:py-14">
+    <div className="max-w-md mx-auto px-4 sm:px-6 py-10 sm:py-14">
       <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-stone-200 dark:border-slate-800 shadow-soft-xl">
-        <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-goldSoft dark:bg-amber-950/70 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
-          Autentikasi Khusus Ustadz / Ustadzah
-        </span>
-        <h1 className="font-heading font-extrabold text-2xl text-slate-900 dark:text-white mt-3 mb-1">
+        <h1 className="font-heading font-extrabold text-2xl text-slate-900 dark:text-white mb-1">
           Masuk Portal Pengajar
         </h1>
         <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">
-          Akses akun pengajar hanya diperbolehkan bagi pemilik akun menggunakan{" "}
-          <strong>Email</strong> atau <strong>Username</strong> dan <strong>Password</strong> pribadi.
+          Masuk menggunakan email atau username akun Ustadz/Ustadzah.
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -328,22 +321,14 @@ export function PengajarRegisterView({ portalData }: { portalData: PublicPortalD
 
   return (
     <>
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
         <div className="bg-white dark:bg-slate-900 rounded-3xl border border-stone-200 dark:border-slate-800 shadow-soft-xl overflow-hidden">
-          <div className="theme-primary-bg text-white p-6 sm:p-8">
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-300">
-              Pendaftaran Pengajar — {brand}
-            </span>
-            <h1 className="font-heading font-extrabold text-2xl sm:text-3xl mt-1">
+          <div className="theme-primary-bg text-white p-5 sm:p-8">
+            <h1 className="font-heading font-extrabold text-2xl sm:text-3xl">
               Daftar Ustadz / Ustadzah Baru
             </h1>
-            <p className="text-xs sm:text-sm text-white/90 mt-1.5">
-              Menggunakan kode undangan valid dari Admin untuk membuat{" "}
-              <strong>
-                Email <code>@{domainSlug}</code>
-              </strong>{" "}
-              dan <strong>Password</strong> otomatis serta bergabung ke{" "}
-              <strong>Grup WA Putra/Putri</strong>.
+            <p className="text-xs sm:text-sm text-white/90 mt-1">
+              Daftar menggunakan kode undangan dari Admin. Akun <code>@{domainSlug}</code> &amp; tautan Grup WA dibuat otomatis.
             </p>
           </div>
 
@@ -542,9 +527,9 @@ export function PengajarRegisterView({ portalData }: { portalData: PublicPortalD
               <button
                 type="submit"
                 disabled={busy}
-                className="px-6 py-3.5 rounded-2xl theme-primary-bg hover:opacity-95 text-white font-heading font-bold text-sm shadow-md transition disabled:opacity-60"
+                className="w-full sm:w-auto px-6 py-3.5 rounded-2xl theme-primary-bg hover:opacity-95 text-white font-heading font-bold text-sm shadow-md transition disabled:opacity-60"
               >
-                {busy ? "Memproses…" : "Buat Akun Otomatis & Gabung Grup WA →"}
+                {busy ? "Memproses…" : "Buat Akun Otomatis →"}
               </button>
             </div>
           </form>

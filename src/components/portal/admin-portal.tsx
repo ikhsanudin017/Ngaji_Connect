@@ -376,19 +376,13 @@ export function AdminPortal({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Admin Header */}
-      <div className="theme-primary-bg text-white rounded-3xl p-6 sm:p-8 mb-6 shadow-soft-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="theme-primary-bg text-white rounded-3xl p-5 sm:p-8 mb-5 sm:mb-6 shadow-soft-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 bg-white/15 px-3 py-1 rounded-full text-xs font-semibold text-amber-200 mb-2">
-            <span>
-              {data.settings.name} • {data.actorName}
-            </span>
-          </div>
           <h1 className="font-heading font-extrabold text-2xl sm:text-3xl">
             Pusat Kendali Admin &amp; Bendahara
           </h1>
           <p className="text-xs sm:text-sm text-white/90 mt-1">
-            Pengingat WA iuran bulanan, rekening &amp; gaji/bukti transfer pengajar, logo &amp; tema
-            web, ubah program/tarif, serta kelola akun.
+            Kelola santri, pengajar, iuran BSI, gaji, dan pengaturan lembaga.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -397,7 +391,7 @@ export function AdminPortal({
             onClick={() => setWaModalOpen(true)}
             className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-heading font-bold text-xs transition shadow-xs"
           >
-            Pengingat WA Iuran ({unpaidCount})
+            Pengingat WA ({unpaidCount})
           </button>
           {isSuperAdmin && (
             <button
@@ -412,8 +406,8 @@ export function AdminPortal({
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-stone-200 dark:border-slate-800 shadow-2xs">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5 sm:mb-6">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-stone-200 dark:border-slate-800 shadow-2xs">
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
             Total Santri
           </span>
@@ -428,58 +422,58 @@ export function AdminPortal({
             } mt-1 block`}
           >
             {waitingPlacement > 0
-              ? `${waitingPlacement} Menunggu Penempatan`
-              : "Semua sudah ditempatkan"}
+              ? `${waitingPlacement} Belum Ditempatkan`
+              : "Semua ditempatkan"}
           </span>
         </div>
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-stone-200 dark:border-slate-800 shadow-2xs">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-stone-200 dark:border-slate-800 shadow-2xs">
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Honor / Santri / Bulan
+            Honor / Santri
           </span>
           <p className="font-heading font-extrabold text-xl sm:text-2xl theme-accent-text mt-1">
             {money(data.settings.honorPerSantriBulan)}
           </p>
           <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
-            Dapat diubah kapan saja oleh Admin
+            Tarif per bulan
           </span>
         </div>
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-stone-200 dark:border-slate-800 shadow-2xs">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-stone-200 dark:border-slate-800 shadow-2xs">
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Iuran BSI Lunas ({data.currentPeriodLabel})
+            Iuran Lunas ({data.currentPeriodLabel})
           </span>
           <p className="font-heading font-extrabold text-xl sm:text-2xl theme-primary-text mt-1">
             {money(paidIncome)}
           </p>
           <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
-            Khusus {data.bsi.bankName} ({data.bsi.bankCode})
+            Bank BSI ({data.bsi.bankCode})
           </span>
         </div>
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-stone-200 dark:border-slate-800 shadow-2xs">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-stone-200 dark:border-slate-800 shadow-2xs">
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Bukti TF Santri Perlu Dicek
+            Bukti TF Pending
           </span>
           <p className="font-heading font-extrabold text-2xl sm:text-3xl text-amber-600 dark:text-amber-400 mt-1">
             {waitingVerifyCount}
           </p>
           <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
-            Menunggu verifikasi Bendahara
+            Perlu verifikasi
           </span>
         </div>
       </div>
 
-      {/* 7 Admin Navigation Tabs */}
-      <div className="flex flex-wrap gap-2 bg-white dark:bg-slate-900 p-2 rounded-2xl border border-stone-200 dark:border-slate-800 mb-6 shadow-2xs">
+      {/* 7 Admin Navigation Tabs (Single row on desktop, horizontal scroll on phones) */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar bg-white dark:bg-slate-900 p-1.5 rounded-2xl border border-stone-200 dark:border-slate-800 mb-6 shadow-2xs">
         {isSuperAdmin && (
           <button
             type="button"
             onClick={() => setActiveTab("santri")}
-            className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 ${
+            className={`shrink-0 whitespace-nowrap px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 ${
               activeTab === "santri"
                 ? "theme-primary-bg text-white"
                 : "text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800"
             }`}
           >
-            <span>Santri &amp; Penempatan</span>
+            <span>Santri</span>
             {waitingPlacement > 0 && (
               <span className="px-2 py-0.5 rounded-full text-[10px] bg-rose-500 text-white font-extrabold">
                 {waitingPlacement}
@@ -490,13 +484,13 @@ export function AdminPortal({
         <button
           type="button"
           onClick={() => setActiveTab("bendahara")}
-          className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 ${
+          className={`shrink-0 whitespace-nowrap px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 ${
             activeTab === "bendahara"
               ? "theme-primary-bg text-white"
               : "text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800"
           }`}
         >
-          <span>Iuran BSI &amp; Pengingat WA</span>
+          <span>Iuran BSI</span>
           {waitingVerifyCount > 0 && (
             <span className="px-2 py-0.5 rounded-full text-[10px] bg-amber-400 text-slate-950 font-extrabold">
               {waitingVerifyCount}
@@ -506,59 +500,59 @@ export function AdminPortal({
         <button
           type="button"
           onClick={() => setActiveTab("gaji_pengajar")}
-          className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
+          className={`shrink-0 whitespace-nowrap px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
             activeTab === "gaji_pengajar"
               ? "theme-primary-bg text-white"
               : "text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800"
           }`}
         >
-          Rekening &amp; Gaji Pengajar
+          Gaji Pengajar
         </button>
         {isSuperAdmin && (
           <>
             <button
               type="button"
               onClick={() => setActiveTab("pengajar")}
-              className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
+              className={`shrink-0 whitespace-nowrap px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
                 activeTab === "pengajar"
                   ? "theme-primary-bg text-white"
                   : "text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800"
               }`}
             >
-              Akun Pengajar &amp; Undangan ({admin.teachers.length})
+              Pengajar ({admin.teachers.length})
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("rapor")}
-              className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
+              className={`shrink-0 whitespace-nowrap px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
                 activeTab === "rapor"
                   ? "theme-primary-bg text-white"
                   : "text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800"
               }`}
             >
-              Rapor Otomatis
+              Rapor
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("logo_tema")}
-              className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
+              className={`shrink-0 whitespace-nowrap px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
                 activeTab === "logo_tema"
                   ? "theme-primary-bg text-white"
                   : "text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800"
               }`}
             >
-              Logo &amp; Desain Tema
+              Tema &amp; Logo
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("pengaturan")}
-              className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
+              className={`shrink-0 whitespace-nowrap px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${
                 activeTab === "pengaturan"
                   ? "theme-primary-bg text-white"
                   : "text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800"
               }`}
             >
-              Nama Web, Program &amp; Tarif
+              Pengaturan
             </button>
           </>
         )}
@@ -570,11 +564,10 @@ export function AdminPortal({
           <div className="p-5 sm:p-6 border-b border-stone-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
-                Data Santri &amp; Penentuan Pengajar oleh Admin
+                Daftar Santri &amp; Penempatan Pengajar
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Putra dipasangkan dengan Ustadz; Putri dipasangkan dengan Ustadzah. Password akun
-                tersinkronisasi otomatis.
+                Pasangkan Putra dengan Ustadz dan Putri dengan Ustadzah.
               </p>
             </div>
             <Link
@@ -584,8 +577,11 @@ export function AdminPortal({
               Impor / Ekspor Lanjutan →
             </Link>
           </div>
+          <div className="px-5 py-2 bg-stone-50 dark:bg-slate-800/40 text-[11px] text-slate-500 dark:text-slate-400 sm:hidden border-b border-stone-200 dark:border-slate-800">
+            Geser tabel ke samping untuk melihat seluruh kolom →
+          </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full min-w-[680px] text-left border-collapse">
               <thead>
                 <tr className="bg-sandWarm dark:bg-slate-800/70 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 border-b border-stone-200 dark:border-slate-800">
                   <th className="py-3.5 px-4">Santri &amp; Akun</th>
@@ -818,11 +814,10 @@ export function AdminPortal({
             <div className="p-5 sm:p-6 border-b border-stone-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
-                  Data Iuran Bulanan (BSI), Bukti TF &amp; Pengingat WA
+                  Tagihan &amp; Verifikasi Iuran BSI
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Klik <strong>WA Wali</strong> untuk mengirim pengingat langsung ke nomor WA
-                  wali/santri yang belum/menunggu bayar.
+                  Verifikasi bukti transfer atau kirim pengingat lewat WhatsApp.
                 </p>
               </div>
               <button
@@ -834,13 +829,16 @@ export function AdminPortal({
                     `Tagihan ${data.currentPeriodLabel} disinkronkan!`,
                   )
                 }
-                className="px-4 py-2 rounded-xl theme-primary-bg text-white text-xs font-bold"
+                className="px-4 py-2 rounded-xl theme-primary-bg text-white text-xs font-bold shrink-0"
               >
                 Sinkronkan Tagihan {data.currentPeriodLabel}
               </button>
             </div>
+            <div className="px-5 py-2 bg-stone-50 dark:bg-slate-800/40 text-[11px] text-slate-500 dark:text-slate-400 sm:hidden border-b border-stone-200 dark:border-slate-800">
+              Geser tabel ke samping untuk melihat seluruh kolom →
+            </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table className="w-full min-w-[680px] text-left border-collapse">
                 <thead>
                   <tr className="bg-sandWarm dark:bg-slate-800/70 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 border-b border-stone-200 dark:border-slate-800">
                     <th className="py-3.5 px-4">Santri &amp; WA</th>
@@ -1074,11 +1072,14 @@ export function AdminPortal({
           <div className="bg-white dark:bg-slate-900 rounded-3xl border border-stone-200 dark:border-slate-800 shadow-2xs overflow-hidden">
             <div className="p-5 sm:p-6 border-b border-stone-200 dark:border-slate-800">
               <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
-                Rekening Aktif &amp; Status Gaji Pengajar ({data.currentPeriodLabel})
+                Honor &amp; Status Gaji Pengajar ({data.currentPeriodLabel})
               </h3>
             </div>
+            <div className="px-5 py-2 bg-stone-50 dark:bg-slate-800/40 text-[11px] text-slate-500 dark:text-slate-400 sm:hidden border-b border-stone-200 dark:border-slate-800">
+              Geser tabel ke samping untuk melihat seluruh kolom →
+            </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table className="w-full min-w-[680px] text-left border-collapse">
                 <thead>
                   <tr className="bg-sandWarm dark:bg-slate-800/70 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 border-b border-stone-200 dark:border-slate-800">
                     <th className="py-3.5 px-4">Pengajar</th>
@@ -1195,11 +1196,10 @@ export function AdminPortal({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <div>
                 <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
-                  Kode Undangan Pendaftaran Pengajar Baru
+                  Kode Undangan Pengajar
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Calon pengajar mendaftar di <code>/daftar-pengajar</code> dengan kode undangan
-                  agar otomatis masuk ke Grup WA Putra/Putri terpisah.
+                  Bagikan kode ini ke calon Ustadz/Ustadzah untuk mendaftar mandiri.
                 </p>
               </div>
               <button
@@ -1267,11 +1267,10 @@ export function AdminPortal({
             <div className="p-5 sm:p-6 border-b border-stone-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
-                  Daftar Ustadz &amp; Ustadzah Terdaftar
+                  Daftar Pengajar
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Setiap pengajar masuk melalui Portal Pengajar menggunakan email/username &amp;
-                  password pribadinya.
+                  Kelola akun Ustadz &amp; Ustadzah aktif.
                 </p>
               </div>
               <button
@@ -1366,11 +1365,10 @@ export function AdminPortal({
         <div className="bg-white dark:bg-slate-900 rounded-3xl border border-stone-200 dark:border-slate-800 shadow-2xs overflow-hidden">
           <div className="p-5 sm:p-6 border-b border-stone-200 dark:border-slate-800">
             <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
-              Rekap Otomatis Penilaian Akhir Seluruh Santri
+              Rekap Rapor Santri
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Dihitung otomatis oleh sistem berdasarkan rata-rata evaluasi pertemuan dari
-              Ustadz/Ustadzah.
+              Nilai akhir dihitung otomatis dari evaluasi pertemuan pengajar.
             </p>
           </div>
           <div className="divide-y divide-stone-200 dark:divide-slate-800">
@@ -1437,14 +1435,11 @@ export function AdminPortal({
           <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-stone-200 dark:border-slate-800 shadow-2xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider theme-accent-text">
-                  Desain &amp; Tampilan Web
-                </span>
-                <h3 className="font-heading font-bold text-xl text-slate-900 dark:text-white mt-0.5">
-                  Pilih Tema Desain &amp; Mode Terang / Gelap
+                <h3 className="font-heading font-bold text-xl text-slate-900 dark:text-white">
+                  Tema &amp; Mode Tampilan
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Perubahan tema langsung disimpan ke PostgreSQL dan diterapkan ke seluruh halaman web.
+                  Perubahan tema langsung diterapkan ke seluruh halaman.
                 </p>
               </div>
               {onToggleDark && (
@@ -1515,11 +1510,8 @@ export function AdminPortal({
           </div>
 
           <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-stone-200 dark:border-slate-800 shadow-2xs">
-            <span className="text-xs font-bold uppercase tracking-wider theme-accent-text">
-              Identitas Visual
-            </span>
-            <h3 className="font-heading font-bold text-xl text-slate-900 dark:text-white mt-0.5 mb-5">
-              Ubah Logo Web (Pilihan Simbol atau Upload Gambar)
+            <h3 className="font-heading font-bold text-xl text-slate-900 dark:text-white mb-5">
+              Logo Lembaga
             </h3>
 
             <form
@@ -1646,11 +1638,8 @@ export function AdminPortal({
       {activeTab === "pengaturan" && isSuperAdmin && (
         <div className="space-y-6">
           <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-stone-200 dark:border-slate-800 shadow-2xs">
-            <span className="text-xs font-bold uppercase tracking-wider theme-accent-text">
-              Identitas Utama Lembaga
-            </span>
-            <h3 className="font-heading font-bold text-xl text-slate-900 dark:text-white mt-0.5 mb-4">
-              Ubah Nama Besar Web, WhatsApp Pengelola &amp; Honor Bulanan
+            <h3 className="font-heading font-bold text-xl text-slate-900 dark:text-white mb-4">
+              Identitas Lembaga &amp; Honor
             </h3>
             <form
               onSubmit={(e) => {
@@ -1672,7 +1661,7 @@ export function AdminPortal({
             >
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Nama Besar Web *
+                  Nama Lembaga *
                 </label>
                 <input
                   type="text"
@@ -1748,26 +1737,22 @@ export function AdminPortal({
               </div>
               <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-2 pt-2">
                 <span className="text-xs text-slate-500 dark:text-slate-400">
-                  Mengubah Nama Besar Web otomatis memperbarui header, judul halaman, dan domain
-                  email baru.
+                  Perubahan identitas langsung diperbarui ke header dan email baru.
                 </span>
                 <button
                   type="submit"
                   className="px-6 py-3 rounded-2xl theme-primary-bg hover:opacity-95 text-white font-heading font-bold text-xs sm:text-sm"
                 >
-                  Simpan Nama Web &amp; Honor
+                  Simpan Identitas &amp; Honor
                 </button>
               </div>
             </form>
           </div>
 
           <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-stone-200 dark:border-slate-800 shadow-2xs">
-            <div className="mb-6">
-              <span className="text-xs font-bold uppercase tracking-wider theme-accent-text">
-                Kustomisasi Program
-              </span>
-              <h3 className="font-heading font-bold text-xl text-slate-900 dark:text-white mt-0.5">
-                Ubah Nama Program, Indikator &amp; Tarif Iuran Bulanan
+            <div className="mb-5">
+              <h3 className="font-heading font-bold text-xl text-slate-900 dark:text-white">
+                Program &amp; Tarif Bulanan
               </h3>
             </div>
 
@@ -1887,7 +1872,7 @@ export function AdminPortal({
 
           <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-stone-200 dark:border-slate-800 shadow-2xs">
             <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white mb-4">
-              Pengaturan 4 Link Grup WA Terpisah
+              Link Grup WhatsApp
             </h3>
             <form
               onSubmit={(e) => {

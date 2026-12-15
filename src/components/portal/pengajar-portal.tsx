@@ -167,27 +167,23 @@ export function PengajarPortal({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="theme-primary-bg text-white rounded-3xl p-6 sm:p-8 mb-6 shadow-soft-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="theme-primary-bg text-white rounded-3xl p-5 sm:p-8 mb-6 shadow-soft-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="inline-flex flex-wrap items-center gap-2 bg-white/15 px-3 py-1 rounded-full text-xs font-semibold text-amber-200 mb-2">
-            <span>
-              {isUstadz ? "Portal Ustadz • Khusus Putra" : "Portal Ustadzah • Khusus Putri"} •{" "}
-              {teacher.email || teacher.username}
-            </span>
+            <span>{isUstadz ? "Ustadz • Pembina Putra" : "Ustadzah • Pembina Putri"}</span>
           </div>
           <h1 className="font-heading font-extrabold text-2xl sm:text-3xl">
             Ahlan wa Sahlan, {teacher.name}
           </h1>
           <p className="text-xs sm:text-sm text-white/90 mt-1">
-            Setiap catatan evaluasi pertemuan otomatis terhitung ke{" "}
-            <strong>Nilai Akhir Rapor Orang Tua</strong>.
+            Evaluasi pertemuan otomatis terhitung ke rapor santri.
           </p>
         </div>
         <div className="flex flex-wrap gap-2.5 shrink-0">
           <button
             type="button"
             onClick={() => openEvalModal()}
-            className="px-5 py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-heading font-bold text-xs sm:text-sm shadow-gold-glow transition"
+            className="w-full sm:w-auto px-5 py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-heading font-bold text-xs sm:text-sm shadow-gold-glow transition"
           >
             + Catat Evaluasi Pertemuan
           </button>
@@ -195,15 +191,15 @@ export function PengajarPortal({
       </div>
 
       {/* Bank Account & Monthly Payroll */}
-      <div className="grid lg:grid-cols-12 gap-6 mb-8">
-        <div className="lg:col-span-7 bg-white dark:bg-slate-900 rounded-3xl p-6 border border-stone-200 dark:border-slate-800 shadow-2xs">
+      <div className="grid lg:grid-cols-12 gap-5 sm:gap-6 mb-7">
+        <div className="lg:col-span-7 bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-stone-200 dark:border-slate-800 shadow-2xs">
           <div className="flex items-center justify-between gap-2 mb-3">
             <div>
               <span className="text-[11px] font-bold uppercase theme-primary-text">
-                Rekening Aktif Pengajar (Terekap ke Admin)
+                Rekening Gaji
               </span>
               <h2 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
-                Data Rekening Gaji Bulanan
+                Data Rekening Aktif
               </h2>
             </div>
             <span
@@ -260,14 +256,11 @@ export function PengajarPortal({
                 className="w-full px-3 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 font-semibold"
               />
             </div>
-            <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-2 pt-1">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                Data ini otomatis terlihat oleh Admin untuk proses transfer gaji bulanan.
-              </span>
+            <div className="sm:col-span-3 flex justify-end pt-1">
               <button
                 type="submit"
                 disabled={savingBank}
-                className="px-4 py-2 rounded-xl theme-primary-bg hover:opacity-95 text-white font-bold"
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl theme-primary-bg hover:opacity-95 text-white font-bold"
               >
                 {savingBank ? "Menyimpan…" : "Simpan Rekening Aktif"}
               </button>
@@ -325,14 +318,11 @@ export function PengajarPortal({
       </div>
 
       {/* Gender WA Groups */}
-      <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-stone-200 dark:border-slate-800 mb-8 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-2xs">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-stone-200 dark:border-slate-800 mb-7 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-2xs">
         <div>
           <span className="text-xs font-bold uppercase theme-primary-text">
-            Grup WhatsApp Resmi ({isUstadz ? "Putra / Ustadz" : "Putri / Ustadzah"})
+            Grup WhatsApp ({isUstadz ? "Putra / Ustadz" : "Putri / Ustadzah"})
           </span>
-          <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-            Akses cepat grup koordinasi pengajar dan grup santri sesuai gender binaan Anda.
-          </p>
         </div>
         <div className="flex flex-wrap gap-2.5">
           <a
@@ -608,7 +598,7 @@ export function PengajarPortal({
       <PortalModal
         open={evalModalOpen}
         onOpenChange={setEvalModalOpen}
-        title="Catat Evaluasi Pertemuan (Otomatis Update Rapor)"
+        title="Catat Evaluasi Pertemuan"
       >
         {selectedEvalStudent && (
           <form onSubmit={handleSaveEval} className="space-y-4 text-sm">

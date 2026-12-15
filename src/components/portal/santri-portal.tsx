@@ -83,20 +83,18 @@ export function SantriPortal({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Santri Header */}
-      <div className="theme-primary-bg text-white rounded-3xl p-6 sm:p-8 mb-6 shadow-soft-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4 no-print">
+      <div className="theme-primary-bg text-white rounded-3xl p-5 sm:p-8 mb-6 shadow-soft-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4 no-print">
         <div>
           <div className="inline-flex flex-wrap items-center gap-2 bg-white/15 px-3 py-1 rounded-full text-xs font-semibold text-amber-200 mb-2">
             <span>
-              Santri {santri.gender} • {santri.programName} • {santri.learningMode}
+              {santri.gender} • {santri.programName} • {santri.learningMode}
             </span>
-            <span>•</span>
-            <span>{santri.email || santri.username}</span>
           </div>
           <h1 className="font-heading font-extrabold text-2xl sm:text-3xl">
             Ahlan wa Sahlan, {santri.name}
           </h1>
           <p className="text-xs sm:text-sm text-white/90 mt-1">
-            Pembimbing: <strong>{santri.teacherName || "Menunggu Penempatan Admin"}</strong>
+            Pembimbing: <strong>{santri.teacherName || "Menunggu Penempatan"}</strong>
             {santri.schedulePreference ? (
               <>
                 {" "}
@@ -110,7 +108,7 @@ export function SantriPortal({
             href={santri.waGroupUrl}
             target="_blank"
             rel="noreferrer"
-            className={`px-4 py-3 rounded-2xl ${
+            className={`w-full sm:w-auto text-center px-4 py-3 rounded-2xl ${
               isPutra ? "bg-sky-600 hover:bg-sky-500" : "bg-pink-600 hover:bg-pink-500"
             } text-white font-heading font-bold text-xs sm:text-sm shadow-xs transition`}
           >
@@ -119,7 +117,7 @@ export function SantriPortal({
           <button
             type="button"
             onClick={() => window.print()}
-            className="px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-heading font-bold text-xs sm:text-sm shadow-gold-glow transition"
+            className="w-full sm:w-auto px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-heading font-bold text-xs sm:text-sm shadow-gold-glow transition"
           >
             Cetak / Simpan Rapor PDF
           </button>
@@ -175,7 +173,7 @@ export function SantriPortal({
           <div className="flex flex-wrap items-start justify-between gap-3 pb-5 border-b border-stone-200 dark:border-slate-800">
             <div>
               <span className="text-[11px] font-bold uppercase tracking-wider theme-accent-text">
-                Rapor Nilai Akhir Otomatis • {data.settings.name}
+                Rapor Perkembangan
               </span>
               <h2 className="font-heading font-extrabold text-2xl text-slate-900 dark:text-white mt-0.5">
                 {santri.name}
@@ -322,14 +320,14 @@ export function SantriPortal({
           <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-stone-200 dark:border-slate-800 shadow-soft-xl">
             <div className="flex items-center justify-between gap-2 mb-3">
               <span className="text-xs font-bold uppercase tracking-wider theme-accent-text">
-                Pembayaran Iuran Bulanan
+                Iuran Bulanan
               </span>
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold theme-soft-badge border">
-                Khusus Bank BSI ({bsi.bankCode})
+                Bank BSI ({bsi.bankCode})
               </span>
             </div>
             <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white mb-2">
-              Rekening Resmi {bsi.bankName}
+              {bsi.bankName}
             </h3>
             <div className="p-4 rounded-2xl bg-sandWarm dark:bg-slate-800/80 border border-stone-200 dark:border-slate-700 text-xs space-y-1.5 mb-5">
               <div className="flex justify-between gap-2">

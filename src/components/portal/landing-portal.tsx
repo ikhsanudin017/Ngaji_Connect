@@ -91,23 +91,16 @@ export function SantriAutoRegisterCard({
   return (
     <>
       <div className="bg-white dark:bg-slate-900 rounded-3xl border border-stone-200 dark:border-slate-800 shadow-soft-xl overflow-hidden">
-        <div className="theme-primary-bg text-white p-6 sm:p-8">
-          <span className="text-xs font-bold uppercase tracking-wider text-amber-300">
-            Pendaftaran Santri &amp; Wali Murid — {brand}
-          </span>
-          <h2 className="font-heading font-extrabold text-2xl sm:text-3xl mt-1">
-            Buat Akun Santri (Email &amp; Password Otomatis)
+        <div className="theme-primary-bg text-white p-5 sm:p-8">
+          <h2 className="font-heading font-extrabold text-xl sm:text-3xl">
+            Buat Akun Santri
           </h2>
-          <p className="text-xs sm:text-sm text-white/90 mt-1.5 max-w-2xl">
-            Cukup isi <strong>Nama Lengkap</strong> dan <strong>Jenis Kelamin</strong>, sistem langsung membuatkan{" "}
-            <strong>
-              Email <code>@{domainSlug}</code>
-            </strong>{" "}
-            dan <strong>Password</strong> secara otomatis, lalu mengarahkan ke <strong>Grup WA Putra/Putri</strong>.
+          <p className="text-xs sm:text-sm text-white/90 mt-1 max-w-2xl">
+            Akun login (<code>@{domainSlug}</code>) dibuat otomatis dan langsung diarahkan ke Grup WA Putra/Putri.
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-5">
+        <form onSubmit={handleSubmit} className="p-5 sm:p-8 space-y-4 sm:space-y-5">
           <input
             type="text"
             name="website"
@@ -155,45 +148,26 @@ export function SantriAutoRegisterCard({
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-goldSoft/80 dark:bg-amber-950/50 border border-amber-300/80 dark:border-amber-800 grid sm:grid-cols-2 gap-3 text-xs">
+          <div className="p-3.5 rounded-2xl bg-goldSoft/80 dark:bg-amber-950/50 border border-amber-300/80 dark:border-amber-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
             <div>
               <span className="font-bold text-amber-950 dark:text-amber-200 block">
-                Email Otomatis ({brand}):
+                Pratinjau Email Akun:
               </span>
               <span className="font-mono font-bold theme-primary-text text-sm break-all">
                 {previewIdentity}
               </span>
             </div>
-            <div>
-              <span className="font-bold text-amber-950 dark:text-amber-200 block">
-                Password Masuk (Min. 5 Karakter):
-              </span>
-              <span className="font-mono font-bold text-slate-900 dark:text-slate-100 text-sm">
-                {customPassword.trim() ? "Sesuai isian Anda" : "Dibuat otomatis saat klik daftar"}
-              </span>
-            </div>
-          </div>
-
-          <div
-            className={
-              gender === "Putra"
-                ? "bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 rounded-2xl px-4 py-3 text-xs font-medium text-sky-900 dark:text-sky-200"
-                : "bg-pink-50 dark:bg-pink-950/50 border border-pink-200 dark:border-pink-800 rounded-2xl px-4 py-3 text-xs font-medium text-pink-900 dark:text-pink-200"
-            }
-          >
-            {gender === "Putra" ? (
-              <>
-                Santri <strong>Putra</strong> akan langsung diarahkan ke{" "}
-                <strong>Grup WhatsApp Santri Putra</strong> dan menunggu Admin memasangkan dengan{" "}
-                <strong>Ustadz</strong>.
-              </>
-            ) : (
-              <>
-                Santri <strong>Putri</strong> akan langsung diarahkan ke{" "}
-                <strong>Grup WhatsApp Santri Putri</strong> dan menunggu Admin memasangkan dengan{" "}
-                <strong>Ustadzah</strong>.
-              </>
-            )}
+            <span
+              className={`px-3 py-1.5 rounded-xl font-semibold shrink-0 border ${
+                gender === "Putra"
+                  ? "bg-sky-50 dark:bg-sky-950/60 border-sky-200 dark:border-sky-800 text-sky-900 dark:text-sky-200"
+                  : "bg-pink-50 dark:bg-pink-950/60 border-pink-200 dark:border-pink-800 text-pink-900 dark:text-pink-200"
+              }`}
+            >
+              {gender === "Putra"
+                ? "Grup WA Putra • Ustadz"
+                : "Grup WA Putri • Ustadzah"}
+            </span>
           </div>
 
           <div className="grid sm:grid-cols-3 gap-4">
@@ -337,7 +311,7 @@ export function SantriAutoRegisterCard({
               htmlFor="pub-custom-pass"
               className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5"
             >
-              Password Akun Pilihan Sendiri (Opsional — Min. 5 Karakter)
+              Password Sendiri (Opsional, min. 5 karakter)
             </label>
             <PasswordInput
               id="pub-custom-pass"
@@ -346,7 +320,7 @@ export function SantriAutoRegisterCard({
               autoComplete="new-password"
               value={customPassword}
               onChange={(e) => setCustomPassword(e.target.value)}
-              placeholder="Kosongkan agar dibuat otomatis oleh sistem"
+              placeholder="Kosongkan untuk password otomatis"
               className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
             />
           </div>
@@ -357,17 +331,16 @@ export function SantriAutoRegisterCard({
             </p>
           )}
 
-          <div className="pt-3 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Iuran bulanan dibayarkan melalui transfer{" "}
-              <strong>{portalData.bsi.bankName}</strong> (No. Rek {portalData.bsi.accountNumber}).
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <p className="text-xs text-slate-500 dark:text-slate-400 text-center sm:text-left">
+              Pembayaran iuran melalui <strong>{portalData.bsi.bankName}</strong> ({portalData.bsi.accountNumber}).
             </p>
             <button
               type="submit"
               disabled={busy}
               className="w-full sm:w-auto px-7 py-3.5 rounded-2xl theme-primary-bg hover:opacity-95 text-white font-heading font-bold text-sm shadow-md transition disabled:opacity-60"
             >
-              {busy ? "Memproses…" : "Buat Akun Otomatis & Gabung Grup WA →"}
+              {busy ? "Memproses…" : "Buat Akun Otomatis →"}
             </button>
           </div>
         </form>
@@ -511,71 +484,68 @@ export function LandingPortal({ portalData }: { portalData: PublicPortalData }) 
   return (
     <>
       {/* Hero Section */}
-      <section className="relative overflow-hidden hero-gradient pt-12 pb-16 sm:pt-16 sm:pb-24 border-b border-stone-200/80 dark:border-slate-800">
+      <section className="relative overflow-hidden hero-gradient pt-8 pb-12 sm:pt-16 sm:pb-24 border-b border-stone-200/80 dark:border-slate-800">
         <div className="absolute inset-0 islamic-pattern pointer-events-none" />
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative">
           <div className="max-w-3xl mx-auto text-center">
-            <div className="inline-flex items-center gap-2.5 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border border-amber-200 dark:border-amber-800/70 px-4 py-1.5 rounded-full shadow-2xs mb-6">
+            <div className="inline-flex items-center gap-2 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border border-amber-200 dark:border-amber-800/70 px-3.5 py-1 rounded-full shadow-2xs mb-5">
               <span className="font-arabic text-base theme-accent-text font-bold" lang="ar" dir="rtl">
                 اقْرَأْ
               </span>
               <span className="w-1.5 h-1.5 rounded-full bg-emeraldDeep dark:bg-amber-400" />
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                {brand} • Putra &amp; Putri Terpisah • Rapor Otomatis
+              <span className="text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                Putra &amp; Putri Terpisah • Rapor Otomatis
               </span>
             </div>
 
-            <h1 className="font-heading font-extrabold text-3xl sm:text-5xl text-slate-900 dark:text-white leading-tight tracking-tight mb-5">
+            <h1 className="font-heading font-extrabold text-3xl sm:text-5xl text-slate-900 dark:text-white leading-tight tracking-tight mb-4">
               Pendampingan Ngaji Privat{" "}
               <span className="theme-primary-text">Online &amp; Offline</span> di{" "}
               <span className="theme-accent-text">{brand}</span>
             </h1>
 
-            <p className="text-sm sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed mb-8 max-w-2xl mx-auto">
-              Bimbingan personal untuk umum (anak, remaja/mahasiswa, hingga dewasa/pekerja). Setiap
-              pertemuan otomatis terekap menjadi <strong>Rapor Nilai Akhir Orang Tua</strong>, lengkap
-              dengan email &amp; password otomatis <code>@{domainSlug}</code>, grup WA Putra/Putri
-              terpisah, dan iuran <strong>Bank BSI</strong>.
+            <p className="text-sm sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed mb-7 max-w-2xl mx-auto">
+              Bimbingan personal untuk anak, remaja, hingga dewasa dengan rapor otomatis, pembimbing Putra/Putri terpisah, dan iuran Bank BSI.
             </p>
 
-            <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 mb-10">
+            <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 mb-9">
               <a
                 href="#form-buat-akun-santri"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 theme-primary-bg hover:opacity-95 text-white font-heading font-bold px-6 py-4 rounded-2xl shadow-soft-xl transition"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 theme-primary-bg hover:opacity-95 text-white font-heading font-bold px-6 py-3.5 sm:py-4 rounded-2xl shadow-soft-xl transition"
               >
                 <span>Buat Akun Santri Baru</span>
                 <span>↓</span>
               </a>
               <Link
                 href="/login"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white dark:bg-slate-900 hover:bg-stone-50 dark:hover:bg-slate-800 text-slate-900 dark:text-white border border-stone-300 dark:border-slate-700 font-heading font-bold px-6 py-4 rounded-2xl shadow-2xs transition"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white dark:bg-slate-900 hover:bg-stone-50 dark:hover:bg-slate-800 text-slate-900 dark:text-white border border-stone-300 dark:border-slate-700 font-heading font-bold px-6 py-3.5 sm:py-4 rounded-2xl shadow-2xs transition"
               >
                 <span>Masuk Portal Santri / Wali</span>
                 <span>→</span>
               </Link>
               <Link
                 href="/login-pengajar"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-goldSoft hover:bg-amber-100 dark:bg-amber-950/70 dark:hover:bg-amber-900/70 text-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-700 font-heading font-bold px-6 py-4 rounded-2xl shadow-2xs transition"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-goldSoft hover:bg-amber-100 dark:bg-amber-950/70 dark:hover:bg-amber-900/70 text-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-700 font-heading font-bold px-6 py-3.5 sm:py-4 rounded-2xl shadow-2xs transition"
               >
-                <span>Masuk Portal Pengajar (Ustadz/Ustadzah)</span>
+                <span>Masuk Portal Pengajar</span>
                 <span>→</span>
               </Link>
             </div>
 
             {/* 4 Value Pillars */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 text-left">
-              <div className="glass-card p-4 rounded-2xl border border-stone-200/90 dark:border-slate-800 shadow-2xs">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-left">
+              <div className="glass-card p-3.5 sm:p-4 rounded-2xl border border-stone-200/90 dark:border-slate-800 shadow-2xs">
                 <span className="w-8 h-8 rounded-xl theme-soft-badge border flex items-center justify-center font-bold text-sm mb-2">
                   01
                 </span>
                 <span className="text-xs font-bold text-slate-900 dark:text-white block">
-                  Akun &amp; Email Otomatis
+                  Akun Siap Pakai
                 </span>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
-                  Email @{domainSlug} &amp; password dibuat otomatis
+                  Email @{domainSlug} &amp; password otomatis
                 </span>
               </div>
-              <div className="glass-card p-4 rounded-2xl border border-stone-200/90 dark:border-slate-800 shadow-2xs">
+              <div className="glass-card p-3.5 sm:p-4 rounded-2xl border border-stone-200/90 dark:border-slate-800 shadow-2xs">
                 <span className="w-8 h-8 rounded-xl bg-goldSoft dark:bg-amber-950/70 text-goldAccent dark:text-amber-300 flex items-center justify-center font-bold text-sm mb-2">
                   02
                 </span>
@@ -583,29 +553,29 @@ export function LandingPortal({ portalData }: { portalData: PublicPortalData }) 
                   Rapor Otomatis
                 </span>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
-                  Nilai pertemuan otomatis terhitung jadi nilai akhir
+                  Nilai pertemuan terhitung jadi nilai akhir
                 </span>
               </div>
-              <div className="glass-card p-4 rounded-2xl border border-stone-200/90 dark:border-slate-800 shadow-2xs">
+              <div className="glass-card p-3.5 sm:p-4 rounded-2xl border border-stone-200/90 dark:border-slate-800 shadow-2xs">
                 <span className="w-8 h-8 rounded-xl theme-soft-badge border flex items-center justify-center font-bold text-sm mb-2">
                   03
                 </span>
                 <span className="text-xs font-bold text-slate-900 dark:text-white block">
-                  Pengingat WA Bulanan
+                  Pengingat WA
                 </span>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
-                  Awal bulan ke grup Putra/Putri &amp; WA pribadi
+                  Notifikasi iuran bulanan via WhatsApp
                 </span>
               </div>
-              <div className="glass-card p-4 rounded-2xl border border-stone-200/90 dark:border-slate-800 shadow-2xs">
+              <div className="glass-card p-3.5 sm:p-4 rounded-2xl border border-stone-200/90 dark:border-slate-800 shadow-2xs">
                 <span className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 flex items-center justify-center font-bold text-sm mb-2">
                   04
                 </span>
                 <span className="text-xs font-bold text-slate-900 dark:text-white block">
-                  Khusus Bank BSI
+                  Iuran Bank BSI
                 </span>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">
-                  Rek. {bsi.accountNumber} + upload bukti transfer
+                  Rek. {bsi.accountNumber} &amp; unggah bukti TF
                 </span>
               </div>
             </div>
@@ -614,41 +584,37 @@ export function LandingPortal({ portalData }: { portalData: PublicPortalData }) 
       </section>
 
       {/* Mode Belajar Comparison: Online vs Offline */}
-      <section className="py-12 bg-sandCard/60 dark:bg-slate-900/60 border-b border-stone-200/80 dark:border-slate-800">
+      <section className="py-10 sm:py-12 bg-sandCard/60 dark:bg-slate-900/60 border-b border-stone-200/80 dark:border-slate-800">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid md:grid-cols-2 gap-6">
-            <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-stone-200 dark:border-slate-800 shadow-2xs">
-              <div className="flex items-center justify-between gap-2 mb-3">
+          <div className="grid md:grid-cols-2 gap-5 sm:gap-6">
+            <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-stone-200 dark:border-slate-800 shadow-2xs">
+              <div className="flex items-center justify-between gap-2 mb-2.5">
                 <span className="px-3 py-1 rounded-full text-xs font-bold theme-soft-badge border">
-                  Mode 01 • Daring
+                  Online
                 </span>
                 <span className="text-xs font-bold theme-primary-text">
                   Google Meet • Zoom • VC WA
                 </span>
               </div>
-              <h3 className="font-heading font-bold text-xl text-slate-900 dark:text-white mb-2">
+              <h3 className="font-heading font-bold text-lg sm:text-xl text-slate-900 dark:text-white mb-1.5">
                 Ngaji Privat Online
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                Cocok untuk jadwal fleksibel, luar kota, pelajar/mahasiswa, maupun pekerja. Link
-                ruang kelas otomatis tersedia di portal santri &amp; pengajar setelah penempatan
-                oleh Admin.
+                Jadwal fleksibel dari mana saja. Link ruang kelas tampil otomatis di portal santri &amp; pengajar setelah penempatan.
               </p>
             </div>
-            <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-stone-200 dark:border-slate-800 shadow-2xs">
-              <div className="flex items-center justify-between gap-2 mb-3">
+            <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-stone-200 dark:border-slate-800 shadow-2xs">
+              <div className="flex items-center justify-between gap-2 mb-2.5">
                 <span className="px-3 py-1 rounded-full text-xs font-bold bg-goldSoft dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-800">
-                  Mode 02 • Tatap Muka
+                  Offline
                 </span>
-                <span className="text-xs font-bold theme-accent-text">Pendampingan Langsung</span>
+                <span className="text-xs font-bold theme-accent-text">Tatap Muka</span>
               </div>
-              <h3 className="font-heading font-bold text-xl text-slate-900 dark:text-white mb-2">
+              <h3 className="font-heading font-bold text-lg sm:text-xl text-slate-900 dark:text-white mb-1.5">
                 Ngaji Privat Offline
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                Cocok untuk pendampingan tatap muka langsung di rumah atau lokasi disepakati area{" "}
-                <strong>{portalData.settings.areaOffline}</strong>, tetap dengan pemisahan gender
-                (Putra dengan Ustadz, Putri dengan Ustadzah).
+                Tatap muka di rumah atau lokasi disepakati area <strong>{portalData.settings.areaOffline}</strong>, terpisah Putra &amp; Putri.
               </p>
             </div>
           </div>
@@ -658,19 +624,15 @@ export function LandingPortal({ portalData }: { portalData: PublicPortalData }) 
       {/* 4 Programs Showcase */}
       <section
         id="program"
-        className="py-16 bg-white dark:bg-slate-900 border-b border-stone-200/80 dark:border-slate-800"
+        className="py-12 sm:py-16 bg-white dark:bg-slate-900 border-b border-stone-200/80 dark:border-slate-800"
       >
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <span className="text-xs font-bold uppercase tracking-widest theme-accent-text">
-              Pilihan Program &amp; Rubrik Penilaian
-            </span>
-            <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-slate-900 dark:text-white mt-1.5">
-              4 Program Ngaji Privat (Online &amp; Offline)
+          <div className="text-center max-w-2xl mx-auto mb-9 sm:mb-12">
+            <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-slate-900 dark:text-white">
+              4 Program Ngaji Privat
             </h2>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-2">
-              Setiap program memiliki rubrik penilaian khusus yang direkap otomatis menjadi rapor
-              perkembangan santri.
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1.5">
+              Setiap program memiliki 3 indikator penilaian yang terekap otomatis menjadi rapor santri.
             </p>
           </div>
 

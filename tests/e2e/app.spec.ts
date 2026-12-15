@@ -450,6 +450,13 @@ test("emerald and gold theme engine and dark mode work consistently", async ({ p
 
   await page.getByRole("button", { name: "Ganti Mode Terang atau Gelap" }).click();
   await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
+
+  await page.getByRole("button", { name: "Akses Admin" }).click();
+  const adminDialog = page.getByRole("dialog", { name: "Masuk Admin" });
+  await expect(adminDialog).toBeVisible();
+  await expect(adminDialog).not.toContainText("Ctrl + Alt + A");
+  await expect(adminDialog).not.toContainText("Akses Terbatas");
+  await adminDialog.getByRole("button", { name: "Batal" }).click();
 });
 
 test("admin registers a student with login and profile in one form", async ({ page }) => {
@@ -694,7 +701,7 @@ test("end-to-end index2 portal workflow: auto santri registration, BSI proof, te
 
   // 3. Admin logs in via 🔑 modal and creates a Putra teacher invite code
   await login(page, "admin");
-  await page.getByRole("button", { name: /Akun Pengajar & Undangan/ }).click();
+  await page.locator("button").filter({ hasText: /^Pengajar \(/ }).click();
   await page.getByRole("button", { name: "+ Buat Kode Undangan Baru" }).click();
   const invDialog = page.getByRole("dialog");
   await invDialog.getByPlaceholder("Contoh: Undangan Ustadz Tahfidz Baru").fill("Undangan E2E Putra");
@@ -747,12 +754,12 @@ test("end-to-end index2 portal workflow: auto santri registration, BSI proof, te
   const rayyanAdminRow = page.getByRole("row").filter({ hasText: "Rayyan Pratama" });
   await expect(rayyanAdminRow).toContainText("meet.google.com");
 
-  await page.getByRole("button", { name: /Iuran BSI & Pengingat WA/ }).click();
+  await page.locator("button").filter({ hasText: /^Iuran BSI/ }).click();
   const bsiRow = page.getByRole("row").filter({ hasText: "Rayyan Pratama" });
   await bsiRow.getByRole("button", { name: "✓ Lunas" }).click();
   await expect(bsiRow).toContainText("Lunas");
 
-  await page.getByRole("button", { name: "Rekening & Gaji Pengajar" }).click();
+  await page.getByRole("button", { name: "Gaji Pengajar", exact: true }).click();
   const salaryRow = page.getByRole("row").filter({ hasText: "Ustadz Farhan" });
   await salaryRow.getByRole("button", { name: /Bayar & Upload Bukti/ }).click();
   const payDialog = page.getByRole("dialog");
@@ -760,7 +767,7 @@ test("end-to-end index2 portal workflow: auto santri registration, BSI proof, te
   await expect(payDialog).toBeHidden();
   await expect(salaryRow).toContainText("Sudah Digaji");
 
-  await page.getByRole("button", { name: "Logo & Desain Tema" }).click();
+  await page.getByRole("button", { name: "Tema & Logo", exact: true }).click();
   await page.getByRole("button", { name: /Royal Midnight & Sapphire/ }).click();
   await expect.poll(() =>
     page.evaluate(() =>

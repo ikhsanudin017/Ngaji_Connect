@@ -155,9 +155,9 @@ for (const width of widths) {
     await page.getByRole("button", { name: "Kalender", exact: true }).click();
     await capture(page, width, "calendar");
     await page.goto("/dashboard");
-    await page.getByRole("button", { name: /Iuran BSI & Pengingat WA/ }).click();
+    await page.locator("button").filter({ hasText: /^Iuran BSI/ }).click();
     await capture(page, width, "admin-bsi");
-    await page.getByRole("button", { name: "Logo & Desain Tema" }).click();
+    await page.getByRole("button", { name: "Tema & Logo", exact: true }).click();
     await capture(page, width, "admin-tema");
     const roleMap: Record<string, Role> = { student: "SANTRI", teacher: "PENGAJAR", parent: "ORANG_TUA", finance: "BENDAHARA" };
     for (const role of ["student", "teacher", "parent", "finance"]) {
