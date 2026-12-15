@@ -163,12 +163,34 @@ export const DEFAULT_WA_GROUPS: WaGroupsConfig = {
   pengajarPutri: "https://chat.whatsapp.com/NgajiConnectPengajarPutri2026",
 };
 
+export const BANK_PRESETS = [
+  { bankName: "Bank Syariah Indonesia (BSI)", bankCode: "451" },
+  { bankName: "Bank Central Asia (BCA)", bankCode: "014" },
+  { bankName: "Bank Mandiri", bankCode: "008" },
+  { bankName: "Bank Rakyat Indonesia (BRI)", bankCode: "002" },
+  { bankName: "Bank Negara Indonesia (BNI)", bankCode: "009" },
+  { bankName: "Bank Muamalat Indonesia", bankCode: "147" },
+  { bankName: "Bank CIMB Niaga", bankCode: "022" },
+  { bankName: "Bank Tabungan Negara (BTN)", bankCode: "200" },
+] as const;
+
+export const WEEKDAY_OPTIONS = [
+  { value: 1, short: "Sen", label: "Senin" },
+  { value: 2, short: "Sel", label: "Selasa" },
+  { value: 3, short: "Rab", label: "Rabu" },
+  { value: 4, short: "Kam", label: "Kamis" },
+  { value: 5, short: "Jum", label: "Jumat" },
+  { value: 6, short: "Sab", label: "Sabtu" },
+  { value: 7, short: "Min", label: "Minggu" },
+] as const;
+
 export const DEFAULT_PORTAL_PROGRAMS = [
   {
     name: "Ngaji Iqra’",
     kind: "IQRA",
     monthlyFee: 150000,
     sortOrder: 1,
+    learningMethods: ["Online", "Offline"],
     description:
       "Pengenalan huruf hijaiyah, harakat, tanda baca, dan kelancaran membaca dasar bertahap untuk anak maupun dewasa.",
     indicators: [
@@ -182,6 +204,7 @@ export const DEFAULT_PORTAL_PROGRAMS = [
     kind: "TAHSIN",
     monthlyFee: 175000,
     sortOrder: 2,
+    learningMethods: ["Online", "Offline"],
     description:
       "Perbaikan makharijul huruf, sifatul huruf, hukum tajwid, gharib, dan kelancaran tilawah Al-Qur’an.",
     indicators: [
@@ -195,6 +218,7 @@ export const DEFAULT_PORTAL_PROGRAMS = [
     kind: "TAHFIDZ",
     monthlyFee: 200000,
     sortOrder: 3,
+    learningMethods: ["Online", "Offline"],
     description:
       "Program hafalan terarah dengan target realistis, setoran rutin (ziyadah), dan penguatan kualitas hafalan.",
     indicators: [
@@ -208,6 +232,7 @@ export const DEFAULT_PORTAL_PROGRAMS = [
     kind: "MURAJAAH",
     monthlyFee: 150000,
     sortOrder: 4,
+    learningMethods: ["Online", "Offline"],
     description:
       "Pendampingan simak & mengulang hafalan lama agar tetap kokoh (mutqin) di sela aktivitas belajar/bekerja.",
     indicators: [
@@ -224,17 +249,21 @@ export type PortalProgram = {
   kind: string;
   description: string;
   monthlyFee: number;
+  learningMethods: string[];
   indicators: string[];
   sortOrder: number;
 };
 
-export type PortalBsiInfo = {
+export type PortalBankInfo = {
   id?: string;
   bankName: string;
   bankCode: string;
   accountNumber: string;
   accountHolder: string;
+  isPrimary?: boolean;
 };
+
+export type PortalBsiInfo = PortalBankInfo;
 
 export type PortalOrgSettings = {
   name: string;
@@ -250,7 +279,8 @@ export type PortalOrgSettings = {
 
 export type PublicPortalData = {
   settings: PortalOrgSettings;
-  bsi: PortalBsiInfo;
+  bsi: PortalBankInfo;
+  banks: PortalBankInfo[];
   programs: PortalProgram[];
   configured: boolean;
 };
@@ -506,6 +536,48 @@ export function currentJakartaPeriod() {
   return jakartaDate().slice(0, 7);
 }
 
+export function currentJakartaWeekdayIso(dateStr = jakartaDate()): number {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  if (!y || !m || !d) return 1;
+  const jsDay = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return jsDay === 0 ? 7 : jsDay;
+}
+
+export function parseWeekdaysFromText(text: string | null | undefined): number[] {
+  const lower = String(text ?? "").toLowerCase();
+  const matched: number[] = [];
+  const rules: [number, RegExp][] = [
+    [1, /\bsenin\b|\bmonday\b/],
+    [2, /\bselasa\b|\btuesday\b/],
+    [3, /\brabu\b|\bwednesday\b/],
+    [4, /\bkamis\b|\bthursday\b/],
+    [5, /\bjum['’]?at\b|\bfriday\b/],
+    [6, /\bsabtu\b|\bsaturday\b/],
+    [7, /\bminggu\b|\bahad\b|\bsunday\b/],
+  ];
+  for (const [iso, rx] of rules) {
+    if (rx.test(lower)) matched.push(iso);
+  }
+  return matched;
+}
+
+export function extractTimeFromSchedule(text: string | null | undefined): string {
+  const m = /(\d{1,2})[:.](\d{2})/.exec(String(text ?? ""));
+  if (!m) return "16:00";
+  const hh = Math.min(23, Math.max(0, Number(m[1])));
+  const mm = Math.min(59, Math.max(0, Number(m[2])));
+  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+}
+
+export function formatWeekdaysLabel(days: number[]): string {
+  const map = new Map<number, string>(WEEKDAY_OPTIONS.map((w) => [w.value, w.label]));
+  return [...new Set(days)]
+    .sort((a, b) => a - b)
+    .map((d) => map.get(d))
+    .filter(Boolean)
+    .join(", ");
+}
+
 const MONTH_NAMES_ID = [
   "Januari",
   "Februari",
@@ -540,6 +612,15 @@ export function mapInvoiceStatusLabel(
   return "Belum Bayar";
 }
 
+function formatBankListLines(bsi: PortalBankInfo, banks?: PortalBankInfo[]) {
+  const list = banks && banks.length > 0 ? banks : [bsi];
+  return list.flatMap((bank, idx) => [
+    `${list.length > 1 ? `${idx + 1}. ` : ""}*${bank.bankName}* (Kode ${bank.bankCode})`,
+    `   • No. Rek : *${bank.accountNumber}*`,
+    `   • a.n.    : *${bank.accountHolder}*`,
+  ]);
+}
+
 export function buildPersonalBsiReminderMessage({
   brandName,
   studentName,
@@ -550,6 +631,7 @@ export function buildPersonalBsiReminderMessage({
   amount,
   statusLabel,
   bsi,
+  banks,
 }: {
   brandName: string;
   studentName: string;
@@ -559,7 +641,8 @@ export function buildPersonalBsiReminderMessage({
   periodLabel: string;
   amount: number;
   statusLabel: string;
-  bsi: PortalBsiInfo;
+  bsi: PortalBankInfo;
+  banks?: PortalBankInfo[];
 }) {
   const penerima =
     guardianName && guardianName !== studentName
@@ -569,15 +652,14 @@ export function buildPersonalBsiReminderMessage({
     "*Assalamu’alaikum Warahmatullahi Wabarakatuh* 🌙",
     `Yth. *${penerima}*`,
     "",
-    `Pengingat awal bulan *${periodLabel}* dari *${brandName}* terkait pembayaran iuran ngaji privat bulanan:`,
+    `Pengingat iuran bulan *${periodLabel}* dari *${brandName}* untuk ngaji privat bulanan:`,
     `• Nama Santri : *${studentName}*`,
     `• Program     : ${programName} (${mode})`,
     `• Nominal     : *${money(amount)}*`,
     `• Status Saat Ini: ${statusLabel}`,
     "",
-    `Silakan transfer khusus ke rekening resmi *${bsi.bankName}* (Kode ${bsi.bankCode}):`,
-    `• No. Rek : *${bsi.accountNumber}*`,
-    `• a.n.    : *${bsi.accountHolder}*`,
+    "Silakan transfer ke salah satu rekening resmi lembaga:",
+    ...formatBankListLines(bsi, banks),
     "",
     "Setelah transfer, mohon unggah foto Bukti TF di portal santri Anda. _Jazakumullahu khairan katsiran._ 🤲",
     "*Wassalamu’alaikum Warahmatullahi Wabarakatuh*",
@@ -590,12 +672,14 @@ export function buildGroupBsiReminderMessage({
   periodLabel,
   unpaidItems,
   bsi,
+  banks,
 }: {
   brandName: string;
   genderLabel: "Putra" | "Putri" | "Semua";
   periodLabel: string;
   unpaidItems: { studentName: string; amount: number; statusLabel: string }[];
-  bsi: PortalBsiInfo;
+  bsi: PortalBankInfo;
+  banks?: PortalBankInfo[];
 }) {
   const labelKelompok =
     genderLabel === "Putra"
@@ -618,16 +702,175 @@ export function buildGroupBsiReminderMessage({
     "*Assalamu’alaikum Warahmatullahi Wabarakatuh* 🌙",
     `Bapak/Ibu Wali & Peserta *${labelKelompok} — ${brandName}*,`,
     "",
-    `Memasuki awal bulan *${periodLabel}*, kami informasikan pengingat pembayaran iuran bulanan ngaji privat:`,
+    `Memasuki periode *${periodLabel}*, kami informasikan pengingat pembayaran iuran bulanan ngaji privat:`,
     "",
-    `🏦 Rekening Resmi (Khusus *${bsi.bankName}* - Kode ${bsi.bankCode}):`,
-    `• No. Rek : *${bsi.accountNumber}*`,
-    `• a.n.    : *${bsi.accountHolder}*`,
+    "🏦 Rekening Resmi Lembaga:",
+    ...formatBankListLines(bsi, banks),
     "",
     `📋 Daftar Tagihan Belum Lunas / Menunggu Verifikasi (${labelKelompok}):`,
     listLines,
     "",
     "Mohon unggah bukti transfer melalui portal masing-masing agar segera diverifikasi Bendahara. _Syukron wa jazakumullahu khairan._ 🤲",
+    "*Wassalamu’alaikum Warahmatullahi Wabarakatuh*",
+  ].join("\n");
+}
+
+export function buildRegistrationSummaryWaMessage({
+  brandName,
+  name,
+  gender,
+  email,
+  username,
+  password,
+  programName,
+  learningMode,
+  meetingsPerWeek,
+  schedulePreference,
+  domicile,
+  whatsapp,
+  waGroupUrl,
+  adminWa = "+62 852-3677-4235",
+}: {
+  brandName: string;
+  name: string;
+  gender: UiGender;
+  email: string;
+  username: string;
+  password: string;
+  programName: string;
+  learningMode: string;
+  meetingsPerWeek: number;
+  schedulePreference: string;
+  domicile: string;
+  whatsapp: string;
+  waGroupUrl: string;
+  adminWa?: string;
+}) {
+  return [
+    "*Assalamu’alaikum Warahmatullahi Wabarakatuh* 🌙",
+    `Ahlan wa Sahlan *${name}* di *${brandName}*!`,
+    "",
+    "Berikut rincian data pendaftaran dan akun Portal Santri Anda:",
+    `• Nama Santri   : *${name}* (${gender})`,
+    `• Program       : *${programName}* (${learningMode})`,
+    `• Frekuensi     : *${meetingsPerWeek}x / minggu*`,
+    `• Jadwal        : ${schedulePreference}`,
+    `• Domisili      : ${domicile}`,
+    `• No. WhatsApp  : ${whatsapp}`,
+    "",
+    "🔐 *Akses Login Portal Santri*",
+    `• Email Login : *${email}*`,
+    `• Username    : *${username}*`,
+    `• Password    : *${password}*`,
+    "",
+    `💬 Silakan bergabung ke Grup WA Santri ${gender}:`,
+    waGroupUrl,
+    "",
+    `Info & bantuan pengelola: ${adminWa}`,
+    "*Wassalamu’alaikum Warahmatullahi Wabarakatuh*",
+  ].join("\n");
+}
+
+export function buildPengajarRegistrationSummaryWaMessage({
+  brandName,
+  name,
+  gender,
+  teacherCode,
+  email,
+  username,
+  password,
+  domicile,
+  whatsapp,
+  bankName,
+  bankAccountNumber,
+  bankAccountHolder,
+  waGroupPengajar,
+  waGroupSantri,
+  adminWa = "+62 852-3677-4235",
+}: {
+  brandName: string;
+  name: string;
+  gender: UiGender;
+  teacherCode: string;
+  email: string;
+  username: string;
+  password: string;
+  domicile: string;
+  whatsapp: string;
+  bankName: string;
+  bankAccountNumber: string;
+  bankAccountHolder: string;
+  waGroupPengajar: string;
+  waGroupSantri: string;
+  adminWa?: string;
+}) {
+  return [
+    "*Assalamu’alaikum Warahmatullahi Wabarakatuh* 🌙",
+    `Ahlan wa Sahlan *${name}* (${gender === "Putra" ? "Ustadz" : "Ustadzah"}) di *${brandName}*!`,
+    "",
+    "Berikut rincian pendaftaran & akun Portal Pengajar Anda:",
+    `• Kode Pengajar : *${teacherCode}*`,
+    `• Domisili      : ${domicile}`,
+    `• No. WhatsApp  : ${whatsapp}`,
+    `• Rekening Gaji : ${bankName} — ${bankAccountNumber} (a.n. ${bankAccountHolder})`,
+    "",
+    "🔐 *Akses Login Portal Pengajar*",
+    `• Email Login : *${email}*`,
+    `• Username    : *${username}*`,
+    `• Password    : *${password}*`,
+    "",
+    `💬 Grup WA Pengajar ${gender}: ${waGroupPengajar}`,
+    `💬 Grup WA Santri ${gender}  : ${waGroupSantri}`,
+    "",
+    `Kontak pengelola resmi: ${adminWa}`,
+    "*Wassalamu’alaikum Warahmatullahi Wabarakatuh*",
+  ].join("\n");
+}
+
+export function buildScheduleReminderWaMessage({
+  brandName,
+  recipientRole,
+  recipientName,
+  partnerName,
+  programName,
+  learningMode,
+  meetingsPerWeek,
+  dayLabel,
+  timeLabel,
+  learningLink,
+  domicile,
+  adminWa = "+62 852-3677-4235",
+}: {
+  brandName: string;
+  recipientRole: "SANTRI" | "PENGAJAR";
+  recipientName: string;
+  partnerName: string;
+  programName: string;
+  learningMode: string;
+  meetingsPerWeek: number;
+  dayLabel: string;
+  timeLabel: string;
+  learningLink?: string | null;
+  domicile?: string | null;
+  adminWa?: string;
+}) {
+  const isOnline = learningMode === "Online";
+  const partnerTitle = recipientRole === "SANTRI" ? "Pembimbing" : "Santri";
+  return [
+    "*Assalamu’alaikum Warahmatullahi Wabarakatuh* 🌙",
+    `Yth. *${recipientName}*,`,
+    "",
+    `Pengingat jadwal ngaji privat *${brandName}* yang telah disepakati:`,
+    `• Hari / Waktu : *${dayLabel}, pukul ${timeLabel} WIB*`,
+    `• Program      : ${programName} (${meetingsPerWeek}x / minggu)`,
+    `• ${partnerTitle.padEnd(12, " ")} : *${partnerName}*`,
+    `• Metode       : ${learningMode}`,
+    isOnline && learningLink
+      ? `• Link Kelas   : ${learningLink}`
+      : `• Lokasi       : ${domicile || "Sesuai kesepakatan tatap muka"}`,
+    "",
+    `Mohon hadir tepat waktu. Bila berhalangan, silakan konfirmasi kepada ${partnerTitle.toLowerCase()} atau Pengelola (${adminWa}).`,
+    "_Barakallahu fiikum._ 🤲",
     "*Wassalamu’alaikum Warahmatullahi Wabarakatuh*",
   ].join("\n");
 }

@@ -126,6 +126,10 @@ export const programs = pgTable("programs", {
   kind: varchar("kind", { length: 30 }).notNull().default("QURAN"),
   description: text("description"),
   monthlyFee: integer("monthly_fee").notNull().default(150000),
+  learningMethods: jsonb("learning_methods")
+    .$type<string[]>()
+    .notNull()
+    .default(["Online", "Offline"]),
   indicators: jsonb("indicators")
     .$type<string[]>()
     .notNull()
@@ -219,10 +223,15 @@ export const studentProfiles = pgTable(
     ),
     learningLink: text("learning_link"),
     schedulePreference: varchar("schedule_preference", { length: 160 }),
+    meetingsPerWeek: integer("meetings_per_week").notNull().default(2),
+    scheduleDays: jsonb("schedule_days").$type<number[]>().notNull().default([]),
+    scheduleTime: varchar("schedule_time", { length: 10 }).default("16:00"),
     domicile: varchar("domicile", { length: 160 }),
     initialAchievement: text("initial_achievement"),
     initialScore: integer("initial_score"),
     monthlyFee: integer("monthly_fee").notNull().default(0),
+    customFeeEnabled: boolean("custom_fee_enabled").notNull().default(false),
+    adminFeeNote: text("admin_fee_note"),
     status: studentStatus("status").notNull().default("AKTIF"),
     notes: text("notes"),
     ...times(),
@@ -688,7 +697,7 @@ export const organizationSettings = pgTable(
       .default("Bersama menumbuhkan generasi Qurani"),
     logoUrl: text("logo_url"),
     address: text("address"),
-    whatsapp: varchar("whatsapp", { length: 16 }),
+    whatsapp: varchar("whatsapp", { length: 16 }).default("+6285236774235"),
     email: varchar("email", { length: 254 }),
     principal: varchar("principal", { length: 160 }),
     city: varchar("city", { length: 100 }).notNull().default("Jakarta"),
@@ -720,7 +729,9 @@ export const organizationSettings = pgTable(
       }),
     areaOffline: text("area_offline")
       .notNull()
-      .default("Kec. Gantiwarno, Klaten Kota, Prambanan & Sekitarnya"),
+      .default(
+        "Yogyakarta & Sekitarnya, Kec. Gantiwarno, Klaten Kota, Prambanan & Sekitarnya",
+      ),
     honorPerSantriBulan: integer("honor_per_santri_bulan")
       .notNull()
       .default(120000),
@@ -790,7 +801,11 @@ export const teacherPayrolls = pgTable(
     period: varchar("period", { length: 7 }).notNull(),
     status: varchar("status", { length: 30 }).notNull().default("BELUM_DIGAJI"),
     paidDate: date("paid_date"),
+    binaanCount: integer("binaan_count").notNull().default(0),
+    ratePerStudent: integer("rate_per_student").notNull().default(120000),
+    baseSalary: integer("base_salary").notNull().default(0),
     bonusAmount: integer("bonus_amount").notNull().default(0),
+    totalSalary: integer("total_salary").notNull().default(0),
     adminNote: text("admin_note"),
     proofFileName: varchar("proof_file_name", { length: 200 }),
     proofDataUrl: text("proof_data_url"),

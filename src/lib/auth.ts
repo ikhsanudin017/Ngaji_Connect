@@ -222,6 +222,81 @@ export async function changePassword(
   });
   (await cookies()).delete(cookieName);
 }
+export async function updateOwnAccount(
+  actor: Actor,
+  input: {
+    currentPassword?: string;
+    email?: string | null;
+    whatsapp?: string | null;
+    newPassword?: string | null;
+  },
+) {
+  const db = getDb();
+  const nextEmail = input.email?.trim().toLowerCase() || undefined;
+  const nextWa = input.whatsapp?.trim() || undefined;
+  const nextPassword = input.newPassword?.trim() || undefined;
+
+  if (!nextEmail && !nextWa && !nextPassword) {
+    fail(400, "Tidak ada perubahan data akun yang dikirim.");
+  }
+
+  let passwordChanged = false;
+  await db.transaction(async (tx) => {
+    const u = (
+      await tx.execute(
+        sql`select id, email, password_hash, whatsapp from users where id=${actor.id} for update`,
+      )
+    ).rows[0];
+    if (!u) fail(404, "Akun pengguna tidak ditemukan");
+
+    if ((nextEmail || nextPassword) && !actor.mustChangePassword) {
+      if (!input.currentPassword || !(await compare(input.currentPassword, String(u.password_hash)))) {
+        fail(400, "Password saat ini diperlukan dan harus sesuai untuk mengubah email atau password.");
+      }
+    }
+
+    if (nextEmail && nextEmail !== String(u.email ?? "").toLowerCase()) {
+      const dup = (
+        await tx.execute(
+          sql`select id from users where lower(email)=${nextEmail} and id<>${actor.id} limit 1`,
+        )
+      ).rows[0];
+      if (dup) fail(409, "Email tersebut sudah terdaftar pada akun lain.");
+    }
+
+    if (nextPassword) {
+      if (await compare(nextPassword, String(u.password_hash))) {
+        fail(400, "Password baru harus berbeda dari password saat ini.");
+      }
+      passwordChanged = true;
+    }
+
+    await tx.execute(
+      sql`update users
+          set email = coalesce(${nextEmail ?? null}, email),
+              whatsapp = coalesce(${nextWa ?? null}, whatsapp),
+              password_hash = ${passwordChanged && nextPassword ? await hashPassword(nextPassword) : String(u.password_hash)},
+              password_encrypted = ${passwordChanged && nextPassword ? encryptPassword(nextPassword) : undefined},
+              must_change_password = ${passwordChanged ? false : sql`must_change_password`},
+              updated_at = now()
+          where id = ${actor.id}`,
+    );
+
+    if (actor.role === "SANTRI" && nextWa) {
+      await tx.execute(
+        sql`update student_profiles set whatsapp=${nextWa}, updated_at=now() where user_id=${actor.id}`,
+      );
+    }
+
+    await audit(tx, actor.id, "ACCOUNT_SELF_UPDATED", "users", actor.id, {
+      emailChanged: Boolean(nextEmail),
+      whatsappChanged: Boolean(nextWa),
+      passwordChanged,
+    });
+  });
+
+  return { ok: true, passwordChanged, email: nextEmail ?? null };
+}
 export function validSecret(
   supplied: string | null,
   expected: string | undefined,

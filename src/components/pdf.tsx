@@ -205,3 +205,188 @@ export function TablePdf({
     </Document>
   );
 }
+
+export type PortalRaporPdfStudent = {
+  studentCode: string;
+  name: string;
+  gender: string;
+  programName: string;
+  teacherName: string;
+  learningMode: string;
+  meetingsPerWeek: number;
+  schedulePreference: string;
+  totalSesi: number;
+  totalHadir: number;
+  skorAkhir: number;
+  predikatLabel: string;
+  indikatorLabels: string[];
+  rataIndikator: number[];
+  pemetaanAwal: { capaianAwal: string; skorAwal: number } | null;
+  materiTerakhir: string;
+  catatanTerakhir: string;
+  sessions: {
+    sessionDate: string;
+    material: string;
+    attendance: string;
+    averageScore: number;
+    notes: string;
+  }[];
+};
+
+export function PortalStudentRaporPdf({
+  orgName,
+  orgTagline,
+  orgWa,
+  student,
+}: {
+  orgName: string;
+  orgTagline: string;
+  orgWa: string;
+  student: PortalRaporPdfStudent;
+}) {
+  return (
+    <Document title={`Rapor ${student.name} — ${orgName}`}>
+      <Page size="A4" style={styles.page}>
+        <Text style={{ fontSize: 18, fontWeight: "bold", color: "#064E3B", marginBottom: 3 }}>
+          {orgName}
+        </Text>
+        <Text style={{ color: "#475569", marginBottom: 14, fontSize: 9 }}>
+          {orgTagline} • WhatsApp Pengelola: {orgWa}
+        </Text>
+        <Text style={{ fontSize: 15, fontWeight: "bold", color: "#0F172A", marginBottom: 12 }}>
+          Rapor Perkembangan Ngaji Otomatis
+        </Text>
+
+        {[
+          ["Nama Santri", `${student.name} (${student.gender})`],
+          ["Kode Santri", student.studentCode],
+          ["Program", `${student.programName} (${student.learningMode})`],
+          ["Frekuensi & Jadwal", `${student.meetingsPerWeek}x / minggu • ${student.schedulePreference || "-"}`],
+          ["Pembimbing", student.teacherName || "Menunggu Penempatan"],
+          ["Kehadiran", `${student.totalHadir} / ${student.totalSesi} pertemuan`],
+          ["Nilai Akhir Otomatis", `${student.skorAkhir} / 100 — ${student.predikatLabel}`],
+        ].map(([k, v]) => (
+          <View style={styles.row} key={k}>
+            <Text style={{ width: "36%", fontWeight: "bold", color: "#334155" }}>{k}</Text>
+            <Text style={{ width: "64%", color: "#0F172A" }}>{val(v)}</Text>
+          </View>
+        ))}
+
+        {student.pemetaanAwal && (
+          <View style={{ marginTop: 12, padding: 8, backgroundColor: "#FFFBEB", borderRadius: 4 }}>
+            <Text style={{ fontWeight: "bold", color: "#92400E", marginBottom: 2 }}>
+              Pemetaan Awal: {student.pemetaanAwal.skorAwal} / 100
+            </Text>
+            <Text style={{ color: "#475569" }}>{student.pemetaanAwal.capaianAwal || "-"}</Text>
+          </View>
+        )}
+
+        <Text style={{ ...styles.section, color: "#064E3B" }}>
+          Akumulasi Rata-Rata Indikator Program
+        </Text>
+        {student.indikatorLabels.map((lbl, idx) => {
+          const score = Number(student.rataIndikator[idx] ?? 0);
+          return (
+            <View style={styles.row} key={lbl}>
+              <Text style={{ width: "54%" }}>{lbl}</Text>
+              <Text style={{ width: "18%", fontWeight: "bold", color: "#064E3B" }}>
+                {score} / 100
+              </Text>
+              <View style={{ width: "28%", height: 7, backgroundColor: "#E2E8F0", marginTop: 3 }}>
+                <View style={{ width: `${score}%`, height: 7, backgroundColor: "#064E3B" }} />
+              </View>
+            </View>
+          );
+        })}
+
+        <View style={{ marginTop: 12 }} wrap={false}>
+          <Text style={{ ...styles.section, marginTop: 4, color: "#064E3B" }}>
+            Ringkasan Pertemuan Terakhir
+          </Text>
+          <Text style={{ fontWeight: "bold", marginBottom: 2 }}>{student.materiTerakhir}</Text>
+          <Text style={{ color: "#475569" }}>{student.catatanTerakhir}</Text>
+        </View>
+
+        <Text style={{ ...styles.section, color: "#064E3B" }}>
+          Riwayat Pertemuan ({student.sessions.length})
+        </Text>
+        <View style={{ ...styles.row, backgroundColor: "#ECFDF5", paddingHorizontal: 6 }}>
+          <Text style={{ width: "16%", fontWeight: "bold" }}>Tanggal</Text>
+          <Text style={{ width: "30%", fontWeight: "bold" }}>Materi</Text>
+          <Text style={{ width: "12%", fontWeight: "bold" }}>Status</Text>
+          <Text style={{ width: "10%", fontWeight: "bold" }}>Nilai</Text>
+          <Text style={{ width: "32%", fontWeight: "bold" }}>Catatan</Text>
+        </View>
+        {student.sessions.length === 0 ? (
+          <Text style={{ color: "#64748B", marginTop: 6 }}>Belum ada riwayat evaluasi pertemuan.</Text>
+        ) : (
+          student.sessions.slice(0, 30).map((s, i) => (
+            <View style={{ ...styles.row, paddingHorizontal: 6 }} key={`${s.sessionDate}-${i}`} wrap={false}>
+              <Text style={{ width: "16%" }}>{s.sessionDate}</Text>
+              <Text style={{ width: "30%" }}>{s.material}</Text>
+              <Text style={{ width: "12%" }}>{s.attendance}</Text>
+              <Text style={{ width: "10%", fontWeight: "bold" }}>{s.averageScore}</Text>
+              <Text style={{ width: "32%", color: "#475569" }}>{s.notes}</Text>
+            </View>
+          ))
+        )}
+
+        <Text style={styles.footer} fixed>
+          {orgName} • Rapor Otomatis • Dicetak {new Date().toISOString().slice(0, 10)}
+        </Text>
+      </Page>
+    </Document>
+  );
+}
+
+export function PortalRecapRaporPdf({
+  orgName,
+  subtitle,
+  students,
+}: {
+  orgName: string;
+  subtitle: string;
+  students: PortalRaporPdfStudent[];
+}) {
+  return (
+    <Document title={`Rekap Rapor Santri — ${orgName}`}>
+      <Page size="A4" orientation="landscape" style={styles.page}>
+        <Text style={{ fontSize: 16, fontWeight: "bold", color: "#064E3B", marginBottom: 3 }}>
+          {orgName} — Rekapitulasi Rapor Otomatis Santri
+        </Text>
+        <Text style={{ fontSize: 9, color: "#475569", marginBottom: 14 }}>{subtitle}</Text>
+        <View style={{ ...styles.row, backgroundColor: "#ECFDF5", paddingHorizontal: 4 }}>
+          <Text style={{ width: "18%", fontWeight: "bold" }}>Santri</Text>
+          <Text style={{ width: "15%", fontWeight: "bold" }}>Program &amp; Mode</Text>
+          <Text style={{ width: "14%", fontWeight: "bold" }}>Pembimbing</Text>
+          <Text style={{ width: "10%", fontWeight: "bold" }}>Sesi/Hadir</Text>
+          <Text style={{ width: "11%", fontWeight: "bold" }}>Nilai Akhir</Text>
+          <Text style={{ width: "16%", fontWeight: "bold" }}>Predikat</Text>
+          <Text style={{ width: "16%", fontWeight: "bold" }}>Materi Terakhir</Text>
+        </View>
+        {students.map((s) => (
+          <View style={{ ...styles.row, paddingHorizontal: 4 }} key={s.studentCode} wrap={false}>
+            <Text style={{ width: "18%" }}>
+              {s.name} ({s.gender})
+            </Text>
+            <Text style={{ width: "15%" }}>
+              {s.programName} ({s.meetingsPerWeek}x/mg)
+            </Text>
+            <Text style={{ width: "14%" }}>{s.teacherName || "-"}</Text>
+            <Text style={{ width: "10%" }}>
+              {s.totalHadir}/{s.totalSesi}
+            </Text>
+            <Text style={{ width: "11%", fontWeight: "bold", color: "#064E3B" }}>
+              {s.skorAkhir}/100
+            </Text>
+            <Text style={{ width: "16%" }}>{s.predikatLabel}</Text>
+            <Text style={{ width: "16%" }}>{s.materiTerakhir}</Text>
+          </View>
+        ))}
+        <Text style={styles.footer} fixed>
+          {orgName} • Rekap Penilaian Otomatis • {students.length} santri
+        </Text>
+      </Page>
+    </Document>
+  );
+}
