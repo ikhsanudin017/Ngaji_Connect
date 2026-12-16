@@ -6,8 +6,9 @@ import "@fontsource-variable/playfair-display/wght-italic.css";
 import "@fontsource/noto-naskh-arabic/400.css";
 import "./globals.css";
 export const metadata: Metadata = {
+  icons: { icon: "/logo-terbaru.png", shortcut: "/logo-terbaru.png", apple: "/logo-terbaru.png" },
   title: {
-    default: "Ngaji Connect — Sistem Informasi & Portal Ngaji Privat Online & Offline",
+    default: "Ngaji Connect — Portal Ngaji Privat Online & Offline",
     template: "%s | Ngaji Connect",
   },
   description:
@@ -18,7 +19,6 @@ export const metadata: Metadata = {
     statusBarStyle: "default",
     title: "Ngaji Connect",
   },
-  icons: { icon: "/icon.svg", apple: "/icons/icon-192.png" },
 };
 export const viewport: Viewport = {
   themeColor: "#064E3B",

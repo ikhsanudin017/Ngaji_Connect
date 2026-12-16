@@ -54,34 +54,164 @@ function createRaporDocument(students: PortalRaporPdfStudent[], settings: {name:
       );
 }
 
-function styleReportSheet(sheet: ExcelJS.Worksheet, title: string, brand: string, widths: number[], numeric: number[]) {
-  sheet.spliceRows(1, 0, [safeCell(brand || "Ngaji Connect")], [title], ["Dicetak " + new Date().toLocaleDateString("id-ID", {timeZone:"Asia/Jakarta"})], []);
-  for (const n of [1,2,3]) sheet.mergeCells(n,1,n,widths.length);
-  sheet.getRow(1).font={name:"Arial",bold:true,size:18,color:{argb:"FF064E3B"}};
-  sheet.getRow(1).height=32;
-  sheet.getRow(2).font={name:"Arial",bold:true,size:13};
-  sheet.getRow(2).height=24;
-  sheet.getRow(3).font={name:"Arial",size:10,color:{argb:"FF475569"}};
-  sheet.getRow(5).height=36;
-  sheet.views=[{state:"frozen",ySplit:5,showGridLines:false}];
-  sheet.autoFilter={from:{row:5,column:1},to:{row:5,column:widths.length}};
-  widths.forEach((width,i)=>{sheet.getColumn(i+1).width=width;});
-  sheet.eachRow((row,n)=>{
-    if(n<5)return;
-    row.eachCell({includeEmpty:true},(cell,c)=>{
-      cell.font={name:"Arial",size:11,bold:n===5,color:{argb:n===5?"FFFFFFFF":"FF0F172A"}};
-      cell.alignment={vertical:"middle",wrapText:true,horizontal:numeric.includes(c)?"center":"left"};
-      cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:n===5?"FF064E3B":n%2===0?"FFFAF8F5":"FFFFFFFF"}};
-      cell.border={bottom:{style:"hair",color:{argb:"FFE2E8F0"}}};
-      if(n>5 && typeof cell.value==="number") cell.numFmt="0.##";
+function styleReportSheet(
+  sheet: ExcelJS.Worksheet,
+  title: string,
+  brand: string,
+  widths: number[],
+  numeric: number[],
+) {
+  const orgTitle = safeCell(brand || "Ngaji Connect");
+  const printedDate = new Date().toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  });
+
+  sheet.spliceRows(
+    1,
+    0,
+    [orgTitle],
+    [title],
+    [`Dicetak pada ${printedDate}  •  Dokumen Evaluasi Resmi Lembaga`],
+    [],
+  );
+
+  for (const n of [1, 2, 3]) {
+    sheet.mergeCells(n, 1, n, widths.length);
+  }
+
+  // Row 1: Banner Hijau Tua Resmi
+  const row1 = sheet.getRow(1);
+  row1.height = 36;
+  row1.eachCell({ includeEmpty: true }, (cell) => {
+    cell.font = { name: "Arial", bold: true, size: 16, color: { argb: "FFFFFFFF" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF064E3B" } };
+    cell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+  });
+
+  // Row 2: Judul Laporan + Garis Aksen Emas
+  const row2 = sheet.getRow(2);
+  row2.height = 25;
+  row2.eachCell({ includeEmpty: true }, (cell) => {
+    cell.font = { name: "Arial", bold: true, size: 12, color: { argb: "FF064E3B" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFAF8F5" } };
+    cell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+    cell.border = { bottom: { style: "medium", color: { argb: "FFD4AF70" } } };
+  });
+
+  // Row 3: Tanggal Cetak & Keterangan
+  const row3 = sheet.getRow(3);
+  row3.height = 21;
+  row3.eachCell({ includeEmpty: true }, (cell) => {
+    cell.font = { name: "Arial", italic: true, size: 10, color: { argb: "FF475569" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFAF8F5" } };
+    cell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+    cell.border = { bottom: { style: "thin", color: { argb: "FFCBD5E1" } } };
+  });
+
+  // Row 4: Spasi Pemisah
+  sheet.getRow(4).height = 10;
+
+  // Row 5: Header Kolom
+  sheet.getRow(5).height = 38;
+  sheet.views = [{ state: "frozen", ySplit: 5, showGridLines: true }];
+  sheet.autoFilter = {
+    from: { row: 5, column: 1 },
+    to: { row: 5, column: widths.length },
+  };
+
+  widths.forEach((width, i) => {
+    sheet.getColumn(i + 1).width = width;
+  });
+
+  const thinBorder = {
+    top: { style: "thin" as const, color: { argb: "FFCBD5E1" } },
+    left: { style: "thin" as const, color: { argb: "FFCBD5E1" } },
+    bottom: { style: "thin" as const, color: { argb: "FFCBD5E1" } },
+    right: { style: "thin" as const, color: { argb: "FFCBD5E1" } },
+  };
+
+  sheet.eachRow((row, n) => {
+    if (n < 5) return;
+    const isHeader = n === 5;
+    row.eachCell({ includeEmpty: true }, (cell, c) => {
+      const isCenter = numeric.includes(c);
+      const strVal = String(cell.value ?? "");
+
+      let textColor = isHeader ? "FFFFFFFF" : "FF0F172A";
+      let isBold = isHeader;
+
+      if (!isHeader) {
+        if (strVal.includes("Mumtaz") || strVal.includes("Jayyid") || strVal === "Hadir") {
+          textColor = "FF065F46";
+          isBold = true;
+        } else if (strVal.includes("Maqbul") || strVal === "Izin" || strVal === "Sakit") {
+          textColor = "FF92400E";
+          isBold = true;
+        } else if (strVal === "Alpa") {
+          textColor = "FF9F1239";
+          isBold = true;
+        }
+      }
+
+      cell.font = {
+        name: "Arial",
+        size: isHeader ? 10.5 : 10,
+        bold: isBold,
+        color: { argb: textColor },
+      };
+      cell.alignment = {
+        vertical: "middle",
+        wrapText: true,
+        horizontal: isCenter ? "center" : "left",
+        indent: isCenter ? 0 : 1,
+      };
+      cell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: {
+          argb: isHeader ? "FF064E3B" : n % 2 === 0 ? "FFFFFFFF" : "FFFAF8F5",
+        },
+      };
+      cell.border = isHeader
+        ? {
+            top: { style: "thin", color: { argb: "FF043927" } },
+            left: { style: "thin", color: { argb: "FF0D6E53" } },
+            bottom: { style: "medium", color: { argb: "FFD4AF70" } },
+            right: { style: "thin", color: { argb: "FF0D6E53" } },
+          }
+        : thinBorder;
+
+      if (!isHeader && typeof cell.value === "number") {
+        cell.numFmt = "0.##";
+      }
     });
-    if(n>5) {
+
+    if (!isHeader) {
       const values = Array.isArray(row.values) ? row.values : [];
-      row.height=Math.max(32,...values.map((v,i)=>Math.ceil(String(v??"").length/(widths[i-1]||20))*16+12));
+      row.height = Math.max(
+        28,
+        ...values.map((v, i) => {
+          const colW = Math.max(12, (widths[i - 1] || 20) - 3);
+          return Math.ceil(String(v ?? "").length / colW) * 16 + 12;
+        }),
+      );
     }
   });
-  sheet.pageSetup={orientation:"landscape",paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:"1:5"};
-  sheet.headerFooter={oddFooter:"&L"+(brand||"Ngaji Connect")+"&RHalaman &P / &N"};
+
+  sheet.pageSetup = {
+    orientation: "landscape",
+    paperSize: 9,
+    fitToPage: true,
+    fitToWidth: 1,
+    fitToHeight: 0,
+    printTitlesRow: "1:5",
+  };
+  sheet.headerFooter = {
+    oddFooter: `&L${orgTitle}&RHalaman &P / &N`,
+  };
 }
 
 export async function GET(request: Request) {
@@ -321,8 +451,8 @@ export async function GET(request: Request) {
         c.width = 22;
       });
 
-      styleReportSheet(summarySheet, "REKAP RAPOR SANTRI", publicData.settings.name, [18,28,12,24,14,18,30,26,16,12,36,26,16,26,16,26,16,18,22,36,44], [1,6,9,10,13,15,17,18]);
-      styleReportSheet(historySheet, "RIWAYAT PERTEMUAN", publicData.settings.name, [16,28,24,26,42,16,14,52], [1,6,7]);
+      styleReportSheet(summarySheet, "REKAP RAPOR SANTRI", publicData.settings.name || "Ngaji Connect", [20,30,15,28,16,24,34,28,20,14,36,26,18,26,18,26,18,20,26,38,46], [1,3,5,6,9,10,13,15,17,18]);
+      styleReportSheet(historySheet, "RIWAYAT PERTEMUAN", publicData.settings.name || "Ngaji Connect", [20,30,28,28,44,18,16,54], [1,6,7]);
       const buf = await workbook.xlsx.writeBuffer();
       return new Response(new Uint8Array(buf), {
         headers: {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { motion } from "motion/react";
 import { AdminFinanceOverview, AdminProgramTools, AdminFeeModal, AdminScheduleReminders, AdminPayrollHistory } from "./admin-tools";
-import { Eye, EyeOff, Users, WalletCards, CircleDollarSign, GraduationCap, BookOpen, Palette, Settings2, Menu } from "lucide-react";
+import { Eye, EyeOff, Users, WalletCards, CircleDollarSign, GraduationCap, BookOpen, Palette, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 import { jakartaDate, money } from "@/lib/domain";
 import { api } from "@/lib/client";
@@ -59,7 +59,6 @@ export function AdminPortal({
   const [teacherSearch, setTeacherSearch] = useState("");
   const [payPeriod, setPayPeriod] = useState(data.currentPeriod);
   const [feeStudent, setFeeStudent] = useState<AdminStudentRow | null>(null);
-  const [moreOpen, setMoreOpen] = useState(false);
   const [sFrequency, setSFrequency] = useState(2);
   const [sDays, setSDays] = useState<number[]>([]);
   const [sTime, setSTime] = useState("");
@@ -407,7 +406,7 @@ export function AdminPortal({
     <div className="admin-portal max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-24 lg:pb-8">
       <header className="admin-command">
         <div><p className="text-xs font-semibold theme-primary-text">{isSuperAdmin ? "Administrator Utama" : "Bendahara"} · {data.currentPeriodLabel}</p><h1 className="font-heading font-bold text-xl sm:text-2xl mt-1">Operasional lembaga</h1></div>
-        <div className="admin-command-actions"><motion.button whileTap={{ scale: 0.98 }} onClick={() => setWaModalOpen(true)}>Pengingat WA ({unpaidCount})</motion.button>{isSuperAdmin && <motion.button whileTap={{ scale: 0.98 }} className="theme-primary-bg text-white" onClick={openAddSantri}>+ Santri Baru</motion.button>}</div>
+        <div className="admin-command-actions"><motion.button whileTap={{ scale: 0.98 }} onClick={() => setWaModalOpen(true)}>Pengingat WA ({unpaidCount})</motion.button>{isSuperAdmin && <motion.button whileTap={{ scale: 0.98 }} className="theme-primary-bg text-white border-transparent" onClick={openAddSantri}>+ Santri Baru</motion.button>}</div>
       </header>
       <dl className="admin-metrics">
         <div><dt>Santri aktif</dt><dd>{totalSantri}</dd><p>{waitingPlacement} belum ditempatkan</p></div>
@@ -733,7 +732,7 @@ export function AdminPortal({
                               {money(item.amount)}
                             </span>
                             <span className="text-xs text-slate-500">
-                              {data.bsi.bankName} ({data.bsi.bankCode})
+                              {item.bankName || data.bsi.bankName}
                             </span>
                           </td>
                           <td className="py-4 px-4">
@@ -1791,10 +1790,28 @@ export function AdminPortal({
 
       </div></div>
       <nav className="admin-bottom-nav" aria-label="Akses cepat administrasi">
-        {navigation.filter(n => ["santri","bendahara","gaji_pengajar"].includes(n.id)).map(({id,label,icon: Icon}) => <motion.button key={id} whileTap={{scale:0.98}} aria-current={activeTab === id ? "page" : undefined} onClick={() => {setActiveTab(id); document.getElementById("admin-panel")?.scrollIntoView({block:"start"});}}><Icon size={21} aria-hidden="true"/><span>{label === "Gaji Pengajar" ? "Gaji guru" : label}</span></motion.button>)}
-        {isSuperAdmin && <button onClick={() => setMoreOpen(true)} aria-haspopup="dialog"><Menu size={21} aria-hidden="true"/><span>Lainnya</span></button>}
+        {navigation.map(({ id, label, icon: Icon }) => {
+          const shortLabel =
+            label === "Gaji Pengajar" ? "Gaji" :
+            label === "Tema & Logo" ? "Tema" :
+            label === "Program & pengaturan" ? "Program" : label;
+          return (
+            <motion.button
+              key={id}
+              type="button"
+              whileTap={{ scale: 0.96 }}
+              aria-current={activeTab === id ? "page" : undefined}
+              onClick={() => {
+                setActiveTab(id);
+                document.getElementById("admin-panel")?.scrollIntoView({ block: "start", behavior: "smooth" });
+              }}
+            >
+              <Icon size={19} aria-hidden="true" />
+              <span>{shortLabel}</span>
+            </motion.button>
+          );
+        })}
       </nav>
-      <PortalModal open={moreOpen} onOpenChange={setMoreOpen} title="Menu administrasi"><div className="admin-more-menu">{navigation.filter(n=>!["santri","bendahara","gaji_pengajar"].includes(n.id)).map(({id,label,icon:Icon})=><button key={id} onClick={()=>{setActiveTab(id);setMoreOpen(false);}}><Icon size={20}/>{label}</button>)}</div></PortalModal>
       <AdminFeeModal key={feeStudent?.id ?? "closed"} student={feeStudent} onClose={()=>setFeeStudent(null)} onAction={runAction}/>
       {/* MODALS */}
       {/* 1. Add/Edit Santri Modal */}

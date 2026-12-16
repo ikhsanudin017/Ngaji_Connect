@@ -3,20 +3,34 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, Check, MapPin, ShieldCheck, Video } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  MapPin,
+  ShieldCheck,
+  Video,
+} from "lucide-react";
 import { toast } from "sonner";
 import { money } from "@/lib/domain";
 import { api } from "@/lib/client";
 import {
-  buildAutoIdentity,
-  getBrandDomainSlug,
+  formatWeekdaysLabel,
+  normalizeWaDigits,
   type PublicPortalData,
   type UiGender,
+  WEEKDAY_OPTIONS,
 } from "@/lib/portal";
 import { PasswordInput } from "../ui/password-input";
 import { PortalModal } from "./portal-modal";
 import { copyTextWithToast } from "./portal-helpers";
-import { IslamicGeometryScrollAccent, LandingMotionStage } from "./landing-motion-stage";
+import {
+  KineticEyebrowTicker,
+  KineticHeadingLine,
+  KineticRotatingWord,
+  KineticSectionHeading,
+  LandingMotionStage,
+  LearningJourneyMotion,
+} from "./landing-motion-stage";
 
 type CreatedSantriState = {
   name: string;
@@ -25,7 +39,16 @@ type CreatedSantriState = {
   username: string;
   password: string;
   programName: string;
+  learningMode?: string;
+  meetingsPerWeek?: number;
   waGroupUrl: string;
+  registrationWaMessage?: string;
+  waDispatch?: {
+    sent: boolean;
+    provider: string;
+    waUrl: string;
+    error?: string;
+  };
 };
 
 export function SantriAutoRegisterCard({
@@ -36,29 +59,57 @@ export function SantriAutoRegisterCard({
   initialProgramId?: string;
 }) {
   const brand = portalData.settings.name || "Ngaji Connect";
-  const domainSlug = getBrandDomainSlug(brand);
   const programs = portalData.programs;
+  const banks = portalData.banks && portalData.banks.length > 0 ? portalData.banks : [portalData.bsi];
 
   const [name, setName] = useState("");
   const [gender, setGender] = useState<UiGender>("Putra");
+  const [personalEmail, setPersonalEmail] = useState("");
   const [ageCategory, setAgeCategory] = useState("Anak / Pelajar");
-  const [learningMode, setLearningMode] = useState<"Online" | "Offline">("Online");
   const [programId, setProgramId] = useState(initialProgramId || programs[0]?.id || "");
-  const effectiveProgramId = programId;
+  const effectiveProgram = programs.find((p) => p.id === programId) ?? programs[0];
+  const effectiveProgramId = effectiveProgram?.id || "";
+  const allowedMethods =
+    effectiveProgram?.learningMethods && effectiveProgram.learningMethods.length > 0
+      ? effectiveProgram.learningMethods
+      : ["Online", "Offline"];
+
+  const [learningMode, setLearningMode] = useState<string>("Online");
+  const effectiveLearningMode = allowedMethods.includes(learningMode)
+    ? learningMode
+    : allowedMethods[0];
+
   const [onlinePlatform, setOnlinePlatform] = useState("Google Meet");
   const [whatsapp, setWhatsapp] = useState("");
   const [domicile, setDomicile] = useState("");
-  const [schedulePreference, setSchedulePreference] = useState("");
+  const [meetingsPerWeek, setMeetingsPerWeek] = useState<number>(2);
+  const [scheduleDays, setScheduleDays] = useState<number[]>([1, 4]);
+  const [scheduleTime, setScheduleTime] = useState("16:00");
+  const [scheduleNote, setScheduleNote] = useState("");
   const [customPassword, setCustomPassword] = useState("");
   const [honeypot, setHoneypot] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [created, setCreated] = useState<CreatedSantriState | null>(null);
 
-  const previewIdentity = useMemo(() => {
-    if (!name.trim()) return `namapeserta@${domainSlug}`;
-    return buildAutoIdentity(name, domainSlug).email;
-  }, [name, domainSlug]);
+  const computedSchedulePreference = useMemo(() => {
+    const dayStr = formatWeekdaysLabel(scheduleDays);
+    const base = dayStr
+      ? `${dayStr}, ${scheduleTime || "16:00"} WIB (${meetingsPerWeek}x/minggu)`
+      : `${meetingsPerWeek}x/minggu (${scheduleTime || "16:00"} WIB)`;
+    return scheduleNote.trim() ? `${base} — ${scheduleNote.trim()}` : base;
+  }, [scheduleDays, scheduleTime, meetingsPerWeek, scheduleNote]);
+
+  function toggleWeekday(dayVal: number) {
+    setScheduleDays((prev) => {
+      const exists = prev.includes(dayVal);
+      const next = exists ? prev.filter((d) => d !== dayVal) : [...prev, dayVal].sort((a, b) => a - b);
+      if (next.length > 0) {
+        setMeetingsPerWeek(next.length);
+      }
+      return next;
+    });
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -68,13 +119,17 @@ export function SantriAutoRegisterCard({
       const result = (await api("/api/portal/register-santri", "POST", {
         name: name.trim(),
         gender,
+        email: personalEmail.trim() || undefined,
         ageCategory,
-        learningMode,
-        programId: effectiveProgramId || programs[0]?.id,
-        onlinePlatform: learningMode === "Online" ? onlinePlatform : "",
+        learningMode: effectiveLearningMode,
+        programId: effectiveProgramId,
+        onlinePlatform: effectiveLearningMode === "Online" ? onlinePlatform : "",
         whatsapp: whatsapp.trim(),
         domicile: domicile.trim(),
-        schedulePreference: schedulePreference.trim(),
+        meetingsPerWeek,
+        scheduleDays,
+        scheduleTime: scheduleTime || "16:00",
+        schedulePreference: computedSchedulePreference,
         customPassword: customPassword.trim() || undefined,
         website: honeypot || undefined,
       })) as CreatedSantriState;
@@ -89,19 +144,28 @@ export function SantriAutoRegisterCard({
     }
   }
 
+  const fallbackWaUrl = created
+    ? created.waDispatch?.waUrl ||
+      `https://wa.me/${normalizeWaDigits(whatsapp)}?text=${encodeURIComponent(created.registrationWaMessage || "")}`
+    : "";
+
   return (
     <>
-      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-stone-200 dark:border-slate-800 shadow-none overflow-hidden">
-        <div className="theme-primary-bg text-white p-5 sm:p-8">
-          <h2 className="font-heading font-extrabold text-xl sm:text-3xl">
-            Buat Akun Santri
+      <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-stone-200 dark:border-slate-800 shadow-soft-xl overflow-hidden">
+        {/* Clean Card Header Banner */}
+        <div className="theme-primary-bg text-white px-5 py-4 sm:px-8 sm:py-5 text-center">
+          <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-amber-200 block mb-0.5">
+            Langkah Cepat 1 Menit
+          </span>
+          <h2 className="font-heading font-extrabold text-base sm:text-lg tracking-tight">
+            Formulir Data &amp; Jadwal Santri
           </h2>
-          <p className="text-xs sm:text-sm text-white/90 mt-1 max-w-2xl">
-            Akun login (<code>@{domainSlug}</code>) dibuat otomatis dan langsung diarahkan ke Grup WA Putra/Putri.
+          <p className="text-xs text-white/85 mt-0.5 max-w-md mx-auto">
+            Isi data singkat di bawah ini untuk mengaktifkan akun portal santri.
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 sm:p-8 space-y-4 sm:space-y-5">
+        <form onSubmit={handleSubmit} className="p-5 sm:p-8 space-y-6">
           <input
             type="text"
             name="website"
@@ -112,216 +176,334 @@ export function SantriAutoRegisterCard({
             className="hidden"
             aria-hidden="true"
           />
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div>
-              <label
-                htmlFor="pub-nama"
-                className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5"
-              >
-                Nama Lengkap Santri *
-              </label>
-              <input
-                id="pub-nama"
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Contoh: Muhammad Rayyan"
-                className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm focus:outline-none"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="pub-gender"
-                className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5"
-              >
-                Jenis Kelamin Santri *
-              </label>
-              <select
-                id="pub-gender"
-                value={gender}
-                onChange={(e) => setGender(e.target.value as UiGender)}
-                className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm font-bold focus:outline-none"
-              >
-                <option value="Putra">Putra (Grup WA Santri Putra &amp; Ustadz)</option>
-                <option value="Putri">Putri (Grup WA Santri Putri &amp; Ustadzah)</option>
-              </select>
-            </div>
-          </div>
 
-          <div className="p-3.5 rounded-2xl bg-goldSoft/80 dark:bg-amber-950/50 border border-amber-300/80 dark:border-amber-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
-            <div>
-              <span className="font-bold text-amber-950 dark:text-amber-200 block">
-                Pratinjau Email Akun:
+          {/* 01. Data Santri */}
+          <fieldset className="space-y-4">
+            <legend className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider theme-primary-text">
+              <span className="inline-flex items-center justify-center w-5 h-5 rounded-md theme-soft-badge border text-[11px] tabular-nums">
+                01
               </span>
-              <span className="font-mono font-bold theme-primary-text text-sm break-all">
-                {previewIdentity}
+              <span>Data Santri</span>
+            </legend>
+
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label
+                  htmlFor="pub-nama"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5"
+                >
+                  Nama Lengkap Santri *
+                </label>
+                <input
+                  id="pub-nama"
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Contoh: Muhammad Rayyan"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="pub-gender"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5"
+                >
+                  Jenis Kelamin Santri *
+                </label>
+                <select
+                  id="pub-gender"
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value as UiGender)}
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm font-semibold focus:outline-none"
+                >
+                  <option value="Putra">Putra (Dibimbing Ustadz)</option>
+                  <option value="Putri">Putri (Dibimbing Ustadzah)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label
+                  htmlFor="pub-usia"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5"
+                >
+                  Kategori Usia *
+                </label>
+                <select
+                  id="pub-usia"
+                  value={ageCategory}
+                  onChange={(e) => setAgeCategory(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
+                >
+                  <option value="Anak / Pelajar">Anak / Pelajar</option>
+                  <option value="Remaja / Mahasiswa">Remaja / Mahasiswa</option>
+                  <option value="Dewasa / Pekerja">Dewasa / Pekerja</option>
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="pub-domisili"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5"
+                >
+                  Domisili / Alamat Singkat *
+                </label>
+                <input
+                  id="pub-domisili"
+                  type="text"
+                  required
+                  value={domicile}
+                  onChange={(e) => setDomicile(e.target.value)}
+                  placeholder="Contoh: Sleman, Yogyakarta / Klaten"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
+                />
+              </div>
+            </div>
+          </fieldset>
+
+          {/* 02. Program & Jadwal Belajar */}
+          <fieldset className="pt-5 border-t border-stone-200/80 dark:border-slate-800 space-y-4">
+            <legend className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider theme-primary-text">
+              <span className="inline-flex items-center justify-center w-5 h-5 rounded-md theme-soft-badge border text-[11px] tabular-nums">
+                02
               </span>
-            </div>
-            <span
-              className={`px-3 py-1.5 rounded-xl font-semibold shrink-0 border ${
-                gender === "Putra"
-                  ? "bg-sky-50 dark:bg-sky-950/60 border-sky-200 dark:border-sky-800 text-sky-900 dark:text-sky-200"
-                  : "bg-pink-50 dark:bg-pink-950/60 border-pink-200 dark:border-pink-800 text-pink-900 dark:text-pink-200"
-              }`}
-            >
-              {gender === "Putra"
-                ? "Grup WA Putra • Ustadz"
-                : "Grup WA Putri • Ustadzah"}
-            </span>
-          </div>
+              <span>Program &amp; Jadwal Belajar</span>
+            </legend>
 
-          <div className="grid sm:grid-cols-3 gap-4">
-            <div>
-              <label
-                htmlFor="pub-usia"
-                className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5"
-              >
-                Kategori Usia *
-              </label>
-              <select
-                id="pub-usia"
-                value={ageCategory}
-                onChange={(e) => setAgeCategory(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
-              >
-                <option value="Anak / Pelajar">Anak / Pelajar</option>
-                <option value="Remaja / Mahasiswa">Remaja / Mahasiswa</option>
-                <option value="Dewasa / Pekerja">Dewasa / Pekerja</option>
-              </select>
-            </div>
-            <div>
-              <label
-                htmlFor="pub-mode"
-                className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5"
-              >
-                Mode Belajar *
-              </label>
-              <select
-                id="pub-mode"
-                value={learningMode}
-                onChange={(e) => setLearningMode(e.target.value as "Online" | "Offline")}
-                className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm font-semibold"
-              >
-                <option value="Online">Online (Daring)</option>
-                <option value="Offline">Offline (Tatap Muka)</option>
-              </select>
-            </div>
-            <div>
-              <label
-                htmlFor="pub-program"
-                className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5"
-              >
-                Program Pilihan *
-              </label>
-              <select
-                id="pub-program"
-                value={effectiveProgramId}
-                onChange={(e) => setProgramId(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm font-semibold"
-              >
-                {programs.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({money(p.monthlyFee)}/bln)
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label
+                  htmlFor="pub-program"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5"
+                >
+                  Program Pilihan *
+                </label>
+                <select
+                  id="pub-program"
+                  value={effectiveProgramId}
+                  onChange={(e) => setProgramId(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm font-semibold"
+                >
+                  {programs.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({money(p.monthlyFee)}/bln)
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          {learningMode === "Online" && (
-            <div className="bg-teal-50/80 dark:bg-slate-800/80 border border-teal-200 dark:border-slate-700 rounded-2xl p-4">
-              <label
-                htmlFor="pub-platform"
-                className="block text-xs font-bold uppercase text-teal-900 dark:text-teal-200 mb-1.5"
-              >
-                Platform Kelas Online Pilihan *
-              </label>
-              <select
-                id="pub-platform"
-                value={onlinePlatform}
-                onChange={(e) => setOnlinePlatform(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-teal-300 dark:border-slate-700 text-sm font-medium"
-              >
-                <option value="Google Meet">Google Meet</option>
-                <option value="Zoom">Zoom Meeting</option>
-                <option value="WhatsApp Video Call">WhatsApp Video Call</option>
-              </select>
+              <div>
+                <label
+                  htmlFor="pub-mode"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5"
+                >
+                  Metode Belajar *
+                </label>
+                <select
+                  id="pub-mode"
+                  value={effectiveLearningMode}
+                  onChange={(e) => setLearningMode(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm font-semibold"
+                >
+                  {allowedMethods.map((m) => (
+                    <option key={m} value={m}>
+                      {m === "Online"
+                        ? "Online (Daring)"
+                        : m === "Offline"
+                          ? "Offline (Tatap Muka)"
+                          : m}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-          )}
 
-          <div className="grid sm:grid-cols-3 gap-4">
-            <div>
-              <label
-                htmlFor="pub-hp"
-                className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5"
-              >
-                No. WhatsApp Aktif *
-              </label>
-              <input
-                id="pub-hp"
-                type="tel"
-                required
-                value={whatsapp}
-                onChange={(e) => setWhatsapp(e.target.value)}
-                placeholder="0812-xxxx-xxxx"
-                className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="pub-domisili"
-                className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5"
-              >
-                Domisili *
-              </label>
-              <input
-                id="pub-domisili"
-                type="text"
-                required
-                value={domicile}
-                onChange={(e) => setDomicile(e.target.value)}
-                placeholder="Contoh: Klaten"
-                className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="pub-jadwal"
-                className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5"
-              >
-                Preferensi Jadwal *
-              </label>
-              <input
-                id="pub-jadwal"
-                type="text"
-                required
-                value={schedulePreference}
-                onChange={(e) => setSchedulePreference(e.target.value)}
-                placeholder="Senin & Kamis 16.00"
-                className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
-              />
-            </div>
-          </div>
+            {effectiveLearningMode === "Online" && (
+              <div className="bg-teal-50/75 dark:bg-slate-800/80 border border-teal-200 dark:border-slate-700 rounded-2xl p-4">
+                <label
+                  htmlFor="pub-platform"
+                  className="block text-xs font-bold text-teal-900 dark:text-teal-200 mb-1.5"
+                >
+                  Platform Kelas Online Pilihan *
+                </label>
+                <select
+                  id="pub-platform"
+                  value={onlinePlatform}
+                  onChange={(e) => setOnlinePlatform(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-teal-300 dark:border-slate-700 text-sm font-medium"
+                >
+                  <option value="Google Meet">Google Meet</option>
+                  <option value="Zoom">Zoom Meeting</option>
+                  <option value="WhatsApp Video Call">WhatsApp Video Call</option>
+                </select>
+              </div>
+            )}
 
-          <div>
-            <label
-              htmlFor="pub-custom-pass"
-              className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5"
-            >
-              Password Sendiri (Opsional, min. 5 karakter)
-            </label>
-            <PasswordInput
-              id="pub-custom-pass"
-              minLength={5}
-              maxLength={72}
-              autoComplete="new-password"
-              value={customPassword}
-              onChange={(e) => setCustomPassword(e.target.value)}
-              placeholder="Kosongkan untuk password otomatis"
-              className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
-            />
-          </div>
+            <div className="p-4 rounded-2xl bg-sandWarm dark:bg-slate-800/70 border border-stone-200 dark:border-slate-700 space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <span className="text-xs font-bold theme-primary-text">
+                  Frekuensi &amp; Jadwal Belajar per Minggu
+                </span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Untuk pengingat otomatis WhatsApp
+                </span>
+              </div>
+
+              <div className="grid sm:grid-cols-3 gap-3">
+                <div>
+                  <label
+                    htmlFor="pub-freq"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                  >
+                    Pertemuan / Minggu *
+                  </label>
+                  <select
+                    id="pub-freq"
+                    value={meetingsPerWeek}
+                    onChange={(e) => setMeetingsPerWeek(Number(e.target.value))}
+                    className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-stone-300 dark:border-slate-700 text-xs font-bold"
+                  >
+                    {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                      <option key={n} value={n}>
+                        {n}x Pertemuan / Minggu
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="pub-time"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                  >
+                    Jam Pilihan (WIB) *
+                  </label>
+                  <input
+                    id="pub-time"
+                    type="time"
+                    required
+                    value={scheduleTime}
+                    onChange={(e) => setScheduleTime(e.target.value)}
+                    className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-stone-300 dark:border-slate-700 text-xs font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="pub-jadwal-note"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                  >
+                    Catatan Jadwal (Opsional)
+                  </label>
+                  <input
+                    id="pub-jadwal-note"
+                    type="text"
+                    value={scheduleNote}
+                    onChange={(e) => setScheduleNote(e.target.value)}
+                    placeholder="Misal: Ba'da Ashar"
+                    className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-stone-300 dark:border-slate-700 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <span className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Pilih Hari Belajar:
+                </span>
+                <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
+                  {WEEKDAY_OPTIONS.map((w) => {
+                    const active = scheduleDays.includes(w.value);
+                    return (
+                      <button
+                        key={w.value}
+                        type="button"
+                        onClick={() => toggleWeekday(w.value)}
+                        className={`min-h-[38px] px-2 py-1.5 rounded-xl text-xs font-bold border transition text-center ${
+                          active
+                            ? "theme-primary-bg text-white border-transparent shadow-2xs"
+                            : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-stone-300 dark:border-slate-700 hover:border-stone-400"
+                        }`}
+                      >
+                        {w.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-2">
+                  Ringkasan jadwal: <strong>{computedSchedulePreference}</strong>
+                </p>
+              </div>
+            </div>
+          </fieldset>
+
+          {/* 03. Kontak WhatsApp & Akun Login */}
+          <fieldset className="pt-5 border-t border-stone-200/80 dark:border-slate-800 space-y-4">
+            <legend className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider theme-primary-text">
+              <span className="inline-flex items-center justify-center w-5 h-5 rounded-md theme-soft-badge border text-[11px] tabular-nums">
+                03
+              </span>
+              <span>Kontak WhatsApp &amp; Akun Login</span>
+            </legend>
+
+            <div className="grid sm:grid-cols-3 gap-4">
+              <div>
+                <label
+                  htmlFor="pub-hp"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5"
+                >
+                  No. WhatsApp Aktif *
+                </label>
+                <input
+                  id="pub-hp"
+                  type="tel"
+                  required
+                  value={whatsapp}
+                  onChange={(e) => setWhatsapp(e.target.value)}
+                  placeholder="0812-xxxx-xxxx"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="pub-email-pribadi"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5"
+                >
+                  Email Pribadi (Opsional)
+                </label>
+                <input
+                  id="pub-email-pribadi"
+                  type="email"
+                  value={personalEmail}
+                  onChange={(e) => setPersonalEmail(e.target.value)}
+                  placeholder="rayyan.wali@gmail.com"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="pub-custom-pass"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5"
+                >
+                  Password Sendiri (Opsional)
+                </label>
+                <PasswordInput
+                  id="pub-custom-pass"
+                  minLength={5}
+                  maxLength={72}
+                  autoComplete="new-password"
+                  value={customPassword}
+                  onChange={(e) => setCustomPassword(e.target.value)}
+                  placeholder="Min. 5 karakter"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
+                />
+              </div>
+            </div>
+          </fieldset>
 
           {error && (
             <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">
@@ -329,16 +511,21 @@ export function SantriAutoRegisterCard({
             </p>
           )}
 
-          <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <p className="text-xs text-slate-500 dark:text-slate-400 text-center sm:text-left">
-              Pembayaran iuran melalui <strong>{portalData.bsi.bankName}</strong> ({portalData.bsi.accountNumber}).
+          {/* Submit Footer */}
+          <div className="pt-4 border-t border-stone-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Rekening resmi iuran:{" "}
+              <strong className="text-slate-700 dark:text-slate-200">
+                {banks.map((b) => b.bankName).join(" / ")}
+              </strong>
             </p>
             <button
               type="submit"
               disabled={busy}
-              className="w-full sm:w-auto px-7 py-3.5 rounded-2xl theme-primary-bg hover:opacity-95 text-white font-heading font-bold text-sm shadow-none transition disabled:opacity-60"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[46px] px-6 py-3 rounded-xl theme-primary-bg hover:opacity-95 text-white font-heading font-bold text-sm shadow-sm transition disabled:opacity-60"
             >
-              {busy ? "Memproses…" : "Buat Akun Otomatis →"}
+              <span>{busy ? "Memproses…" : "Buat Akun & Kirim Rincian WA"}</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
         </form>
@@ -360,11 +547,30 @@ export function SantriAutoRegisterCard({
       >
         {created && (
           <div className="space-y-4 text-sm">
+            {created.waDispatch?.sent ? (
+              <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+                ✓ Data pendaftaran &amp; kredensial akun telah dikirim otomatis ke WhatsApp Anda!
+              </div>
+            ) : (
+              <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-xs text-amber-950 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <span>Kirim bukti data pendaftaran &amp; akun ke WhatsApp Anda sekarang:</span>
+                <a
+                  href={fallbackWaUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs text-center shrink-0"
+                >
+                  Kirim Rincian ke WA ↗
+                </a>
+              </div>
+            )}
+
             <div className="p-4 rounded-2xl theme-soft-badge border">
               <p className="font-bold text-base">Ahlan wa Sahlan, {created.name}!</p>
               <p className="text-xs mt-1 leading-relaxed">
-                Akun santri di <strong>{brand}</strong> telah dibuat otomatis untuk program{" "}
-                <strong>{created.programName}</strong>. Simpan kredensial login Anda berikut ini:
+                Akun santri di <strong>{brand}</strong> telah dibuat untuk program{" "}
+                <strong>{created.programName}</strong> ({created.meetingsPerWeek ?? 2}x/minggu).
+                Simpan kredensial login Anda berikut ini:
               </p>
               <div className="mt-3 p-3 rounded-xl bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-700 text-xs space-y-2">
                 <div className="flex items-center justify-between gap-2">
@@ -467,100 +673,116 @@ export function SantriAutoRegisterCard({
 
 export function LandingPortal({ portalData }: { portalData: PublicPortalData }) {
   const brand = portalData.settings.name || "Ngaji Connect";
-  const domainSlug = getBrandDomainSlug(brand);
   const programs = portalData.programs;
+  const areaOffline =
+    portalData.settings.areaOffline ||
+    "Yogyakarta, Klaten, Prambanan & Sekitarnya";
   const [activeMode, setActiveMode] = useState<"online" | "offline">("online");
   const [hoveredProgramId, setHoveredProgramId] = useState<string | null>(null);
 
   return (
     <>
-      {/* 1. Asymmetric 12-Column Editorial Hero + Motion.dev Interactive Rapor Stage */}
-      <section className="relative overflow-hidden hero-gradient pt-8 pb-12 sm:pt-14 sm:pb-18 border-b border-stone-200/80 dark:border-slate-800">
+      {/* 1. Asymmetric 12-Column Editorial Hero with Kinetic Typography */}
+      <section className="relative overflow-hidden hero-gradient pt-7 pb-10 sm:pt-13 sm:pb-16 border-b border-stone-200/80 dark:border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
-          <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-            <motion.div
-              initial={{ opacity: 0.94, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.48, ease: [0.16, 1, 0.3, 1] }}
-              className="lg:col-span-7 text-left"
-            >
-              {/* Pure typographic Arabic lead-in */}
-              <div className="flex items-center gap-3 mb-4">
+          <div className="grid lg:grid-cols-12 gap-7 lg:gap-12 items-center">
+            <div className="lg:col-span-7 text-center lg:text-left">
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+                className="inline-flex items-center justify-center lg:justify-start gap-2.5 mb-3.5"
+              >
                 <span
-                  className="font-arabic text-2xl theme-accent-text font-bold leading-normal py-0.5"
+                  className="font-arabic text-2xl sm:text-3xl theme-accent-text font-bold leading-relaxed py-0.5"
                   lang="ar"
                   dir="rtl"
                 >
                   اقْرَأْ
                 </span>
-                <span className="h-px w-8 bg-amber-600/50 dark:bg-amber-400/50" aria-hidden="true" />
-                <span className="text-xs font-semibold tracking-wide text-slate-600 dark:text-slate-300">
-                  Ngaji Privat Putra &amp; Putri Terpisah
-                </span>
-              </div>
+                <motion.span
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ duration: 0.45, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+                  className="h-px w-7 bg-amber-600/50 dark:bg-amber-400/50 origin-left"
+                  aria-hidden="true"
+                />
+                <KineticEyebrowTicker
+                  phrases={[
+                    "Ngaji Privat Putra & Putri Terpisah",
+                    "Jadwal Fleksibel Online & Tatap Muka",
+                    "Rapor Perkembangan Otomatis PDF & Excel",
+                  ]}
+                />
+              </motion.div>
 
-              <h1 className="font-heading font-extrabold text-[1.85rem] sm:text-4xl lg:text-[3rem] text-slate-900 dark:text-white leading-[1.15] tracking-[-0.025em]">
-                Pendampingan Ngaji Privat{" "}
-                <span className="theme-primary-text relative inline-block">Online &amp; Offline<motion.span aria-hidden="true" className="absolute left-0 right-0 -bottom-1 h-0.5 theme-primary-bg origin-left" initial={{scaleX:0}} animate={{scaleX:1}} transition={{duration:0.45,delay:0.2}}/></span>{" "}
-                yang Terukur.
+              <h1 className="font-heading font-extrabold text-[1.85rem] sm:text-4xl lg:text-[3.05rem] text-slate-900 dark:text-white leading-[1.15] tracking-[-0.025em]">
+                <KineticHeadingLine delay={0.04}>
+                  Ngaji Privat
+                </KineticHeadingLine>
+                <KineticHeadingLine delay={0.1}>
+                  <span className="theme-primary-text relative inline-block">
+                    Online &amp; Offline
+                    <motion.span
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: 1 }}
+                      transition={{ duration: 0.55, delay: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                      className="absolute left-0 right-0 -bottom-1 h-[3px] rounded-full bg-amber-400/90 origin-left"
+                      aria-hidden="true"
+                    />
+                  </span>
+                </KineticHeadingLine>
+                <KineticHeadingLine delay={0.16}>
+                  <span>yang </span>
+                  <KineticRotatingWord
+                    words={["Terukur.", "Terpantau.", "Personal."]}
+                    intervalMs={3000}
+                    className="theme-accent-text"
+                  />
+                </KineticHeadingLine>
               </h1>
 
-              <p className="text-sm sm:text-[15.5px] text-slate-600 dark:text-slate-300 leading-relaxed mt-4 sm:mt-5 max-w-[52ch]">
-                Bimbingan personal untuk anak, remaja, hingga dewasa di{" "}
+              <motion.p
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45, delay: 0.24, ease: [0.16, 1, 0.3, 1] }}
+                className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed mt-4 max-w-[46ch] mx-auto lg:mx-0"
+              >
+                Bimbingan personal untuk anak hingga dewasa di{" "}
                 <strong className="text-slate-900 dark:text-white">{brand}</strong>.
-                Pantau catatan belajar dan perkembangan di satu tempat.
-              </p>
+                Pantau progres bacaan, rapor otomatis, dan jadwal belajar di satu tempat.
+              </motion.p>
 
-              {/* Decisive Action Row */}
-              <div className="flex flex-col sm:flex-row sm:items-center gap-3 mt-7">
-                <Link
-                  href="/daftar"
-                  className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 theme-primary-bg hover:opacity-95 text-white font-heading font-bold px-6 py-3.5 rounded-xl shadow-none transition"
-                >
-                  <span>Daftar Santri Sekarang</span>
-                  <ArrowRight
-                    className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1"
-                    aria-hidden="true"
-                  />
-                </Link>
-                <Link
-                  href="#program"
-                  className="w-full sm:w-auto inline-flex items-center justify-center bg-white dark:bg-slate-900 hover:bg-stone-50 dark:hover:bg-slate-800 text-slate-900 dark:text-white border border-stone-300 dark:border-slate-700 font-heading font-bold px-5 py-3.5 rounded-xl transition"
-                >
-                  Lihat Program &amp; Biaya
-                </Link>
-              </div>
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
+                className="flex flex-col sm:flex-row sm:items-center justify-center lg:justify-start gap-2.5 sm:gap-3 mt-6"
+              >
+                <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }} className="w-full sm:w-auto">
+                  <Link
+                    href="/daftar"
+                    className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 theme-primary-bg hover:opacity-95 text-white font-heading font-bold text-sm px-6 py-3.5 rounded-xl shadow-sm transition"
+                  >
+                    <span>Daftar Santri Sekarang</span>
+                    <ArrowRight
+                      className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </motion.div>
 
-              {/* Architectural Hairline Ledger (replaces 4 generic 01/02/03/04 cards) */}
-              <div className="mt-9 pt-6 border-t border-stone-200/90 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
-                <div>
-                  <span className="text-xs font-bold text-slate-900 dark:text-white block">
-                    Akun Siap Pakai
-                  </span>
-                  <span className="text-xs text-slate-600 dark:text-slate-400 mt-1 block">
-                    Email @{domainSlug} &amp; password otomatis
-                  </span>
-                </div>
-                <div>
-                  <span className="text-xs font-bold text-slate-900 dark:text-white block">
-                    Pembina Terpisah
-                  </span>
-                  <span className="text-xs text-slate-600 dark:text-slate-400 mt-1 block">
-                    Ustadz untuk Putra, Ustadzah untuk Putri
-                  </span>
-                </div>
-                <div>
-                  <span className="text-xs font-bold text-slate-900 dark:text-white block">
-                    Multi-bank
-                  </span>
-                  <span className="text-xs text-slate-600 dark:text-slate-400 mt-1 block tabular-nums">
-                    Pilihan rekening &amp; pengingat iuran
-                  </span>
-                </div>
-              </div>
-            </motion.div>
+                <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }} className="w-full sm:w-auto">
+                  <a
+                    href="#program"
+                    className="w-full sm:w-auto inline-flex items-center justify-center bg-white dark:bg-slate-900 hover:bg-stone-50 dark:hover:bg-slate-800 text-slate-900 dark:text-white border border-stone-300 dark:border-slate-700 font-heading font-bold text-sm px-5 py-3.5 rounded-xl transition"
+                  >
+                    Lihat Program &amp; Biaya
+                  </a>
+                </motion.div>
+              </motion.div>
+            </div>
 
-            {/* Interactive Motion.dev Rapor & Rubrik Stage */}
             <div className="lg:col-span-5">
               <LandingMotionStage portalData={portalData} />
             </div>
@@ -568,20 +790,22 @@ export function LandingPortal({ portalData }: { portalData: PublicPortalData }) 
         </div>
       </section>
 
-      {/* 2. Interactive Learning Mode Switcher (Online vs Offline with Motion layoutId) */}
-      <section className="py-14 sm:py-20 bg-sandCard/55 dark:bg-slate-900/50 border-b border-stone-200/80 dark:border-slate-800">
+      {/* 2. Compact 3-Step Learning Journey */}
+      <LearningJourneyMotion />
+
+      {/* 3. Interactive Learning Mode Switcher (Online vs Offline) */}
+      <section className="py-9 sm:py-14 bg-sandCard/55 dark:bg-slate-900/50 border-b border-stone-200/80 dark:border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+          <div className="grid lg:grid-cols-12 gap-6 lg:gap-12 items-start">
             <div className="lg:col-span-5">
-              <h2 className="font-heading font-extrabold text-2xl sm:text-3xl text-slate-900 dark:text-white tracking-[-0.02em] leading-snug">
-                Belajar Nyaman, Daring maupun Tatap Muka
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-2.5 leading-relaxed max-w-md">
-                Pilih skema pendampingan yang paling sesuai dengan rutinitas keluarga tanpa mengurangi kerapian evaluasi.
-              </p>
+              <KineticSectionHeading
+                eyebrow="Metode Pendampingan"
+                title="Belajar Nyaman, Daring atau Tatap Muka"
+                subtitle="Sesuaikan metode belajar dengan rutinitas keluarga, tetap terpantau rapi di portal."
+              />
 
               <div
-                className="inline-grid grid-cols-2 p-1 rounded-xl bg-white dark:bg-slate-950 border border-stone-200 dark:border-slate-800 mt-6 w-full sm:w-auto"
+                className="inline-grid grid-cols-2 p-1 rounded-xl bg-white dark:bg-slate-950 border border-stone-200 dark:border-slate-800 mt-5 w-full sm:w-auto"
                 role="tablist"
                 aria-label="Pilih mode pendampingan ngaji"
               >
@@ -599,7 +823,7 @@ export function LandingPortal({ portalData }: { portalData: PublicPortalData }) 
                       role="tab"
                       aria-selected={isActive}
                       onClick={() => setActiveMode(mode.id)}
-                      className={`relative px-4 py-2.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
+                      className={`relative px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
                         isActive
                           ? "text-white"
                           : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
@@ -624,80 +848,73 @@ export function LandingPortal({ portalData }: { portalData: PublicPortalData }) 
                 {activeMode === "online" ? (
                   <motion.div
                     key="online"
-                    initial={{ opacity: 0.75, y: 8 }}
+                    initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0.7, y: -6 }}
+                    exit={{ opacity: 0, y: -6 }}
                     transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                    className="rounded-2xl bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 p-6 sm:p-8"
+                    className="rounded-2xl bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 p-5 sm:p-6"
                   >
-                    <div className="flex items-center justify-between gap-3 pb-4 border-b border-stone-200/80 dark:border-slate-800">
-                      <div className="flex items-center gap-2.5">
-                        <span className="w-9 h-9 rounded-xl theme-soft-badge border flex items-center justify-center shrink-0">
-                          <Video className="w-4 h-4" aria-hidden="true" />
+                    <div className="flex items-center gap-3 pb-3.5 border-b border-stone-200/80 dark:border-slate-800">
+                      <span className="w-10 h-10 rounded-xl theme-soft-badge border flex items-center justify-center shrink-0">
+                        <Video className="w-4 h-4" aria-hidden="true" />
+                      </span>
+                      <div>
+                        <h3 className="font-heading font-extrabold text-base sm:text-lg text-slate-900 dark:text-white">
+                          Ngaji Privat Online
+                        </h3>
+                        <span className="text-xs font-semibold theme-primary-text">
+                          Google Meet • Zoom • WhatsApp Video Call
                         </span>
-                        <div>
-                          <h3 className="font-heading font-bold text-lg sm:text-xl text-slate-900 dark:text-white">
-                            Ngaji Privat Online
-                          </h3>
-                          <span className="text-xs font-semibold theme-primary-text">
-                            Google Meet • Zoom • WhatsApp Video Call
-                          </span>
-                        </div>
                       </div>
                     </div>
-                    <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-4">
-                      Jadwal fleksibel dari rumah maupun luar kota. Tautan ruang kelas muncul otomatis di Portal Santri dan Portal Pengajar setelah Admin memasangkan pembimbing.
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-3.5">
+                      Fleksibel dari mana saja (2x, 3x, dst. per minggu). Tautan kelas langsung tersedia di dashboard santri &amp; pengajar.
                     </p>
-                    <ul className="mt-5 grid sm:grid-cols-2 gap-3 text-xs text-slate-700 dark:text-slate-200">
+                    <ul className="mt-3.5 grid sm:grid-cols-2 gap-2 text-xs sm:text-sm text-slate-700 dark:text-slate-200">
                       <li className="flex items-start gap-2">
                         <Check className="w-4 h-4 theme-primary-text shrink-0 mt-0.5" aria-hidden="true" />
-                        <span>Tautan pertemuan otomatis tersedia di dashboard</span>
+                        <span>Tautan kelas otomatis di dashboard</span>
                       </li>
                       <li className="flex items-start gap-2">
                         <Check className="w-4 h-4 theme-primary-text shrink-0 mt-0.5" aria-hidden="true" />
-                        <span>Catatan &amp; nilai sesi langsung tersimpan ke rapor</span>
+                        <span>Evaluasi langsung masuk ke rapor</span>
                       </li>
                     </ul>
                   </motion.div>
                 ) : (
                   <motion.div
                     key="offline"
-                    initial={{ opacity: 0.75, y: 8 }}
+                    initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0.7, y: -6 }}
+                    exit={{ opacity: 0, y: -6 }}
                     transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                    className="rounded-2xl bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 p-6 sm:p-8"
+                    className="rounded-2xl bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 p-5 sm:p-6"
                   >
-                    <div className="flex items-center justify-between gap-3 pb-4 border-b border-stone-200/80 dark:border-slate-800">
-                      <div className="flex items-center gap-2.5">
-                        <span className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-800 flex items-center justify-center shrink-0">
-                          <MapPin className="w-4 h-4" aria-hidden="true" />
+                    <div className="flex items-center gap-3 pb-3.5 border-b border-stone-200/80 dark:border-slate-800">
+                      <span className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-800 flex items-center justify-center shrink-0">
+                        <MapPin className="w-4 h-4" aria-hidden="true" />
+                      </span>
+                      <div>
+                        <h3 className="font-heading font-extrabold text-base sm:text-lg text-slate-900 dark:text-white">
+                          Ngaji Privat Offline
+                        </h3>
+                        <span className="text-xs font-semibold theme-accent-text">
+                          Tatap Muka Langsung
                         </span>
-                        <div>
-                          <h3 className="font-heading font-bold text-lg sm:text-xl text-slate-900 dark:text-white">
-                            Ngaji Privat Offline
-                          </h3>
-                          <span className="text-xs font-semibold theme-accent-text">
-                            Tatap Muka Langsung
-                          </span>
-                        </div>
                       </div>
                     </div>
-                    <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-4">
-                      Pendampingan tatap muka di rumah santri atau lokasi disepakati pada area{" "}
-                      <strong className="text-slate-900 dark:text-white">
-                        {portalData.settings.areaOffline}
-                      </strong>
-                      , tetap terjaga pembinaan Putra dengan Ustadz dan Putri dengan Ustadzah.
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed mt-3.5">
+                      Guru datang ke rumah pada area{" "}
+                      <strong className="text-slate-900 dark:text-white">{areaOffline}</strong>, tetap terpisah Putra dengan Ustadz dan Putri dengan Ustadzah.
                     </p>
-                    <ul className="mt-5 grid sm:grid-cols-2 gap-3 text-xs text-slate-700 dark:text-slate-200">
+                    <ul className="mt-3.5 grid sm:grid-cols-2 gap-2 text-xs sm:text-sm text-slate-700 dark:text-slate-200">
                       <li className="flex items-start gap-2">
                         <ShieldCheck className="w-4 h-4 theme-accent-text shrink-0 mt-0.5" aria-hidden="true" />
-                        <span>Guru datang sesuai jadwal yang disepakati bersama</span>
+                        <span>Jadwal sesuai kesepakatan bersama</span>
                       </li>
                       <li className="flex items-start gap-2">
                         <Check className="w-4 h-4 theme-accent-text shrink-0 mt-0.5" aria-hidden="true" />
-                        <span>Riwayat kehadiran &amp; capaian halaman tetap digital</span>
+                        <span>Kehadiran &amp; capaian tetap tercatat digital</span>
                       </li>
                     </ul>
                   </motion.div>
@@ -708,53 +925,74 @@ export function LandingPortal({ portalData }: { portalData: PublicPortalData }) 
         </div>
       </section>
 
-      {/* 3. Editorial Curriculum Ledger (#program) with Motion layoutId hover rail */}
+      {/* 4. Editorial Curriculum Ledger (#program) */}
       <section
         id="program"
-        className="py-14 sm:py-20 bg-white dark:bg-slate-900 border-b border-stone-200/80 dark:border-slate-800 overflow-hidden"
+        className="py-9 sm:py-14 bg-white dark:bg-slate-900 border-b border-stone-200/80 dark:border-slate-800 overflow-hidden"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
-            <div>
-              <h2 className="font-heading font-extrabold text-2xl sm:text-4xl text-slate-900 dark:text-white tracking-[-0.025em]">
-                Program Ngaji Privat
-              </h2>
-            </div>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-md leading-relaxed">
-              Setiap program memiliki 3 indikator penilaian yang terekap otomatis menjadi rapor santri.
-            </p>
+          <div className="mb-6 sm:mb-8">
+            <KineticSectionHeading
+              eyebrow="Kurikulum & Biaya"
+              title="Program Ngaji Privat"
+              subtitle="Pilih program sesuai kebutuhan, lengkap dengan rubrik penilaian otomatis."
+            />
           </div>
 
           <div
-            className="border-t border-b border-stone-200 dark:border-slate-800 divide-y divide-stone-200 dark:divide-slate-800"
+            className="space-y-3 sm:space-y-0 sm:border-t sm:border-b sm:border-stone-200 sm:dark:border-slate-800 sm:divide-y sm:divide-stone-200 sm:dark:divide-slate-800"
             onMouseLeave={() => setHoveredProgramId(null)}
           >
             {programs.map((prog, idx) => {
               const isHighlighted = hoveredProgramId === prog.id;
+              const methods =
+                prog.learningMethods && prog.learningMethods.length > 0
+                  ? prog.learningMethods
+                  : ["Online", "Offline"];
               return (
-                <div
+                <motion.div
                   key={prog.id}
+                  initial={{ opacity: 0.94, y: 8 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: "some" }}
+                  transition={{
+                    duration: 0.35,
+                    delay: Math.min(idx * 0.04, 0.2),
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
                   onMouseEnter={() => setHoveredProgramId(prog.id)}
                   onFocus={() => setHoveredProgramId(prog.id)}
-                  className="relative py-6 sm:py-7 px-3 sm:px-5 rounded-2xl"
+                  className="relative p-4 sm:py-5 sm:px-5 rounded-2xl bg-sandWarm/60 sm:bg-transparent dark:bg-slate-800/40 sm:dark:bg-transparent border border-stone-200/85 sm:border-0 dark:border-slate-800"
                 >
                   {isHighlighted && (
                     <motion.div
                       layoutId="program-ledger-hover"
                       transition={{ type: "spring", stiffness: 380, damping: 34 }}
-                      className="absolute inset-0 rounded-2xl bg-sandWarm/95 dark:bg-slate-800/65 pointer-events-none"
+                      className="hidden sm:block absolute inset-0 rounded-2xl bg-sandWarm/95 dark:bg-slate-800/65 pointer-events-none"
                     />
                   )}
 
-                  <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start lg:items-center">
-                    <div className="lg:col-span-2">
-                      <span className="text-xs font-bold uppercase tracking-wider theme-primary-text tabular-nums">
-                        Program 0{idx + 1}
+                  <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:gap-6 items-start lg:items-center">
+                    {/* Program Number + Methods inline on mobile */}
+                    <div className="lg:col-span-2 flex items-center justify-between lg:block gap-2">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wider theme-primary-text tabular-nums block">
+                        Program {String(idx + 1).padStart(2, "0")}
                       </span>
+                      <div className="flex flex-wrap gap-1 lg:mt-1.5">
+                        {methods.map((m) => (
+                          <span
+                            key={m}
+                            className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-stone-200 dark:border-slate-700"
+                          >
+                            {m}
+                          </span>
+                        ))}
+                      </div>
                     </div>
 
+                    {/* Clear Title -> Description Hierarchy */}
                     <div className="lg:col-span-3">
-                      <h3 className="font-heading font-extrabold text-lg sm:text-xl text-slate-900 dark:text-white">
+                      <h3 className="font-heading font-extrabold text-base sm:text-lg text-slate-900 dark:text-white leading-snug">
                         {prog.name}
                       </h3>
                       <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
@@ -762,11 +1000,12 @@ export function LandingPortal({ portalData }: { portalData: PublicPortalData }) 
                       </p>
                     </div>
 
-                    <ul className="lg:col-span-4 space-y-1.5 text-xs text-slate-700 dark:text-slate-200 font-medium">
+                    {/* 3 Assessment Indicators */}
+                    <ul className="lg:col-span-4 space-y-1 text-xs sm:text-sm text-slate-700 dark:text-slate-200 font-medium">
                       {prog.indicators.map((ind) => (
                         <li key={ind} className="flex items-start gap-2">
                           <Check
-                            className="w-3.5 h-3.5 theme-primary-text shrink-0 mt-0.5"
+                            className="w-4 h-4 theme-primary-text shrink-0 mt-0.5"
                             aria-hidden="true"
                           />
                           <span>{ind}</span>
@@ -774,53 +1013,50 @@ export function LandingPortal({ portalData }: { portalData: PublicPortalData }) 
                       ))}
                     </ul>
 
-                    <div className="lg:col-span-3 flex items-center justify-between lg:justify-end gap-4 pt-3 lg:pt-0 border-t lg:border-t-0 border-stone-200/70 dark:border-slate-800">
+                    {/* Fee + Action Button */}
+                    <div className="lg:col-span-3 flex items-center justify-between lg:justify-end gap-4 pt-3 lg:pt-0 border-t lg:border-t-0 border-stone-200/80 dark:border-slate-800">
                       <div className="lg:text-right">
                         <span className="font-heading font-extrabold text-base sm:text-lg theme-primary-text tabular-nums">
                           {money(prog.monthlyFee)}
                         </span>
-                        <span className="text-xs text-slate-500 dark:text-slate-400 block">
-                          iuran / bulan
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+                          / bulan
                         </span>
                       </div>
-                      <Link
-                        href={`/daftar?program=${encodeURIComponent(prog.id)}`}
-                        className="group/btn inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl theme-primary-bg hover:opacity-95 text-white text-xs font-bold transition whitespace-nowrap"
-                      >
-                        <span>Pilih</span>
-                        <ArrowRight
-                          className="w-3.5 h-3.5 transition-transform duration-200 group-hover/btn:translate-x-0.5"
-                          aria-hidden="true"
-                        />
-                      </Link>
+                      <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
+                        <Link
+                          href={`/daftar?program=${encodeURIComponent(prog.id)}`}
+                          className="group/btn inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl theme-primary-bg hover:opacity-95 text-white text-xs sm:text-sm font-bold transition whitespace-nowrap"
+                        >
+                          <span>Pilih</span>
+                          <ArrowRight
+                            className="w-3.5 h-3.5 transition-transform duration-200 group-hover/btn:translate-x-0.5"
+                            aria-hidden="true"
+                          />
+                        </Link>
+                      </motion.div>
                     </div>
                   </div>
-                </div>
+                </motion.div>
               );
             })}
           </div>
         </div>
       </section>
 
-      {/* 4. Full-Bleed Architectural Closing CTA Band */}
-      <section className="theme-primary-bg text-white relative overflow-hidden border-t border-black/10">
-        <IslamicGeometryScrollAccent
-          size={280}
-          className="hidden md:block absolute -right-14 -bottom-14 text-amber-300/15"
-        />
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16 relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="max-w-2xl">
-            <h2 className="font-heading font-extrabold text-2xl sm:text-3xl tracking-[-0.02em]">
-              Siap Mulai Mengaji Bersama {brand}?
-            </h2>
-            <p className="text-xs sm:text-sm text-white/85 mt-2 leading-relaxed">
-              Pendaftaran santri dilakukan di halaman khusus. Akun login dan tautan Grup WA Putra/Putri langsung aktif otomatis.
-            </p>
+      {/* 5. Clean Closing CTA Band */}
+      <section className="bg-sandWarm dark:bg-slate-950">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-9 sm:py-13 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="max-w-xl">
+            <KineticSectionHeading
+              title={`Siap Mulai Mengaji Bersama ${brand}?`}
+              subtitle="Daftar online dalam 1 menit. Akun santri dan tautan grup WA langsung aktif otomatis."
+            />
           </div>
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+          <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }} className="shrink-0">
             <Link
               href="/daftar"
-              className="group inline-flex items-center justify-center gap-2 bg-white hover:bg-amber-50 text-slate-900 font-heading font-bold px-6 py-3.5 rounded-xl shadow-none transition whitespace-nowrap"
+              className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 theme-primary-bg hover:opacity-95 text-white font-heading font-bold text-sm px-6 py-3.5 rounded-xl shadow-sm transition whitespace-nowrap"
             >
               <span>Daftar Santri Sekarang</span>
               <ArrowRight
@@ -828,8 +1064,7 @@ export function LandingPortal({ portalData }: { portalData: PublicPortalData }) 
                 aria-hidden="true"
               />
             </Link>
-
-          </div>
+          </motion.div>
         </div>
       </section>
     </>

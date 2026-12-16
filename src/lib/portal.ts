@@ -98,7 +98,7 @@ export type LogoPresetId =
   | "monogram_nc";
 
 export type LogoConfig = {
-  mode: "preset" | "custom";
+  mode: "custom" | "preset";
   presetId: string;
   customDataUrl: string;
   customName: string;
@@ -106,9 +106,9 @@ export type LogoConfig = {
 };
 
 export const DEFAULT_LOGO_CONFIG: LogoConfig = {
-  mode: "preset",
+  mode: "custom",
   presetId: "nun_emerald",
-  customDataUrl: "",
+  customDataUrl: "/logo-terbaru.png",
   customName: "",
   showLogo: true,
 };

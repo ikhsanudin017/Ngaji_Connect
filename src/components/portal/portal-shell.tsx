@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Moon, Sun, LockKeyhole } from "lucide-react";
+import { LockKeyhole, MessageCircle, Moon, Sun } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { MotionConfig, motion, useScroll, useSpring } from "motion/react";
+import { AnimatePresence, MotionConfig, motion, useScroll, useSpring } from "motion/react";
 import { toast } from "sonner";
 import type { Actor } from "@/lib/domain";
 import {
@@ -57,14 +57,15 @@ export function PortalShell({
   const [adminError, setAdminError] = useState("");
   const [adminBusy, setAdminBusy] = useState(false);
 
-  const [changePwOpen, setChangePwOpen] = useState(false);
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [accountEmail, setAccountEmail] = useState("");
+  const [accountWhatsapp, setAccountWhatsapp] = useState("");
   const [oldPw, setOldPw] = useState("");
   const [newPw, setNewPw] = useState("");
   const [confirmPw, setConfirmPw] = useState("");
-  const [pwError, setPwError] = useState("");
-  const [pwBusy, setPwBusy] = useState(false);
+  const [accountError, setAccountError] = useState("");
+  const [accountBusy, setAccountBusy] = useState(false);
 
-  // Sync dynamic CSS variables for selected theme onto both <html> and wrapper
   useEffect(() => {
     const vars = getThemeCssVariables(settings.themeId);
     const rootStyle = document.documentElement.style;
@@ -141,35 +142,76 @@ export function PortalShell({
     window.location.assign("/");
   }
 
-  async function handleChangePassword(e: React.FormEvent) {
+  function openAccountModal() {
+    setAccountError("");
+    setAccountEmail("");
+    setAccountWhatsapp("");
+    setOldPw("");
+    setNewPw("");
+    setConfirmPw("");
+    setAccountModalOpen(true);
+  }
+
+  async function handleUpdateAccount(e: React.FormEvent) {
     e.preventDefault();
-    setPwError("");
-    if (newPw !== confirmPw) {
-      setPwError("Konfirmasi password baru tidak cocok.");
+    setAccountError("");
+
+    const cleanEmail = accountEmail.trim();
+    const cleanWa = accountWhatsapp.trim();
+    const cleanNewPw = newPw.trim();
+
+    if (!cleanEmail && !cleanWa && !cleanNewPw) {
+      setAccountError("Isi minimal satu perubahan: Email Pribadi baru, No. WhatsApp, atau Password baru.");
       return;
     }
-    setPwBusy(true);
+    if (cleanNewPw && cleanNewPw !== confirmPw.trim()) {
+      setAccountError("Konfirmasi password baru tidak cocok.");
+      return;
+    }
+    if ((cleanEmail || cleanNewPw) && !oldPw.trim()) {
+      setAccountError("Masukkan password saat ini untuk verifikasi perubahan email atau password.");
+      return;
+    }
+
+    setAccountBusy(true);
     try {
-      await api("/api/auth/password", "POST", {
-        old_password: oldPw,
-        new_password: newPw,
-      });
-      toast.success("Password berhasil diperbarui. Silakan masuk kembali.");
-      setChangePwOpen(false);
-      setOldPw("");
-      setNewPw("");
-      setConfirmPw("");
-      window.location.assign(actor?.role === "PENGAJAR" ? "/login-pengajar" : "/login");
+      const res = (await api("/api/portal/action", "POST", {
+        action: "update-own-account",
+        currentPassword: oldPw,
+        email: cleanEmail || undefined,
+        whatsapp: cleanWa || undefined,
+        newPassword: cleanNewPw || undefined,
+      })) as { ok: boolean; passwordChanged?: boolean; email?: string | null };
+
+      setAccountModalOpen(false);
+      if (res.passwordChanged) {
+        toast.success("Password & akun berhasil diperbarui. Silakan masuk kembali.");
+        await api("/api/auth/logout", "POST", {}).catch(() => undefined);
+        window.location.assign(actor?.role === "PENGAJAR" ? "/login-pengajar" : "/login");
+      } else {
+        toast.success(
+          res.email
+            ? `Email login pribadi diperbarui menjadi ${res.email}!`
+            : "Data akun berhasil diperbarui!",
+        );
+        window.location.reload();
+      }
     } catch (err) {
-      setPwError(err instanceof Error ? err.message : "Gagal mengganti password.");
+      setAccountError(err instanceof Error ? err.message : "Gagal memperbarui data akun.");
     } finally {
-      setPwBusy(false);
+      setAccountBusy(false);
     }
   }
 
   const brand = settings.name || "Ngaji Connect";
   const tagline = settings.tagline || "Privat Online & Offline • Terukur & Amanah";
   const logoCfg = settings.logoConfig;
+  const activeLogoSrc =
+    logoCfg.mode === "custom" &&
+    logoCfg.customDataUrl &&
+    logoCfg.customDataUrl.includes("nc_logo_v2")
+      ? logoCfg.customDataUrl
+      : "/logo-terbaru.png";
   const logoPreset =
     LOGO_PRESETS[(logoCfg.presetId as keyof typeof LOGO_PRESETS) || "nun_emerald"] ??
     LOGO_PRESETS.nun_emerald;
@@ -184,6 +226,24 @@ export function PortalShell({
 
   const waDigits = normalizeWaDigits(settings.whatsapp) || "6285236774235";
   const themeVars = getThemeCssVariables(settings.themeId);
+
+  useEffect(() => {
+    /* sync-browser-favicon */
+    const links = document.querySelectorAll('link[rel*="icon"]');
+    if (links.length > 0) {
+      links.forEach((el) => {
+        if (el.getAttribute("href") !== activeLogoSrc) {
+          el.setAttribute("href", activeLogoSrc);
+        }
+      });
+    } else {
+      const link = document.createElement("link");
+      link.setAttribute("rel", "icon");
+      link.setAttribute("type", "image/png");
+      link.setAttribute("href", activeLogoSrc);
+      document.head.appendChild(link);
+    }
+  }, [activeLogoSrc]);
   const { scrollYProgress } = useScroll();
   const scrollProgress = useSpring(scrollYProgress, {
     stiffness: 220,
@@ -194,7 +254,7 @@ export function PortalShell({
   return (
     <MotionConfig reducedMotion="user">
     <div
-      className="portal-root font-sans antialiased min-h-screen flex flex-col"
+      className="portal-root font-sans antialiased min-h-screen flex flex-col overflow-x-clip"
       style={themeVars as React.CSSProperties}
     >
       <a className="skip-link" href="#content">
@@ -206,78 +266,95 @@ export function PortalShell({
         <motion.div
           style={{
             scaleX: scrollProgress,
-            background: "var(--nc-primary)",
+            background: "linear-gradient(90deg, var(--nc-primary), var(--nc-accent))",
           }}
           className="absolute inset-x-0 bottom-0 h-[2px] origin-left pointer-events-none"
           aria-hidden="true"
         />
-        <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8">
-          <div className="portal-header-row">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between min-h-[62px] sm:min-h-[76px] gap-2 sm:gap-3 py-2">
             <Link
               href="/"
-              className="flex items-center gap-1.5 sm:gap-3 min-w-0 group"
-              title="Kembali ke Beranda"
+              className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 pr-1 group"
+              title={`${brand} — Kembali ke Beranda`}
             >
               {logoCfg.showLogo !== false && (
-                logoCfg.mode === "custom" && logoCfg.customDataUrl ? (
-                  <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-2xl bg-white dark:bg-slate-800 flex items-center justify-center shadow-none border border-stone-200 dark:border-slate-700 shrink-0 overflow-hidden p-1 transition group-hover:scale-105">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={logoCfg.customDataUrl}
-                      alt={`Logo ${brand}`}
-                      className="w-full h-full object-contain rounded-xl"
-                    />
-                  </div>
-                ) : (
-                  <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-2xl theme-primary-bg flex items-center justify-center text-amber-200 shadow-none border border-black/15 shrink-0 overflow-hidden transition group-hover:scale-105">
-                    <span
-                      className={
-                        logoPreset.isArabic
-                          ? "font-arabic text-lg sm:text-2xl leading-none pt-0.5 sm:pt-1"
-                          : "font-heading font-extrabold text-xs sm:text-sm tracking-tight leading-none"
-                      }
-                    >
-                      {logoPreset.glyph}
-                    </span>
-                  </div>
-                )
+                <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-white dark:bg-slate-800 flex items-center justify-center shadow-sm border border-stone-200 dark:border-slate-700 shrink-0 overflow-hidden p-0.5 sm:p-1 transition group-hover:scale-105">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={activeLogoSrc}
+                    alt={`Logo ${brand}`}
+                    className="w-full h-full object-contain rounded-lg sm:rounded-xl"
+                  />
+                </div>
               )}
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="font-heading font-extrabold text-[13.5px] sm:text-xl theme-primary-text tracking-tight leading-snug line-clamp-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-heading font-extrabold text-[12.5px] sm:text-lg lg:text-xl theme-primary-text tracking-tight leading-[1.15] line-clamp-2 sm:line-clamp-1 sm:truncate">
                     {brand}
                   </span>
                   {roleBadge && (
-                    <span className="hidden md:inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-goldSoft dark:bg-amber-950 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 shrink-0">
+                    <span className="hidden lg:inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-goldSoft dark:bg-amber-950 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 shrink-0">
                       {roleBadge}
                     </span>
                   )}
                 </div>
-                <span className="hidden sm:block text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-xs">
+                <span className="hidden md:block text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-xs">
                   {tagline}
                 </span>
               </div>
             </Link>
 
-            <div className="portal-header-actions">
-              <motion.button type="button" onClick={toggleDarkMode}
-                aria-label="Ganti Mode Terang atau Gelap" aria-pressed={dark}
-                whileTap={{ scale: 0.96 }} className="portal-mode-button">
-                {dark ? <Sun size={20} aria-hidden="true" /> : <Moon size={20} aria-hidden="true" />}
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+              <motion.button
+                type="button"
+                onClick={toggleDarkMode}
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.94 }}
+                aria-label="Ganti Mode Terang atau Gelap"
+                aria-pressed={dark}
+                title={dark ? "Pindah ke Mode Terang" : "Pindah ke Mode Gelap"}
+                className="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-stone-100/90 hover:bg-stone-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-amber-300 border border-stone-200/90 dark:border-slate-700 transition shrink-0"
+              >
+                <AnimatePresence mode="wait" initial={false}>
+                  {dark ? (
+                    <motion.span
+                      key="sun"
+                      initial={{ opacity: 0, rotate: -45, scale: 0.7 }}
+                      animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                      exit={{ opacity: 0, rotate: 45, scale: 0.7 }}
+                      transition={{ duration: 0.18 }}
+                      className="inline-flex"
+                    >
+                      <Sun className="w-4 h-4 sm:w-[18px] sm:h-[18px]" aria-hidden="true" />
+                    </motion.span>
+                  ) : (
+                    <motion.span
+                      key="moon"
+                      initial={{ opacity: 0, rotate: 45, scale: 0.7 }}
+                      animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                      exit={{ opacity: 0, rotate: -45, scale: 0.7 }}
+                      transition={{ duration: 0.18 }}
+                      className="inline-flex"
+                    >
+                      <Moon className="w-4 h-4 sm:w-[18px] sm:h-[18px]" aria-hidden="true" />
+                    </motion.span>
+                  )}
+                </AnimatePresence>
               </motion.button>
 
               {!actor ? (
                 <>
                   <Link
                     href="/login-pengajar"
-                    className="inline-flex items-center justify-center min-h-11 bg-goldSoft hover:bg-amber-100 dark:bg-amber-950/70 dark:hover:bg-amber-900/70 text-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-xs sm:text-sm font-bold px-2 sm:px-4 py-2 rounded-xl transition whitespace-nowrap"
+                    className="inline-flex items-center justify-center min-h-[34px] sm:min-h-[40px] bg-goldSoft hover:bg-amber-100 dark:bg-amber-950/70 dark:hover:bg-amber-900/70 text-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-[11px] sm:text-sm font-bold px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl transition whitespace-nowrap"
                   >
                     <span className="sm:hidden">Pengajar</span>
                     <span className="hidden sm:inline">Portal Pengajar</span>
                   </Link>
                   <Link
                     href="/login"
-                    className="inline-flex items-center justify-center min-h-11 theme-primary-bg hover:opacity-95 text-white text-xs sm:text-sm font-bold px-2 sm:px-4 py-2 rounded-xl shadow-sm transition whitespace-nowrap"
+                    className="inline-flex items-center justify-center min-h-[34px] sm:min-h-[40px] theme-primary-bg hover:opacity-95 text-white text-[11px] sm:text-sm font-bold px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl shadow-sm transition whitespace-nowrap"
                   >
                     <span className="sm:hidden">Santri</span>
                     <span className="hidden sm:inline">Portal Santri</span>
@@ -287,31 +364,28 @@ export function PortalShell({
                 <>
                   <Link
                     href="/"
-                    className="hidden md:inline-flex items-center min-h-11 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800 transition"
+                    className="hidden md:inline-flex items-center min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800 transition"
                   >
                     Beranda
                   </Link>
                   <Link
                     href="/dashboard"
-                    className="inline-flex items-center min-h-11 theme-soft-badge hover:opacity-90 text-xs sm:text-sm font-bold px-2.5 sm:px-3 py-2 rounded-xl border transition whitespace-nowrap"
+                    className="inline-flex items-center min-h-[34px] sm:min-h-[40px] theme-soft-badge hover:opacity-90 text-[11px] sm:text-sm font-bold px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl border transition whitespace-nowrap"
                   >
                     <span className="sm:hidden">Dashboard</span>
                     <span className="hidden sm:inline">Dashboard Saya</span>
                   </Link>
                   <button
                     type="button"
-                    onClick={() => {
-                      setPwError("");
-                      setChangePwOpen(true);
-                    }}
-                    className="hidden sm:inline-flex items-center min-h-11 px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-stone-200 dark:border-slate-700 transition"
+                    onClick={openAccountModal}
+                    className="hidden sm:inline-flex items-center min-h-[40px] px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-stone-200 dark:border-slate-700 transition whitespace-nowrap"
                   >
-                    Ganti Password
+                    Akun &amp; Email
                   </button>
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="inline-flex items-center min-h-11 bg-rose-50 hover:bg-rose-600 dark:bg-rose-950/60 dark:hover:bg-rose-700 text-rose-700 dark:text-rose-200 hover:text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-800 transition"
+                    className="inline-flex items-center min-h-[34px] sm:min-h-[40px] bg-rose-50 hover:bg-rose-600 dark:bg-rose-950/60 dark:hover:bg-rose-700 text-rose-700 dark:text-rose-200 hover:text-white text-[11px] sm:text-sm font-semibold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-rose-200 dark:border-rose-800 transition whitespace-nowrap"
                   >
                     Keluar
                   </button>
@@ -326,16 +400,62 @@ export function PortalShell({
         {children}
       </main>
 
-      <footer className="portal-footer no-print">
-        <div className="portal-footer-inner">
-          <div><p className="font-heading font-bold text-sm">{brand}</p>
-            <p className="font-arabic text-lg leading-relaxed py-1" lang="ar" dir="rtl">بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ</p></div>
-          <div className="portal-footer-links">
-            <a href={`https://wa.me/${waDigits}`} target="_blank" rel="noreferrer">Hubungi pengelola</a>
-            {actor && <button type="button" className="sm:hidden" onClick={() => {setPwError(""); setChangePwOpen(true);}}>Ganti password</button>}
+      {/* Bismillah Footer + Discreet Admin Key Trigger (Clean Mobile & Desktop Alignment) */}
+      <footer className="portal-footer theme-primary-bg text-emerald-50 mt-auto border-t border-white/10 no-print">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span
+                className="font-arabic text-base sm:text-lg text-amber-300 leading-none py-0 truncate"
+                lang="ar"
+                dir="rtl"
+              >
+                بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ
+              </span>
+              <span className="hidden sm:inline text-white/25" aria-hidden="true">
+                •
+              </span>
+              <span className="hidden sm:inline font-heading font-bold text-white text-sm tracking-tight truncate">
+                {brand}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <a
+                href={`https://wa.me/${waDigits}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 text-amber-200 hover:text-white text-xs font-semibold border border-white/15 transition whitespace-nowrap"
+              >
+                <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Hubungi Pengelola</span>
+              </a>
+              {actor && (
+                <button
+                  type="button"
+                  onClick={openAccountModal}
+                  className="sm:hidden px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white/95 text-xs font-semibold border border-white/15 transition"
+                >
+                  Akun
+                </button>
+              )}
+            </div>
           </div>
-          <div className="portal-footer-end"><span>© {new Date().getFullYear()} {brand}</span>
-            <button type="button" id="discreet-admin-key-btn" onClick={openAdminAccess} aria-label="Akses Admin" title="Akses Admin"><LockKeyhole size={18} aria-hidden="true" /></button>
+
+          <div className="mt-2.5 pt-2.5 border-t border-white/10 flex items-center justify-between gap-3 text-[11px] sm:text-xs text-white/75">
+            <span className="select-none truncate">
+              &copy; {new Date().getFullYear()} {brand}
+            </span>
+            <button
+              type="button"
+              id="discreet-admin-key-btn"
+              onClick={openAdminAccess}
+              title="Akses Admin"
+              aria-label="Akses Admin"
+              className="inline-flex items-center justify-center w-7 h-7 rounded-md text-white/60 hover:text-amber-200 hover:bg-white/10 transition shrink-0"
+            >
+              <LockKeyhole className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
           </div>
         </div>
       </footer>
@@ -361,7 +481,7 @@ export function PortalShell({
               autoComplete="username"
               value={adminIdentifier}
               onChange={(e) => setAdminIdentifier(e.target.value)}
-              placeholder="Contoh: admin atau email admin"
+              placeholder="Contoh: admin atau email pribadi Anda"
               className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm focus:outline-none"
             />
           </div>
@@ -406,87 +526,132 @@ export function PortalShell({
         </form>
       </PortalModal>
 
-      {/* Voluntary Change Password Modal (Min 5 chars, synced to Admin) */}
+      {/* Account Settings Modal: Ganti Email Pribadi di HP, No. WA, & Password */}
       <PortalModal
-        open={changePwOpen}
-        onOpenChange={setChangePwOpen}
-        title="Ubah Password Akun"
+        open={accountModalOpen}
+        onOpenChange={setAccountModalOpen}
+        title="Pengaturan Akun — Email Pribadi & Password"
       >
-        <form onSubmit={handleChangePassword} className="space-y-4 text-sm">
-          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-            Minimal 5 karakter. Setelah disimpan, silakan masuk kembali.
-          </p>
+        <form onSubmit={handleUpdateAccount} className="space-y-4 text-sm">
+          <div className="p-3.5 rounded-2xl theme-soft-badge border text-xs leading-relaxed">
+            Anda dapat mengganti <strong>Email Login</strong> ke <strong>email pribadi di HP</strong> (seperti Gmail/Yahoo) agar lebih mudah diingat, memperbarui nomor WhatsApp, maupun mengganti password.
+          </div>
+
+          <div>
+            <label
+              htmlFor="portal-acc-email"
+              className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1"
+            >
+              Email Pribadi Baru (Opsional)
+            </label>
+            <input
+              id="portal-acc-email"
+              type="email"
+              autoComplete="email"
+              value={accountEmail}
+              onChange={(e) => setAccountEmail(e.target.value)}
+              placeholder="Contoh: nama.anda@gmail.com"
+              className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="portal-acc-wa"
+              className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1"
+            >
+              Nomor WhatsApp Baru (Opsional)
+            </label>
+            <input
+              id="portal-acc-wa"
+              type="tel"
+              value={accountWhatsapp}
+              onChange={(e) => setAccountWhatsapp(e.target.value)}
+              placeholder="Contoh: 0852-xxxx-xxxx"
+              className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
+            />
+          </div>
+
+          <div className="pt-2 border-t border-stone-200 dark:border-slate-800 space-y-3">
+            <span className="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400 block">
+              Ubah Password (Kosongkan jika hanya mengganti email / WA)
+            </span>
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="portal-new-pw"
+                  className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1"
+                >
+                  Password Baru (Min. 5 karakter)
+                </label>
+                <PasswordInput
+                  id="portal-new-pw"
+                  minLength={5}
+                  maxLength={72}
+                  autoComplete="new-password"
+                  value={newPw}
+                  onChange={(e) => setNewPw(e.target.value)}
+                  placeholder="Password baru"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="portal-confirm-pw"
+                  className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1"
+                >
+                  Ulangi Password Baru
+                </label>
+                <PasswordInput
+                  id="portal-confirm-pw"
+                  minLength={5}
+                  maxLength={72}
+                  autoComplete="new-password"
+                  value={confirmPw}
+                  onChange={(e) => setConfirmPw(e.target.value)}
+                  placeholder="Ketik ulang password baru"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
+                />
+              </div>
+            </div>
+          </div>
+
           <div>
             <label
               htmlFor="portal-old-pw"
-              className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5"
+              className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1"
             >
-              Password Saat Ini *
+              Password Saat Ini (Wajib untuk ganti email / password) *
             </label>
             <PasswordInput
               id="portal-old-pw"
-              required
               autoComplete="current-password"
               value={oldPw}
               onChange={(e) => setOldPw(e.target.value)}
+              placeholder="Masukkan password Anda saat ini"
               className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
             />
           </div>
-          <div>
-            <label
-              htmlFor="portal-new-pw"
-              className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5"
-            >
-              Password Baru (Min. 5 karakter) *
-            </label>
-            <PasswordInput
-              id="portal-new-pw"
-              required
-              minLength={5}
-              maxLength={72}
-              autoComplete="new-password"
-              value={newPw}
-              onChange={(e) => setNewPw(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="portal-confirm-pw"
-              className="block text-xs font-bold uppercase text-slate-700 dark:text-slate-300 mb-1.5"
-            >
-              Ulangi Password Baru *
-            </label>
-            <PasswordInput
-              id="portal-confirm-pw"
-              required
-              minLength={5}
-              maxLength={72}
-              autoComplete="new-password"
-              value={confirmPw}
-              onChange={(e) => setConfirmPw(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
-            />
-          </div>
-          {pwError && (
+
+          {accountError && (
             <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">
-              {pwError}
+              {accountError}
             </p>
           )}
           <div className="pt-2 flex justify-end gap-2">
             <button
               type="button"
-              onClick={() => setChangePwOpen(false)}
+              onClick={() => setAccountModalOpen(false)}
               className="px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold"
             >
               Batal
             </button>
             <button
               type="submit"
-              disabled={pwBusy}
+              disabled={accountBusy}
               className="px-5 py-2.5 rounded-xl theme-primary-bg text-white font-heading font-bold text-xs sm:text-sm"
             >
-              {pwBusy ? "Menyimpan…" : "Simpan Password Baru"}
+              {accountBusy ? "Menyimpan…" : "Simpan Perubahan Akun"}
             </button>
           </div>
         </form>

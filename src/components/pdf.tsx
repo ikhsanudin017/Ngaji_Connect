@@ -249,39 +249,258 @@ export function PortalStudentRaporPdf({
   orgWa: string;
   student: PortalRaporPdfStudent;
 }) {
+  const brand = orgName || "Ngaji Connect";
+  const printDate = new Date().toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  });
+  const hasSessions = student.totalSesi > 0;
+  const attendancePct = hasSessions
+    ? Math.round((student.totalHadir / student.totalSesi) * 100)
+    : 0;
+
   return (
-    <Document title={`Rapor ${student.name} — ${orgName}`}>
+    <Document title={`Rapor ${student.name} — ${brand}`}>
       <Page size="A4" style={styles.page}>
-        <View style={{borderTop: "5px solid #064E3B", paddingTop: 14, borderBottom: "1px solid #D4AF70", marginBottom: 16}}>
-        <Text style={{ fontSize: 18, fontWeight: "bold", color: "#064E3B", marginBottom: 3 }}>
-          {orgName}
-        </Text>
-        <Text style={{ color: "#475569", marginBottom: 14, fontSize: 9 }}>
-          {orgTagline} • WhatsApp Pengelola: {orgWa}
-        </Text>
-        <Text style={{ fontSize: 15, fontWeight: "bold", color: "#0F172A", marginBottom: 12 }}>
-          RAPOR PERKEMBANGAN NGAJI SANTRI
-        </Text>
-        <Text style={{fontSize: 9, color: "#475569", marginBottom: 12}}>{student.studentCode}  |  Dicetak {new Date().toLocaleDateString("id-ID", {timeZone:"Asia/Jakarta"})}</Text>
+        {/* Kop Surat Resmi Lembaga */}
+        <View
+          style={{
+            backgroundColor: "#064E3B",
+            borderRadius: 6,
+            paddingTop: 14,
+            paddingBottom: 14,
+            paddingHorizontal: 18,
+            borderBottom: "3px solid #D4AF70",
+            marginBottom: 12,
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "flex-start",
+          }}
+        >
+          <View style={{ width: "60%" }}>
+            <Text
+              style={{
+                fontSize: 7.5,
+                fontWeight: "bold",
+                color: "#FDE68A",
+                letterSpacing: 1.1,
+                marginBottom: 3,
+              }}
+            >
+              DOKUMEN EVALUASI AKADEMIK RESMI
+            </Text>
+            <Text
+              style={{
+                fontSize: 16,
+                fontWeight: "bold",
+                color: "#FFFFFF",
+                marginBottom: 3,
+              }}
+            >
+              {brand}
+            </Text>
+            <Text style={{ fontSize: 8.5, color: "#D1FAE5" }}>
+              {orgTagline} • WhatsApp: {orgWa}
+            </Text>
+          </View>
+
+          <View style={{ width: "38%", alignItems: "flex-end" }}>
+            <Text
+              style={{
+                fontSize: 12.5,
+                fontWeight: "bold",
+                color: "#FFFFFF",
+                marginBottom: 5,
+              }}
+            >
+              RAPOR PERKEMBANGAN SANTRI
+            </Text>
+            <View
+              style={{
+                backgroundColor: "#043927",
+                border: "1px solid #D4AF70",
+                borderRadius: 4,
+                paddingVertical: 3,
+                paddingHorizontal: 8,
+                marginBottom: 4,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: "Courier-Bold",
+                  fontSize: 9,
+                  color: "#FDE68A",
+                }}
+              >
+                {student.studentCode}
+              </Text>
+            </View>
+            <Text style={{ fontSize: 8, color: "#A7F3D0" }}>
+              Dicetak: {printDate}
+            </Text>
+          </View>
         </View>
 
-        {[
-          ["Nama Santri", `${student.name} (${student.gender})`],
-          ["Kode Santri", student.studentCode],
-          ["Program", `${student.programName} (${student.learningMode})`],
-          ["Frekuensi & Jadwal", `${student.meetingsPerWeek}x / minggu • ${student.schedulePreference || "-"}`],
-          ["Pembimbing", student.teacherName || "Menunggu Penempatan"],
-          ["Kehadiran", `${student.totalHadir} / ${student.totalSesi} pertemuan`],
-          ["Nilai Akhir Otomatis", `${student.skorAkhir} / 100 — ${student.predikatLabel}`],
-        ].map(([k, v]) => (
-          <View style={{...styles.row, paddingHorizontal: 10, backgroundColor: "#FAF8F5"}} key={k} wrap={false}>
-            <Text style={{ width: "36%", fontWeight: "bold", color: "#334155" }}>{k}</Text>
-            <Text style={{ width: "64%", color: "#0F172A" }}>{val(v)}</Text>
+        {/* 3 Kartu Ringkasan Capaian (KPI Strip) */}
+        <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }} wrap={false}>
+          <View
+            style={{
+              width: "33.33%",
+              backgroundColor: "#FAF8F5",
+              border: "1px solid #CBD5E1",
+              borderRadius: 5,
+              padding: 9,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 7.5,
+                fontWeight: "bold",
+                color: "#64748B",
+                marginBottom: 3,
+              }}
+            >
+              KEHADIRAN PERTEMUAN
+            </Text>
+            <Text style={{ fontSize: 12, fontWeight: "bold", color: "#0F172A" }}>
+              {student.totalHadir} / {student.totalSesi} Sesi
+            </Text>
+            <Text style={{ fontSize: 7.5, color: "#64748B", marginTop: 2 }}>
+              {hasSessions
+                ? `Tingkat kehadiran ${attendancePct}%`
+                : "Menunggu sesi pertama"}
+            </Text>
           </View>
-        ))}
+
+          <View
+            style={{
+              width: "33.33%",
+              backgroundColor: "#ECFDF5",
+              border: "1px solid #A7F3D0",
+              borderRadius: 5,
+              padding: 9,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 7.5,
+                fontWeight: "bold",
+                color: "#065F46",
+                marginBottom: 3,
+              }}
+            >
+              NILAI AKHIR OTOMATIS
+            </Text>
+            <Text
+              style={{
+                fontFamily: "Courier-Bold",
+                fontSize: 13,
+                color: "#064E3B",
+              }}
+            >
+              {student.skorAkhir} / 100
+            </Text>
+            <Text style={{ fontSize: 7.5, color: "#047857", marginTop: 2 }}>
+              Akumulasi rubrik pengajar
+            </Text>
+          </View>
+
+          <View
+            style={{
+              width: "33.33%",
+              backgroundColor: "#FFFBEB",
+              border: "1px solid #FDE68A",
+              borderRadius: 5,
+              padding: 9,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 7.5,
+                fontWeight: "bold",
+                color: "#92400E",
+                marginBottom: 3,
+              }}
+            >
+              PREDIKAT CAPAIAN
+            </Text>
+            <Text style={{ fontSize: 10.5, fontWeight: "bold", color: "#78350F" }}>
+              {hasSessions ? student.predikatLabel : "Belum Dinilai"}
+            </Text>
+            <Text style={{ fontSize: 7.5, color: "#B45309", marginTop: 2 }}>
+              Standar evaluasi lembaga
+            </Text>
+          </View>
+        </View>
+
+        {/* Tabel Biodata Santri 2 Kolom */}
+        <View
+          style={{
+            border: "1px solid #CBD5E1",
+            borderRadius: 5,
+            marginBottom: 12,
+            flexDirection: "row",
+            overflow: "hidden",
+          }}
+          wrap={false}
+        >
+          <View style={{ width: "50%", borderRight: "1px solid #CBD5E1" }}>
+            {[
+              ["Nama Santri", `${student.name} (${student.gender})`],
+              ["Kode Santri", student.studentCode],
+              ["Program", `${student.programName} (${student.learningMode})`],
+            ].map(([k, v], i) => (
+              <View
+                key={k}
+                style={{
+                  flexDirection: "row",
+                  paddingVertical: 6,
+                  paddingHorizontal: 9,
+                  backgroundColor: i % 2 === 0 ? "#FAF8F5" : "#FFFFFF",
+                  borderBottom: i < 2 ? "1px solid #E2E8F0" : "none",
+                }}
+              >
+                <Text style={{ width: "38%", fontSize: 8.5, fontWeight: "bold", color: "#475569" }}>
+                  {k}
+                </Text>
+                <Text style={{ width: "62%", fontSize: 8.5, color: "#0F172A" }}>
+                  {val(v)}
+                </Text>
+              </View>
+            ))}
+          </View>
+
+          <View style={{ width: "50%" }}>
+            {[
+              ["Pembimbing", student.teacherName],
+              ["Frekuensi & Jadwal", `${student.meetingsPerWeek}x / minggu • ${student.schedulePreference || "-"}`],
+              ["Status Akademik", hasSessions ? "Aktif & Terverifikasi" : "Terdaftar Aktif"],
+            ].map(([k, v], i) => (
+              <View
+                key={k}
+                style={{
+                  flexDirection: "row",
+                  paddingVertical: 6,
+                  paddingHorizontal: 9,
+                  backgroundColor: i % 2 === 0 ? "#FAF8F5" : "#FFFFFF",
+                  borderBottom: i < 2 ? "1px solid #E2E8F0" : "none",
+                }}
+              >
+                <Text style={{ width: "42%", fontSize: 8.5, fontWeight: "bold", color: "#475569" }}>
+                  {k}
+                </Text>
+                <Text style={{ width: "58%", fontSize: 8.5, color: "#0F172A" }}>
+                  {val(v)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
 
         {student.pemetaanAwal && (
-          <View style={{ marginTop: 12, padding: 8, backgroundColor: "#FAF8F5", borderRadius: 4 }}>
+          <View style={{ marginTop: 12, padding: 8, backgroundColor: "#FFFBEB", borderLeft: "3px solid #D4AF70", border: "1px solid #FDE68A", borderRadius: 4 }}>
             <Text style={{ fontWeight: "bold", color: "#92400E", marginBottom: 2 }}>
               Pemetaan Awal: {student.pemetaanAwal.skorAwal} / 100
             </Text>
@@ -289,57 +508,245 @@ export function PortalStudentRaporPdf({
           </View>
         )}
 
-        <Text style={{ ...styles.section, color: "#064E3B" }}>
-          Akumulasi Rata-Rata Indikator Program
-        </Text>
-        {student.indikatorLabels.map((lbl, idx) => {
-          const score = Number(student.rataIndikator[idx] ?? 0);
-          return (
-            <View style={styles.row} key={lbl} wrap={false}>
-              <Text style={{ width: "54%" }}>{lbl}</Text>
-              <Text style={{ width: "18%", textAlign:"right", paddingRight: 12, fontFamily:"Courier-Bold", color: "#064E3B" }}>
-                {score} / 100
-              </Text>
-              <View style={{ width: "28%", height: 7, borderRadius: 4, backgroundColor: "#E2E8F0", marginTop: 3 }}>
-                <View style={{ width: `${Math.max(0, Math.min(100, score))}%`, height: 7, borderRadius: 4, backgroundColor: "#064E3B" }} />
-              </View>
-            </View>
-          );
-        })}
+        {/* Panel Akumulasi Rata-Rata Indikator Program */}
+        <View style={{ marginBottom: 10 }} wrap={false}>
+          <View
+            style={{
+              backgroundColor: "#064E3B",
+              paddingVertical: 6,
+              paddingHorizontal: 10,
+              borderTopLeftRadius: 5,
+              borderTopRightRadius: 5,
+            }}
+          >
+            <Text style={{ fontSize: 9, fontWeight: "bold", color: "#FFFFFF" }}>
+              AKUMULASI RATA-RATA INDIKATOR PROGRAM
+            </Text>
+          </View>
+          <View
+            style={{
+              border: "1px solid #CBD5E1",
+              borderTop: "none",
+              borderBottomLeftRadius: 5,
+              borderBottomRightRadius: 5,
+              paddingHorizontal: 10,
+              paddingVertical: 4,
+            }}
+          >
+            {student.indikatorLabels.map((lbl, idx) => {
+              const score = Number(student.rataIndikator[idx] ?? 0);
+              const clamped = Math.max(0, Math.min(100, score));
+              const barColor =
+                score >= 85 ? "#064E3B" : score >= 70 ? "#0D9488" : "#D97706";
+              return (
+                <View
+                  key={lbl}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    paddingVertical: 6,
+                    borderBottom:
+                      idx < student.indikatorLabels.length - 1
+                        ? "1px solid #F1F5F9"
+                        : "none",
+                  }}
+                >
+                  <Text style={{ width: "52%", fontSize: 9, color: "#0F172A" }}>
+                    {String(idx + 1).padStart(2, "0")}. {lbl}
+                  </Text>
+                  <Text
+                    style={{
+                      width: "18%",
+                      textAlign: "right",
+                      paddingRight: 10,
+                      fontFamily: "Courier-Bold",
+                      fontSize: 9,
+                      color: "#064E3B",
+                    }}
+                  >
+                    {score} / 100
+                  </Text>
+                  <View
+                    style={{
+                      width: "30%",
+                      height: 8,
+                      borderRadius: 4,
+                      backgroundColor: "#E2E8F0",
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: `${clamped}%`,
+                        height: 8,
+                        borderRadius: 4,
+                        backgroundColor: barColor,
+                      }}
+                    />
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        </View>
 
-        <View style={{ marginTop: 12 }} wrap={false}>
-          <Text style={{ ...styles.section, marginTop: 4, color: "#064E3B" }}>
-            Ringkasan Pertemuan Terakhir
+        
+
+        {/* Tabel Riwayat Pertemuan */}
+        <Text
+          style={{
+            fontSize: 10,
+            fontWeight: "bold",
+            color: "#064E3B",
+            marginBottom: 5,
+            marginTop: 4,
+          }}
+        >
+          Riwayat Evaluasi Pertemuan ({student.sessions.length})
+        </Text>
+
+        <View
+          style={{
+            flexDirection: "row",
+            backgroundColor: "#064E3B",
+            paddingVertical: 6,
+            paddingHorizontal: 8,
+            borderTopLeftRadius: 4,
+            borderTopRightRadius: 4,
+          }}
+        >
+          <Text style={{ width: "16%", fontSize: 8.5, fontWeight: "bold", color: "#FFFFFF" }}>
+            Tanggal
           </Text>
-          <Text style={{ fontWeight: "bold", marginBottom: 2 }}>{student.materiTerakhir}</Text>
-          <Text style={{ color: "#475569" }}>{student.catatanTerakhir}</Text>
+          <Text style={{ width: "30%", fontSize: 8.5, fontWeight: "bold", color: "#FFFFFF" }}>
+            Materi
+          </Text>
+          <Text style={{ width: "12%", fontSize: 8.5, fontWeight: "bold", color: "#FFFFFF" }}>
+            Status
+          </Text>
+          <Text
+            style={{
+              width: "10%",
+              fontSize: 8.5,
+              fontWeight: "bold",
+              color: "#FFFFFF",
+              textAlign: "center",
+            }}
+          >
+            Nilai
+          </Text>
+          <Text style={{ width: "32%", fontSize: 8.5, fontWeight: "bold", color: "#FFFFFF" }}>
+            Catatan Pengajar
+          </Text>
         </View>
 
-        <Text style={{ ...styles.section, color: "#064E3B" }}>
-          Riwayat Pertemuan ({student.sessions.length})
-        </Text>
-        <View style={{ ...styles.row, backgroundColor: "#ECFDF5", paddingHorizontal: 6 }}>
-          <Text style={{ width: "16%", fontWeight: "bold" }}>Tanggal</Text>
-          <Text style={{ width: "30%", fontWeight: "bold" }}>Materi</Text>
-          <Text style={{ width: "12%", fontWeight: "bold" }}>Status</Text>
-          <Text style={{ width: "10%", fontWeight: "bold" }}>Nilai</Text>
-          <Text style={{ width: "32%", fontWeight: "bold" }}>Catatan</Text>
-        </View>
         {student.sessions.length === 0 ? (
-          <Text style={{ color: "#64748B", marginTop: 6 }}>Belum ada riwayat evaluasi pertemuan.</Text>
+          <View
+            style={{
+              padding: 10,
+              border: "1px solid #CBD5E1",
+              borderTop: "none",
+              borderBottomLeftRadius: 4,
+              borderBottomRightRadius: 4,
+            }}
+          >
+            <Text style={{ color: "#64748B", fontSize: 8.5 }}>
+              Belum ada riwayat evaluasi pertemuan yang tercatat.
+            </Text>
+          </View>
         ) : (
           student.sessions.map((s, i) => (
-            <View style={{ ...styles.row, paddingHorizontal: 6, backgroundColor: i % 2 ? "#FAF8F5" : "#FFFFFF" }} key={`${s.sessionDate}-${i}`} wrap={false}>
-              <Text style={{ width: "16%" }}>{s.sessionDate}</Text>
-              <Text style={{ width: "30%" }}>{s.material}</Text>
-              <Text style={{ width: "12%" }}>{s.attendance}</Text>
-              <Text style={{ width: "10%", textAlign:"center", fontFamily:"Courier-Bold" }}>{s.averageScore}</Text>
-              <Text style={{ width: "32%", color: "#475569" }}>{s.notes}</Text>
+            <View
+              key={`${s.sessionDate}-${i}`}
+              style={{
+                flexDirection: "row",
+                paddingVertical: 6,
+                paddingHorizontal: 8,
+                backgroundColor: i % 2 === 1 ? "#FAF8F5" : "#FFFFFF",
+                borderLeft: "1px solid #CBD5E1",
+                borderRight: "1px solid #CBD5E1",
+                borderBottom: "1px solid #CBD5E1",
+              }}
+              wrap={false}
+            >
+              <Text style={{ width: "16%", fontSize: 8.5 }}>{s.sessionDate}</Text>
+              <Text style={{ width: "30%", fontSize: 8.5 }}>{s.material}</Text>
+              <Text
+                style={{
+                  width: "12%",
+                  fontSize: 8.5,
+                  fontWeight: "bold",
+                  color:
+                    s.attendance === "Hadir"
+                      ? "#065F46"
+                      : s.attendance === "Alpa"
+                        ? "#9F1239"
+                        : "#92400E",
+                }}
+              >
+                {s.attendance}
+              </Text>
+              <Text
+                style={{
+                  width: "10%",
+                  fontSize: 8.5,
+                  textAlign: "center",
+                  fontFamily: "Courier-Bold",
+                  color: "#064E3B",
+                }}
+              >
+                {s.averageScore}
+              </Text>
+              <Text style={{ width: "32%", fontSize: 8.5, color: "#475569" }}>
+                {s.notes || "-"}
+              </Text>
             </View>
           ))
         )}
 
-        <Text style={styles.footer} fixed render={({pageNumber,totalPages})=>`${orgName || "Ngaji Connect"}  |  ${student.studentCode}  |  Halaman ${pageNumber} / ${totalPages}`}/>
+        {/* Kolom Pengesahan / Tanda Tangan */}
+        <View
+          style={{
+            marginTop: 18,
+            flexDirection: "row",
+            justifyContent: "flex-end",
+          }}
+          wrap={false}
+        >
+          <View style={{ width: 195, textAlign: "center" }}>
+            <Text style={{ fontSize: 8, color: "#64748B" }}>
+              Dokumen sah sistem {brand}
+            </Text>
+            <Text
+              style={{
+                fontSize: 8.5,
+                color: "#334155",
+                marginTop: 2,
+                marginBottom: 28,
+              }}
+            >
+              Pembimbing Akademik,
+            </Text>
+            <Text
+              style={{
+                fontSize: 9.5,
+                fontWeight: "bold",
+                color: "#0F172A",
+                borderTop: "1px solid #94A3B8",
+                paddingTop: 4,
+              }}
+            >
+              {val(student.teacherName)}
+            </Text>
+          </View>
+        </View>
+
+        <Text
+          style={styles.footer}
+          fixed
+          render={({ pageNumber, totalPages }) =>
+            `${brand}  •  Rapor Santri (${student.studentCode})  •  Halaman ${pageNumber} dari ${totalPages}`
+          }
+        />
       </Page>
     </Document>
   );
@@ -354,42 +761,158 @@ export function PortalRecapRaporPdf({
   subtitle: string;
   students: PortalRaporPdfStudent[];
 }) {
+  const brand = orgName || "Ngaji Connect";
+  const printDate = new Date().toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  });
+
   return (
-    <Document title={`Rekap Rapor Santri — ${orgName}`}>
+    <Document title={`Rekap Rapor Santri — ${brand}`}>
       <Page size="A4" orientation="landscape" style={styles.page}>
-        <Text style={{ fontSize: 18, fontWeight: "bold", color: "#064E3B", borderTop: "5px solid #064E3B", paddingTop: 14, marginBottom: 8 }}>
-          {orgName || "Ngaji Connect"} — Rekap Rapor Santri
-        </Text>
-        <Text style={{ fontSize: 9, color: "#475569", marginBottom: 14 }}>{subtitle}</Text>
-        <View style={{ ...styles.row, backgroundColor: "#ECFDF5", paddingHorizontal: 4 }}>
-          <Text style={{ width: "18%", fontWeight: "bold" }}>Santri</Text>
-          <Text style={{ width: "15%", fontWeight: "bold" }}>Program &amp; Mode</Text>
-          <Text style={{ width: "14%", fontWeight: "bold" }}>Pembimbing</Text>
-          <Text style={{ width: "10%", fontWeight: "bold" }}>Sesi/Hadir</Text>
-          <Text style={{ width: "11%", fontWeight: "bold" }}>Nilai Akhir</Text>
-          <Text style={{ width: "16%", fontWeight: "bold" }}>Predikat</Text>
-          <Text style={{ width: "16%", fontWeight: "bold" }}>Materi Terakhir</Text>
+        {/* Header Resmi Rekap */}
+        <View
+          style={{
+            backgroundColor: "#064E3B",
+            borderRadius: 6,
+            paddingTop: 12,
+            paddingBottom: 12,
+            paddingHorizontal: 16,
+            borderBottom: "3px solid #D4AF70",
+            marginBottom: 12,
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
+          <View>
+            <Text
+              style={{
+                fontSize: 7.5,
+                fontWeight: "bold",
+                color: "#FDE68A",
+                letterSpacing: 1.1,
+                marginBottom: 2,
+              }}
+            >
+              REKAPITULASI AKADEMIK LEMBAGA
+            </Text>
+            <Text style={{ fontSize: 15, fontWeight: "bold", color: "#FFFFFF" }}>
+              {brand} — Rekap Rapor Santri
+            </Text>
+            <Text style={{ fontSize: 8.5, color: "#D1FAE5", marginTop: 2 }}>
+              {subtitle}
+            </Text>
+          </View>
+          <View style={{ alignItems: "flex-end" }}>
+            <Text style={{ fontSize: 9, fontWeight: "bold", color: "#FDE68A" }}>
+              Total: {students.length} Santri
+            </Text>
+            <Text style={{ fontSize: 8, color: "#A7F3D0", marginTop: 2 }}>
+              Dicetak: {printDate}
+            </Text>
+          </View>
         </View>
+
+        {/* Header Tabel Gelap */}
+        <View
+          style={{
+            flexDirection: "row",
+            backgroundColor: "#064E3B",
+            paddingVertical: 7,
+            paddingHorizontal: 6,
+            borderTopLeftRadius: 4,
+            borderTopRightRadius: 4,
+          }}
+        >
+          <Text style={{ width: "18%", fontSize: 8.5, fontWeight: "bold", color: "#FFFFFF" }}>
+            Santri
+          </Text>
+          <Text style={{ width: "16%", fontSize: 8.5, fontWeight: "bold", color: "#FFFFFF" }}>
+            Program
+          </Text>
+          <Text style={{ width: "13%", fontSize: 8.5, fontWeight: "bold", color: "#FFFFFF" }}>
+            Pembimbing
+          </Text>
+          <Text
+            style={{
+              width: "10%",
+              fontSize: 8.5,
+              fontWeight: "bold",
+              color: "#FFFFFF",
+              textAlign: "center",
+            }}
+          >
+            Hadir
+          </Text>
+          <Text
+            style={{
+              width: "11%",
+              fontSize: 8.5,
+              fontWeight: "bold",
+              color: "#FFFFFF",
+              textAlign: "center",
+            }}
+          >
+            Skor Akhir
+          </Text>
+          <Text style={{ width: "16%", fontSize: 8.5, fontWeight: "bold", color: "#FFFFFF" }}>
+            Predikat
+          </Text>
+          <Text style={{ width: "16%", fontSize: 8.5, fontWeight: "bold", color: "#FFFFFF" }}>
+            Materi Terakhir
+          </Text>
+        </View>
+
         {students.map((s, index) => (
-          <View style={{ ...styles.row, paddingHorizontal: 4, backgroundColor: index % 2 ? "#FAF8F5" : "#FFFFFF" }} key={s.studentCode} wrap={false}>
-            <Text style={{ width: "18%" }}>
+          <View
+            key={s.studentCode}
+            style={{
+              flexDirection: "row",
+              paddingVertical: 6,
+              paddingHorizontal: 6,
+              backgroundColor: index % 2 === 1 ? "#FAF8F5" : "#FFFFFF",
+              borderLeft: "1px solid #CBD5E1",
+              borderRight: "1px solid #CBD5E1",
+              borderBottom: "1px solid #CBD5E1",
+            }}
+            wrap={false}
+          >
+            <Text style={{ width: "18%", fontSize: 8.5, fontWeight: "bold" }}>
               {s.name} ({s.gender})
             </Text>
-            <Text style={{ width: "15%" }}>
-              {s.programName} ({s.meetingsPerWeek}x/mg)
+            <Text style={{ width: "16%", fontSize: 8.5 }}>
+              {s.programName} ({s.learningMode})
             </Text>
-            <Text style={{ width: "14%" }}>{s.teacherName || "-"}</Text>
-            <Text style={{ width: "10%" }}>
+            <Text style={{ width: "13%", fontSize: 8.5 }}>{val(s.teacherName)}</Text>
+            <Text style={{ width: "10%", fontSize: 8.5, textAlign: "center" }}>
               {s.totalHadir}/{s.totalSesi}
             </Text>
-            <Text style={{ width: "11%", fontFamily: "Courier-Bold", color: "#064E3B" }}>
+            <Text
+              style={{
+                width: "11%",
+                fontSize: 8.5,
+                textAlign: "center",
+                fontFamily: "Courier-Bold",
+                color: "#064E3B",
+              }}
+            >
               {s.skorAkhir}/100
             </Text>
-            <Text style={{ width: "16%" }}>{s.predikatLabel}</Text>
-            <Text style={{ width: "16%" }}>{s.materiTerakhir}</Text>
+            <Text style={{ width: "16%", fontSize: 8.5 }}>{s.predikatLabel}</Text>
+            <Text style={{ width: "16%", fontSize: 8.5 }}>{val(s.materiTerakhir)}</Text>
           </View>
         ))}
-        <Text style={styles.footer} fixed render={({pageNumber,totalPages})=>`${orgName || "Ngaji Connect"}  |  ${students.length} santri  |  Halaman ${pageNumber} / ${totalPages}`}/>
+
+        <Text
+          style={styles.footer}
+          fixed
+          render={({ pageNumber, totalPages }) =>
+            `${brand}  •  Rekap Penilaian (${students.length} santri)  •  Halaman ${pageNumber} dari ${totalPages}`
+          }
+        />
       </Page>
     </Document>
   );

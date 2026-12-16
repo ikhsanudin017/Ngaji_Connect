@@ -20,19 +20,26 @@ export default async function RegistrationPage({
   return (
     <PortalShell settings={portalData.settings} actor={actor}>
       <section className="py-8 sm:py-12 islamic-pattern min-h-[75vh]">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-slate-900 dark:text-white">
-              Daftar &amp; Buat Akun Santri Otomatis
-            </h1>
-            <Link
-              href="/"
-              className="px-4 py-2 rounded-xl bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-stone-200 dark:border-slate-700 text-xs font-bold hover:opacity-90"
-            >
-              ← Kembali ke Beranda
-            </Link>
-          </div>
-          <SantriAutoRegisterCard portalData={portalData} initialProgramId={initialProgramId} />
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
+        <div className="text-center mb-6 sm:mb-7">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:border-stone-300 transition mb-3.5"
+          >
+            <span>← Kembali ke Beranda</span>
+          </Link>
+          <span className="block text-[11px] font-bold uppercase tracking-widest theme-primary-text mb-1">
+            Pendaftaran Online • Akun Otomatis
+          </span>
+          <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-slate-900 dark:text-white tracking-tight leading-tight">
+            Daftar &amp; Buat Akun Santri
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 max-w-md mx-auto leading-relaxed">
+            Pilih program, metode belajar, dan jadwal pilihan. Rincian akun langsung dikirim ke WhatsApp Anda.
+          </p>
+        </div>
+
+        <SantriAutoRegisterCard portalData={portalData} initialProgramId={initialProgramId} />
         </div>
       </section>
     </PortalShell>

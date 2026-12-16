@@ -1,12 +1,32 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { motion } from "motion/react";
+import {
+  CalendarClock,
+  CircleDollarSign,
+  ClipboardCheck,
+  Copy,
+  ExternalLink,
+  FileSpreadsheet,
+  FileText,
+  MessageCircle,
+  Plus,
+  Search,
+  Sparkles,
+  Trash2,
+  UserCog,
+  Users,
+} from "lucide-react";
 import { toast } from "sonner";
 import { jakartaDate, money } from "@/lib/domain";
 import { api } from "@/lib/client";
 import { BANK_PRESETS, formatWeekdaysLabel, WEEKDAY_OPTIONS } from "@/lib/portal";
+import { PasswordInput } from "../ui/password-input";
 import { copyTextWithToast, type PortalDashboardPayload } from "./portal-helpers";
 import { PortalModal } from "./portal-modal";
+
+type PengajarTab = "santri" | "evaluasi" | "honor" | "akun";
 
 export function PengajarPortal({
   data,
@@ -18,6 +38,9 @@ export function PengajarPortal({
   const teacher = data.pengajar!;
   const isUstadz = teacher.gender === "Putra";
   const isPaid = teacher.salary.status === "SUDAH_DIGAJI";
+
+  const [activeTab, setActiveTab] = useState<PengajarTab>("santri");
+  const [studentSearch, setStudentSearch] = useState("");
 
   const [bankName, setBankName] = useState(teacher.bankName);
   const [bankAccountNumber, setBankAccountNumber] = useState(teacher.bankAccountNumber);
@@ -52,10 +75,28 @@ export function PengajarPortal({
   const [evalNotes, setEvalNotes] = useState("");
   const [savingEval, setSavingEval] = useState(false);
 
+  // Account settings state
+  const [accEmail, setAccEmail] = useState("");
+  const [accWa, setAccWa] = useState("");
+  const [accOldPw, setAccOldPw] = useState("");
+  const [accNewPw, setAccNewPw] = useState("");
+  const [accConfirmPw, setAccConfirmPw] = useState("");
+  const [savingAcc, setSavingAcc] = useState(false);
+
   const selectedEvalStudent = useMemo(
     () => teacher.students.find((s) => s.id === evalStudentId) ?? teacher.students[0],
     [teacher.students, evalStudentId],
   );
+
+  const filteredStudents = useMemo(() => {
+    const q = studentSearch.trim().toLowerCase();
+    if (!q) return teacher.students;
+    return teacher.students.filter((s) =>
+      `${s.name} ${s.programName} ${s.learningMode} ${s.schedulePreference || ""}`
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [teacher.students, studentSearch]);
 
   const filteredEvaluations = useMemo(
     () =>
@@ -69,6 +110,47 @@ export function PengajarPortal({
     () => new Map(teacher.students.map((s) => [s.id, s])),
     [teacher.students],
   );
+
+  const navigation: {
+    id: PengajarTab;
+    label: string;
+    shortLabel: string;
+    icon: typeof Users;
+    badge?: number | string;
+  }[] = [
+    {
+      id: "santri",
+      label: "Santri Binaan",
+      shortLabel: "Santri",
+      icon: Users,
+      badge: teacher.students.length > 0 ? teacher.students.length : undefined,
+    },
+    {
+      id: "evaluasi",
+      label: "Evaluasi & Rapor",
+      shortLabel: "Evaluasi",
+      icon: ClipboardCheck,
+    },
+    {
+      id: "honor",
+      label: "Honor & Rekening",
+      shortLabel: "Honor",
+      icon: CircleDollarSign,
+    },
+    {
+      id: "akun",
+      label: "Akun & Email",
+      shortLabel: "Akun",
+      icon: UserCog,
+    },
+  ];
+
+  function switchTab(tab: PengajarTab) {
+    setActiveTab(tab);
+    document
+      .getElementById("pengajar-workspace-panel")
+      ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
 
   async function handleSaveBank(e: React.FormEvent) {
     e.preventDefault();
@@ -206,7 +288,11 @@ export function PengajarPortal({
   }
 
   async function handleDeleteEval(id: string) {
-    if (!window.confirm("Hapus catatan pertemuan ini? Nilai akhir rapor akan dihitung ulang otomatis.")) {
+    if (
+      !window.confirm(
+        "Hapus catatan pertemuan ini? Nilai akhir rapor akan dihitung ulang otomatis.",
+      )
+    ) {
       return;
     }
     try {
@@ -218,426 +304,908 @@ export function PengajarPortal({
     }
   }
 
+  async function handleAccountSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const cleanEmail = accEmail.trim();
+    const cleanWa = accWa.trim();
+    const cleanNewPw = accNewPw.trim();
+
+    if (!cleanEmail && !cleanWa && !cleanNewPw) {
+      toast.error("Isi minimal satu perubahan: Email Pribadi, No. WhatsApp, atau Password baru.");
+      return;
+    }
+    if (cleanNewPw && cleanNewPw !== accConfirmPw.trim()) {
+      toast.error("Konfirmasi password baru tidak cocok.");
+      return;
+    }
+    if ((cleanEmail || cleanNewPw) && !accOldPw.trim()) {
+      toast.error("Masukkan password saat ini untuk verifikasi perubahan.");
+      return;
+    }
+
+    setSavingAcc(true);
+    try {
+      const res = (await api("/api/portal/action", "POST", {
+        action: "update-own-account",
+        currentPassword: accOldPw,
+        email: cleanEmail || undefined,
+        whatsapp: cleanWa || undefined,
+        newPassword: cleanNewPw || undefined,
+      })) as { ok: boolean; passwordChanged?: boolean; email?: string | null };
+
+      setAccEmail("");
+      setAccWa("");
+      setAccOldPw("");
+      setAccNewPw("");
+      setAccConfirmPw("");
+
+      if (res.passwordChanged) {
+        toast.success("Password berhasil diperbarui. Silakan masuk kembali.");
+        await api("/api/auth/logout", "POST", {}).catch(() => undefined);
+        window.location.assign("/login-pengajar");
+      } else {
+        toast.success(
+          res.email
+            ? `Email login diperbarui menjadi ${res.email}!`
+            : "Data akun berhasil diperbarui!",
+        );
+        await onRefresh();
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal memperbarui data akun.");
+    } finally {
+      setSavingAcc(false);
+    }
+  }
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="theme-primary-bg text-white rounded-3xl p-5 sm:p-8 mb-6 shadow-soft-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
+    <div className="pengajar-portal max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-24 lg:py-8">
+      {/* Compact Operational Header */}
+      <header className="theme-primary-bg text-white rounded-2xl sm:rounded-3xl p-5 sm:p-7 mb-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="min-w-0">
           <div className="inline-flex flex-wrap items-center gap-2 bg-white/15 px-3 py-1 rounded-full text-xs font-semibold text-amber-200 mb-2">
             <span>{isUstadz ? "Ustadz • Pembina Putra" : "Ustadzah • Pembina Putri"}</span>
           </div>
-          <h1 className="font-heading font-extrabold text-2xl sm:text-3xl">
+          <h1 className="font-heading font-extrabold text-xl sm:text-3xl tracking-tight">
             Ahlan wa Sahlan, {teacher.name}
           </h1>
           <p className="text-xs sm:text-sm text-white/90 mt-1">
             Evaluasi pertemuan otomatis terhitung ke rapor santri &amp; siap diunduh PDF/Excel.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2.5 shrink-0">
+
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full lg:w-auto shrink-0">
+          <button
+            type="button"
+            onClick={() => openEvalModal()}
+            className="col-span-2 sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-heading font-bold text-xs transition"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span>Catat Evaluasi</span>
+          </button>
           {teacher.students.length > 0 && (
             <>
               <a
                 href="/api/portal/export-rapor?format=pdf"
                 download
-                className="w-full sm:w-auto text-center px-4 py-3.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white border border-white/25 font-heading font-bold text-xs sm:text-sm transition"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 font-heading font-bold text-xs transition"
               >
-                Rekap Rapor PDF
+                <FileText className="w-4 h-4" aria-hidden="true" />
+                <span>Rekap PDF</span>
               </a>
               <a
                 href="/api/portal/export-rapor?format=xlsx"
                 download
-                className="w-full sm:w-auto text-center px-4 py-3.5 rounded-2xl bg-emerald-100 hover:bg-white text-emerald-950 font-heading font-bold text-xs sm:text-sm transition"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2.5 rounded-xl bg-emerald-100 hover:bg-white text-emerald-950 font-heading font-bold text-xs transition"
               >
-                Rekap Rapor Excel
+                <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
+                <span>Rekap Excel</span>
               </a>
             </>
           )}
-          <button
-            type="button"
-            onClick={() => openEvalModal()}
-            className="w-full sm:w-auto px-5 py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-heading font-bold text-xs sm:text-sm shadow-gold-glow transition"
+        </div>
+      </header>
+
+      {/* 4-Metric Ledger Strip */}
+      <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-stone-200 dark:border-slate-800">
+          <dt className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            Santri Binaan
+          </dt>
+          <dd className="font-heading font-extrabold text-xl sm:text-2xl text-slate-900 dark:text-white tabular-nums mt-1">
+            {teacher.students.length}
+          </dd>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+            Santri {teacher.gender}
+          </p>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-stone-200 dark:border-slate-800">
+          <dt className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            Total Pertemuan
+          </dt>
+          <dd className="font-heading font-extrabold text-xl sm:text-2xl theme-primary-text tabular-nums mt-1">
+            {teacher.evaluations.length}
+          </dd>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+            Sesi terevaluasi
+          </p>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-stone-200 dark:border-slate-800">
+          <dt className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            Honor {data.currentPeriodLabel}
+          </dt>
+          <dd className="font-heading font-extrabold text-lg sm:text-xl theme-primary-text tabular-nums mt-1 truncate">
+            {money(teacher.salary.totalSalary)}
+          </dd>
+          <p
+            className={`text-[11px] font-bold mt-0.5 ${
+              isPaid ? "text-emerald-700 dark:text-emerald-300" : "text-rose-600 dark:text-rose-400"
+            }`}
           >
-            + Catat Evaluasi Pertemuan
-          </button>
+            {isPaid ? "✓ Sudah Digaji" : "Belum Digaji"}
+          </p>
         </div>
-      </div>
 
-      {/* Bank Account & Monthly Payroll */}
-      <div className="grid lg:grid-cols-12 gap-5 sm:gap-6 mb-7">
-        <div className="lg:col-span-7 bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-stone-200 dark:border-slate-800 shadow-2xs">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <div>
-              <span className="text-[11px] font-bold uppercase theme-primary-text">
-                Rekening Gaji
-              </span>
-              <h2 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
-                Data Rekening Aktif
-              </h2>
-            </div>
-            <span
-              className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                teacher.bankAccountNumber
-                  ? "theme-soft-badge border"
-                  : "bg-rose-100 text-rose-800"
-              }`}
-            >
-              {teacher.bankAccountNumber ? "Aktif Terdaftar" : "Perlu Diisi"}
-            </span>
-          </div>
+        <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-stone-200 dark:border-slate-800">
+          <dt className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            Tarif / Santri
+          </dt>
+          <dd className="font-heading font-extrabold text-lg sm:text-xl text-slate-900 dark:text-white tabular-nums mt-1 truncate">
+            {money(teacher.salary.ratePerStudent)}
+          </dd>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+            Honor per bulan
+          </p>
+        </div>
+      </dl>
 
-          <form onSubmit={handleSaveBank} className="grid sm:grid-cols-3 gap-3 text-xs">
-            <div>
-              <label htmlFor="pgj-bank-input" className="block font-bold mb-1">
-                Nama Bank *
-              </label>
-              <input
-                id="pgj-bank-input"
-                type="text"
-                list="pgj-portal-bank-presets"
-                required
-                value={bankName}
-                onChange={(e) => setBankName(e.target.value)}
-                placeholder="BSI / BCA / Mandiri / BRI..."
-                className="w-full px-3 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 font-semibold"
-              />
-              <datalist id="pgj-portal-bank-presets">
-                {BANK_PRESETS.map((b) => (
-                  <option key={b.bankCode} value={b.bankName} />
-                ))}
-              </datalist>
-            </div>
-            <div>
-              <label htmlFor="pgj-rek-input" className="block font-bold mb-1">
-                Nomor Rekening Aktif *
-              </label>
-              <input
-                id="pgj-rek-input"
-                type="text"
-                required
-                value={bankAccountNumber}
-                onChange={(e) => setBankAccountNumber(e.target.value)}
-                placeholder="Masukkan no. rekening"
-                className="w-full px-3 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 font-mono font-bold"
-              />
-            </div>
-            <div>
-              <label htmlFor="pgj-an-input" className="block font-bold mb-1">
-                Atas Nama *
-              </label>
-              <input
-                id="pgj-an-input"
-                type="text"
-                required
-                value={bankAccountHolder}
-                onChange={(e) => setBankAccountHolder(e.target.value)}
-                placeholder="Nama pemilik rekening"
-                className="w-full px-3 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 font-semibold"
-              />
-            </div>
-            <div className="sm:col-span-3 flex justify-end pt-1">
+      {/* Workspace Grid: Desktop Sticky Sidebar + Main Panel */}
+      <div className="lg:grid lg:grid-cols-[210px_minmax(0,1fr)] lg:gap-6 items-start">
+        {/* Desktop Left Sidebar Rail */}
+        <nav
+          className="hidden lg:grid gap-1.5 sticky top-24 bg-white dark:bg-slate-900 p-2.5 rounded-2xl border border-stone-200 dark:border-slate-800"
+          aria-label="Navigasi Portal Pengajar"
+        >
+          {navigation.map(({ id, label, icon: Icon, badge }) => {
+            const active = activeTab === id;
+            return (
               <button
-                type="submit"
-                disabled={savingBank}
-                className="w-full sm:w-auto px-4 py-2.5 rounded-xl theme-primary-bg hover:opacity-95 text-white font-bold"
-              >
-                {savingBank ? "Menyimpan…" : "Simpan Rekening Aktif"}
-              </button>
-            </div>
-          </form>
-        </div>
-
-        <div className="lg:col-span-5 bg-white dark:bg-slate-900 rounded-3xl p-6 border border-stone-200 dark:border-slate-800 shadow-2xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-[11px] font-bold uppercase theme-accent-text">
-                Gaji / Honor {data.currentPeriodLabel}
-              </span>
-              <span
-                className={`px-3 py-1 rounded-full text-[11px] font-extrabold ${
-                  isPaid
-                    ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"
-                    : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200"
+                key={id}
+                type="button"
+                aria-current={active ? "page" : undefined}
+                onClick={() => switchTab(id)}
+                className={`relative flex items-center justify-between gap-2 px-3.5 py-3 rounded-xl text-xs font-bold transition text-left ${
+                  active
+                    ? "theme-soft-badge border"
+                    : "text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800"
                 }`}
               >
-                {isPaid ? "✓ Sudah Digaji" : "Belum Digaji"}
-              </span>
-            </div>
-            <p className="font-heading font-extrabold text-2xl theme-primary-text">
-              {money(teacher.salary.totalSalary)}
-            </p>
-            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
-              Perhitungan: <strong>{teacher.salary.binaanCount} santri</strong> ×{" "}
-              <strong>{money(teacher.salary.ratePerStudent)}</strong>/santri
-              {teacher.salary.bonusAmount ? ` + Bonus ${money(teacher.salary.bonusAmount)}` : ""}
-            </p>
-            {isPaid && teacher.salary.paidDate && (
-              <p className="text-xs theme-primary-text font-semibold mt-1">
-                Tanggal Transfer Gaji: {teacher.salary.paidDate}
-              </p>
-            )}
-          </div>
-
-          <div className="mt-4 pt-3 border-t border-stone-200 dark:border-slate-800 flex items-center justify-between gap-2">
-            {teacher.salary.proofDataUrl ? (
-              <button
-                type="button"
-                onClick={() => setProofModalOpen(true)}
-                className="w-full py-2.5 px-4 rounded-xl theme-primary-bg text-white text-xs font-bold transition"
-              >
-                Lihat Bukti Transfer Gaji dari Admin ↗
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{label}</span>
+                </span>
+                {badge !== undefined && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold theme-primary-bg text-white tabular-nums">
+                    {badge}
+                  </span>
+                )}
               </button>
-            ) : (
-              <span className="text-xs text-slate-400 italic">
-                Bukti transfer gaji dari Admin akan tampil di sini setelah ditransfer.
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
+            );
+          })}
+        </nav>
 
-      {/* Gender WA Groups */}
-      <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-stone-200 dark:border-slate-800 mb-7 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-2xs">
-        <div>
-          <span className="text-xs font-bold uppercase theme-primary-text">
-            Grup WhatsApp ({isUstadz ? "Putra / Ustadz" : "Putri / Ustadzah"})
-          </span>
-        </div>
-        <div className="flex flex-wrap gap-2.5">
-          <a
-            href={teacher.waGroupPengajar}
-            target="_blank"
-            rel="noreferrer"
-            className="px-4 py-2.5 rounded-xl theme-primary-bg hover:opacity-95 text-white text-xs font-bold transition"
-          >
-            {isUstadz ? "Grup WA Pengajar Putra" : "Grup WA Pengajar Putri"} ↗
-          </a>
-          <a
-            href={teacher.waGroupSantri}
-            target="_blank"
-            rel="noreferrer"
-            className={`px-4 py-2.5 rounded-xl ${
-              isUstadz ? "bg-sky-700 hover:bg-sky-800" : "bg-pink-700 hover:bg-pink-800"
-            } text-white text-xs font-bold transition`}
-          >
-            {isUstadz ? "Grup WA Santri Putra" : "Grup WA Santri Putri"} ↗
-          </a>
-        </div>
-      </div>
-
-      {/* Santri Binaan Cards */}
-      <h2 className="font-heading font-bold text-xl text-slate-900 dark:text-white mb-4">
-        Santri Binaan &amp; Nilai Akhir Otomatis ({teacher.students.length})
-      </h2>
-      {teacher.students.length === 0 ? (
-        <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 border border-stone-200 dark:border-slate-800 text-center mb-8">
-          <p className="font-heading font-bold text-base text-slate-800 dark:text-white">
-            Belum ada santri {teacher.gender} yang ditempatkan ke akun Anda
-          </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Admin akan menempatkan santri {teacher.gender} pada dashboard Admin.
-          </p>
-        </div>
-      ) : (
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5 mb-8">
-          {teacher.students.map((s) => (
-            <div
-              key={s.id}
-              className="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-stone-200 dark:border-slate-800 shadow-2xs flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold theme-soft-badge border">
-                    {s.programName}
+        {/* Main Workspace Panel */}
+        <div id="pengajar-workspace-panel" className="min-w-0 space-y-6 scroll-mt-24">
+          {activeTab === "santri" && (
+            <>
+              {/* WhatsApp Groups Bar */}
+              <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-stone-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider theme-primary-text block">
+                    Grup Koordinasi WhatsApp
                   </span>
-                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
-                    {s.learningMode} • {s.meetingsPerWeek ?? 2}x/mg
-                  </span>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Akses cepat grup pembina dan grup santri {teacher.gender}.
+                  </p>
                 </div>
-                <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
-                  {s.name}
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  {s.schedulePreference || "Jadwal fleksibel"}
-                </p>
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href={teacher.waGroupPengajar}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl theme-primary-bg hover:opacity-95 text-white text-xs font-bold transition"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{isUstadz ? "Grup Pengajar Putra" : "Grup Pengajar Putri"}</span>
+                  </a>
+                  <a
+                    href={teacher.waGroupSantri}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl ${
+                      isUstadz ? "bg-sky-700 hover:bg-sky-800" : "bg-pink-700 hover:bg-pink-800"
+                    } text-white text-xs font-bold transition`}
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{isUstadz ? "Grup Santri Putra" : "Grup Santri Putri"}</span>
+                  </a>
+                </div>
+              </div>
 
-                <div className="mt-3 p-3.5 rounded-2xl bg-sandWarm dark:bg-slate-800/70 border border-stone-200 dark:border-slate-700 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-600 dark:text-slate-300 font-semibold">
-                      Nilai Akhir Otomatis:
-                    </span>
-                    <span className="font-heading font-extrabold text-base theme-primary-text">
-                      {s.autoEval.hasSessions ? `${s.autoEval.skorAkhir}/100` : "Belum ada sesi"}
-                    </span>
+              {/* Santri Binaan Section */}
+              <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-stone-200 dark:border-slate-800 overflow-hidden">
+                <div className="p-5 sm:p-6 border-b border-stone-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
+                      Santri Binaan &amp; Nilai Akhir Otomatis ({teacher.students.length})
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Atur jadwal disepakati, pemetaan awal, dan input nilai setiap pertemuan.
+                    </p>
                   </div>
-                  {s.autoEval.hasSessions && (
-                    <span className="text-[11px] font-bold theme-accent-text block mt-0.5">
-                      {s.autoEval.predikat.label} ({s.autoEval.totalSesi} pertemuan)
-                    </span>
+                  {teacher.students.length > 0 && (
+                    <div className="relative w-full sm:w-64">
+                      <Search
+                        className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="search"
+                        value={studentSearch}
+                        onChange={(e) => setStudentSearch(e.target.value)}
+                        placeholder="Cari santri binaan..."
+                        className="w-full pl-9 pr-3 py-2 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
+                      />
+                    </div>
                   )}
                 </div>
 
-                {s.learningMode === "Online" && s.learningLink && (
-                  <div className="mt-3 p-3 rounded-xl bg-teal-50/80 dark:bg-slate-800 border border-teal-200 dark:border-slate-700 text-xs">
-                    <span className="font-bold text-teal-950 dark:text-teal-200 block mb-1">
-                      Link Kelas ({s.onlinePlatform || "Online"}):
-                    </span>
-                    <div className="flex items-center justify-between gap-2">
-                      <a
-                        href={s.learningLink}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-blue-600 dark:text-blue-400 font-semibold underline truncate"
-                      >
-                        {s.learningLink}
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => copyTextWithToast(s.learningLink, "Link kelas disalin!")}
-                        className="px-2 py-1 rounded bg-white dark:bg-slate-900 border border-teal-300 dark:border-slate-600 text-[11px] font-bold shrink-0"
-                      >
-                        Salin
-                      </button>
-                    </div>
+                {teacher.students.length === 0 ? (
+                  <div className="p-8 text-center">
+                    <p className="font-heading font-bold text-base text-slate-800 dark:text-white">
+                      Belum ada santri {teacher.gender} yang ditempatkan ke akun Anda
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      Admin akan menempatkan santri {teacher.gender} pada dashboard Admin.
+                    </p>
                   </div>
+                ) : filteredStudents.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-slate-500">
+                    Tidak ada santri binaan yang cocok dengan pencarian &ldquo;{studentSearch}&rdquo;.
+                  </div>
+                ) : (
+                  <>
+                    {/* Mobile Cards (< md) */}
+                    <div className="p-4 space-y-4 md:hidden bg-sandWarm/50 dark:bg-slate-950/40">
+                      {filteredStudents.map((s) => (
+                        <div
+                          key={s.id}
+                          className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-stone-200 dark:border-slate-800 space-y-3"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold theme-soft-badge border">
+                              {s.programName}
+                            </span>
+                            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                              {s.learningMode} • {s.meetingsPerWeek ?? 2}x/mg
+                            </span>
+                          </div>
+
+                          <div>
+                            <h3 className="font-heading font-extrabold text-base text-slate-900 dark:text-white">
+                              {s.name}
+                            </h3>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                              {s.schedulePreference || "Jadwal fleksibel"}
+                            </p>
+                          </div>
+
+                          <div className="p-3 rounded-xl bg-sandWarm dark:bg-slate-800/70 border border-stone-200 dark:border-slate-700 text-xs flex items-center justify-between">
+                            <div>
+                              <span className="text-slate-500 dark:text-slate-400 block">
+                                Nilai Akhir Otomatis
+                              </span>
+                              {s.autoEval.hasSessions && (
+                                <span className="font-bold theme-accent-text">
+                                  {s.autoEval.predikat.label} ({s.autoEval.totalSesi} sesi)
+                                </span>
+                              )}
+                            </div>
+                            <span className="font-heading font-extrabold text-base theme-primary-text tabular-nums">
+                              {s.autoEval.hasSessions
+                                ? `${s.autoEval.skorAkhir}/100`
+                                : "Belum ada"}
+                            </span>
+                          </div>
+
+                          {s.learningMode === "Online" && s.learningLink && (
+                            <div className="p-3 rounded-xl bg-teal-50/80 dark:bg-slate-800 border border-teal-200 dark:border-slate-700 text-xs">
+                              <span className="font-bold text-teal-950 dark:text-teal-200 block mb-1">
+                                Link Kelas ({s.onlinePlatform || "Online"}):
+                              </span>
+                              <div className="flex items-center justify-between gap-2">
+                                <a
+                                  href={s.learningLink}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-blue-600 dark:text-blue-400 font-semibold underline truncate"
+                                >
+                                  {s.learningLink}
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    copyTextWithToast(s.learningLink, "Link kelas disalin!")
+                                  }
+                                  className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-teal-300 dark:border-slate-600 text-[11px] font-bold shrink-0"
+                                >
+                                  Salin
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="pt-2 border-t border-stone-200 dark:border-slate-800 grid grid-cols-3 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openEvalModal(s.id)}
+                              className="min-h-[40px] px-2.5 py-2 rounded-xl theme-primary-bg text-white text-xs font-bold"
+                            >
+                              + Evaluasi
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openScheduleModal(s.id)}
+                              className="min-h-[40px] px-2.5 py-2 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-900 dark:text-sky-200 border border-sky-200 dark:border-sky-800 text-xs font-bold"
+                            >
+                              Jadwal
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openPemetaan(s.id)}
+                              className="min-h-[40px] px-2.5 py-2 rounded-xl bg-goldSoft dark:bg-amber-950/70 text-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-800 text-xs font-bold"
+                            >
+                              Pemetaan
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2 text-xs">
+                            <a
+                              href={`/api/portal/export-rapor?format=pdf&studentId=${encodeURIComponent(s.id)}`}
+                              download
+                              className="inline-flex items-center justify-center gap-1 min-h-[38px] rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold"
+                            >
+                              <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Rapor PDF</span>
+                            </a>
+                            <a
+                              href={`/api/portal/export-rapor?format=xlsx&studentId=${encodeURIComponent(s.id)}`}
+                              download
+                              className="inline-flex items-center justify-center gap-1 min-h-[38px] rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 font-bold"
+                            >
+                              <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Rapor Excel</span>
+                            </a>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Desktop Ledger Table (md+) */}
+                    <div className="hidden md:block overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                        <thead>
+                          <tr className="bg-sandWarm dark:bg-slate-800/70 text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 border-b border-stone-200 dark:border-slate-800">
+                            <th className="py-3.5 px-4">Santri &amp; Program</th>
+                            <th className="py-3.5 px-4">Jadwal &amp; Ruang Kelas</th>
+                            <th className="py-3.5 px-4">Nilai Akhir</th>
+                            <th className="py-3.5 px-4">Rapor</th>
+                            <th className="py-3.5 px-4 text-right">Aksi Pembina</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-stone-200 dark:divide-slate-800">
+                          {filteredStudents.map((s) => (
+                            <tr
+                              key={s.id}
+                              className="hover:bg-stone-50/70 dark:hover:bg-slate-800/40"
+                            >
+                              <td className="py-4 px-4">
+                                <span className="font-bold text-slate-900 dark:text-white block">
+                                  {s.name}
+                                </span>
+                                <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold theme-soft-badge border">
+                                  {s.programName}
+                                </span>
+                              </td>
+                              <td className="py-4 px-4">
+                                <span className="font-semibold text-slate-800 dark:text-slate-200 block">
+                                  {s.learningMode} • {s.meetingsPerWeek ?? 2}x/minggu
+                                </span>
+                                <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                                  {s.schedulePreference || "Jadwal fleksibel"}
+                                </span>
+                                {s.learningMode === "Online" && s.learningLink && (
+                                  <div className="flex items-center gap-2 mt-1.5">
+                                    <a
+                                      href={s.learningLink}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                                    >
+                                      <span>Buka Kelas</span>
+                                      <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                                    </a>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        copyTextWithToast(s.learningLink, "Link kelas disalin!")
+                                      }
+                                      className="text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                                    >
+                                      Salin
+                                    </button>
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-4 px-4">
+                                <span className="font-heading font-extrabold text-base theme-primary-text tabular-nums block">
+                                  {s.autoEval.hasSessions
+                                    ? `${s.autoEval.skorAkhir}/100`
+                                    : "Belum ada"}
+                                </span>
+                                <span className="text-xs text-slate-500 dark:text-slate-400">
+                                  {s.autoEval.hasSessions
+                                    ? `${s.autoEval.predikat.label} (${s.autoEval.totalSesi} sesi)`
+                                    : "Menunggu evaluasi"}
+                                </span>
+                              </td>
+                              <td className="py-4 px-4 whitespace-nowrap">
+                                <div className="flex items-center gap-1.5">
+                                  <a
+                                    href={`/api/portal/export-rapor?format=pdf&studentId=${encodeURIComponent(s.id)}`}
+                                    download
+                                    className="px-2.5 py-1.5 rounded-lg bg-stone-100 dark:bg-slate-800 hover:bg-stone-200 text-slate-700 dark:text-slate-200 text-xs font-bold"
+                                  >
+                                    PDF
+                                  </a>
+                                  <a
+                                    href={`/api/portal/export-rapor?format=xlsx&studentId=${encodeURIComponent(s.id)}`}
+                                    download
+                                    className="px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-200 text-xs font-bold"
+                                  >
+                                    Excel
+                                  </a>
+                                </div>
+                              </td>
+                              <td className="py-4 px-4 text-right whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => openEvalModal(s.id)}
+                                    className="px-3 py-2 rounded-xl theme-primary-bg text-white text-xs font-bold"
+                                  >
+                                    + Evaluasi
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => openScheduleModal(s.id)}
+                                    className="px-2.5 py-2 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-900 dark:text-sky-200 border border-sky-200 dark:border-sky-800 text-xs font-bold"
+                                  >
+                                    Jadwal
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => openPemetaan(s.id)}
+                                    className="px-2.5 py-2 rounded-xl bg-goldSoft dark:bg-amber-950/70 text-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-800 text-xs font-bold"
+                                  >
+                                    Pemetaan
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
               </div>
+            </>
+          )}
 
-              <div className="mt-4 pt-3 border-t border-stone-200 dark:border-slate-800 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => openEvalModal(s.id)}
-                    className="px-3 py-2 rounded-xl theme-primary-bg text-white text-xs font-bold"
-                  >
-                    + Evaluasi
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openScheduleModal(s.id)}
-                    className="px-2.5 py-2 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-900 dark:text-sky-200 border border-sky-200 dark:border-sky-800 text-xs font-bold"
-                  >
-                    Jadwal
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openPemetaan(s.id)}
-                    className="px-2.5 py-2 rounded-xl bg-goldSoft dark:bg-amber-950/70 text-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-800 text-xs font-bold"
-                  >
-                    Pemetaan
-                  </button>
+          {activeTab === "evaluasi" && (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-stone-200 dark:border-slate-800 overflow-hidden">
+              <div className="p-5 sm:p-6 border-b border-stone-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
+                    Riwayat Evaluasi Pertemuan Santri Binaan
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Setiap sesi otomatis memperbarui nilai akhir rapor santri.
+                  </p>
                 </div>
-                <div className="flex items-center gap-2 text-[11px]">
-                  <a
-                    href={`/api/portal/export-rapor?format=pdf&studentId=${encodeURIComponent(s.id)}`}
-                    download
-                    className="flex-1 text-center py-1.5 rounded-lg bg-stone-100 dark:bg-slate-800 hover:bg-stone-200 text-slate-700 dark:text-slate-200 font-bold transition"
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto shrink-0">
+                  <select
+                    aria-label="Filter santri binaan"
+                    value={studentFilter}
+                    onChange={(e) => setStudentFilter(e.target.value)}
+                    className="w-full sm:w-56 min-h-[42px] px-3.5 py-2 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-xs font-bold"
                   >
-                    Rapor PDF
-                  </a>
-                  <a
-                    href={`/api/portal/export-rapor?format=xlsx&studentId=${encodeURIComponent(s.id)}`}
-                    download
-                    className="flex-1 text-center py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-200 font-bold transition"
+                    <option value="all">
+                      Semua Santri Binaan ({teacher.evaluations.length})
+                    </option>
+                    {teacher.students.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => openEvalModal()}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl theme-primary-bg hover:opacity-95 text-white text-xs font-bold whitespace-nowrap transition"
                   >
-                    Rapor Excel
-                  </a>
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Input Pertemuan</span>
+                  </button>
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
-      )}
 
-      {/* Session Evaluations History */}
-      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-stone-200 dark:border-slate-800 shadow-2xs overflow-hidden">
-        <div className="p-5 sm:p-6 border-b border-stone-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
-              Riwayat Evaluasi Pertemuan Santri Binaan
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Setiap sesi otomatis mengupdate nilai akhir rapor santri.
-            </p>
-          </div>
-          <select
-            aria-label="Filter santri binaan"
-            value={studentFilter}
-            onChange={(e) => setStudentFilter(e.target.value)}
-            className="px-3.5 py-2 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-xs font-bold"
-          >
-            <option value="all">Semua Santri Binaan ({teacher.evaluations.length})</option>
-            {teacher.students.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="divide-y divide-stone-200 dark:divide-slate-800">
-          {filteredEvaluations.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500">
-              Belum ada catatan pertemuan untuk filter ini.
-            </div>
-          ) : (
-            filteredEvaluations.map((r) => {
-              const s = studentMap.get(r.studentId);
-              const inds = r.indicatorScores;
-              const labels = s?.indicators ?? [
-                "Indikator 1",
-                "Indikator 2",
-                "Indikator 3",
-              ];
-              return (
-                <div
-                  key={r.id}
-                  className="p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4"
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2 mb-1">
-                      <span className="font-heading font-bold text-sm text-slate-900 dark:text-white">
-                        {s?.name || "Santri"}
-                      </span>
-                      {s?.programName && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold theme-soft-badge border">
-                          {s.programName}
-                        </span>
-                      )}
-                      <span className="text-xs text-slate-500 dark:text-slate-400">
-                        • {r.sessionDate} • {r.attendance}
-                      </span>
-                    </div>
-                    <p className="text-sm font-semibold theme-primary-text">{r.material}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      {labels[0]}: <strong>{inds[0]}</strong> • {labels[1]}:{" "}
-                      <strong>{inds[1]}</strong> • {labels[2]}: <strong>{inds[2]}</strong>
-                    </p>
-                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
-                      &ldquo;{r.notes}&rdquo;
-                    </p>
+              <div className="divide-y divide-stone-200 dark:divide-slate-800">
+                {filteredEvaluations.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-slate-500">
+                    Belum ada catatan pertemuan untuk filter ini.
                   </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <div className="text-right">
-                      <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                        Rata Sesi
-                      </span>
-                      <span className="font-heading font-extrabold text-xl theme-accent-text">
-                        {r.averageScore}/100
-                      </span>
-                    </div>
+                ) : (
+                  filteredEvaluations.map((r) => {
+                    const s = studentMap.get(r.studentId);
+                    const inds = r.indicatorScores;
+                    const labels = s?.indicators ?? [
+                      "Indikator 1",
+                      "Indikator 2",
+                      "Indikator 3",
+                    ];
+                    return (
+                      <div
+                        key={r.id}
+                        className="p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 mb-1">
+                            <span className="font-heading font-bold text-sm text-slate-900 dark:text-white">
+                              {s?.name || "Santri"}
+                            </span>
+                            {s?.programName && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold theme-soft-badge border">
+                                {s.programName}
+                              </span>
+                            )}
+                            <span className="text-xs text-slate-500 dark:text-slate-400">
+                              • {r.sessionDate} • {r.attendance}
+                            </span>
+                          </div>
+                          <p className="text-sm font-semibold theme-primary-text">{r.material}</p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                            {labels[0]}: <strong>{inds[0]}</strong> • {labels[1]}:{" "}
+                            <strong>{inds[1]}</strong> • {labels[2]}: <strong>{inds[2]}</strong>
+                          </p>
+                          <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                            &ldquo;{r.notes}&rdquo;
+                          </p>
+                        </div>
+                        <div className="flex items-center justify-between md:justify-end gap-3 shrink-0 pt-2 md:pt-0 border-t md:border-0 border-stone-100 dark:border-slate-800">
+                          <div className="md:text-right">
+                            <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                              Rata Sesi
+                            </span>
+                            <span className="font-heading font-extrabold text-lg sm:text-xl theme-accent-text tabular-nums">
+                              {r.averageScore}/100
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteEval(r.id)}
+                            className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-600 text-rose-700 dark:text-rose-200 hover:text-white text-xs font-bold transition"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Hapus</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === "honor" && (
+            <div className="grid lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+              {/* Monthly Salary Status */}
+              <div className="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl p-5 sm:p-6 border border-stone-200 dark:border-slate-800 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="text-[11px] font-bold uppercase theme-accent-text">
+                      Gaji / Honor {data.currentPeriodLabel}
+                    </span>
+                    <span
+                      className={`px-3 py-1 rounded-full text-[11px] font-extrabold ${
+                        isPaid
+                          ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"
+                          : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200"
+                      }`}
+                    >
+                      {isPaid ? "✓ Sudah Digaji" : "Belum Digaji"}
+                    </span>
+                  </div>
+                  <p className="font-heading font-extrabold text-2xl sm:text-3xl theme-primary-text tabular-nums">
+                    {money(teacher.salary.totalSalary)}
+                  </p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
+                    Perhitungan: <strong>{teacher.salary.binaanCount} santri</strong> ×{" "}
+                    <strong>{money(teacher.salary.ratePerStudent)}</strong>/santri
+                    {teacher.salary.bonusAmount
+                      ? ` + Bonus ${money(teacher.salary.bonusAmount)}`
+                      : ""}
+                  </p>
+                  {isPaid && teacher.salary.paidDate && (
+                    <p className="text-xs theme-primary-text font-semibold mt-1.5">
+                      Tanggal Transfer Gaji: {teacher.salary.paidDate}
+                    </p>
+                  )}
+                </div>
+
+                <div className="mt-5 pt-4 border-t border-stone-200 dark:border-slate-800">
+                  {teacher.salary.proofDataUrl ? (
                     <button
                       type="button"
-                      onClick={() => handleDeleteEval(r.id)}
-                      className="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-600 text-rose-700 dark:text-rose-200 hover:text-white text-xs font-bold transition"
+                      onClick={() => setProofModalOpen(true)}
+                      className="w-full min-h-[42px] py-2.5 px-4 rounded-xl theme-primary-bg text-white text-xs font-bold transition"
                     >
-                      Hapus
+                      Lihat Bukti Transfer Gaji dari Admin ↗
+                    </button>
+                  ) : (
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                      Bukti transfer gaji dari Admin akan tampil di sini setelah ditransfer.
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Teacher Bank Account Form */}
+              <div className="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl p-5 sm:p-6 border border-stone-200 dark:border-slate-800">
+                <div className="flex items-center justify-between gap-2 mb-4">
+                  <div>
+                    <span className="text-[11px] font-bold uppercase theme-primary-text">
+                      Rekening Penerima Honor
+                    </span>
+                    <h2 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
+                      Data Rekening Aktif Pengajar
+                    </h2>
+                  </div>
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                      teacher.bankAccountNumber
+                        ? "theme-soft-badge border"
+                        : "bg-rose-100 text-rose-800"
+                    }`}
+                  >
+                    {teacher.bankAccountNumber ? "Aktif Terdaftar" : "Perlu Diisi"}
+                  </span>
+                </div>
+
+                <form onSubmit={handleSaveBank} className="grid sm:grid-cols-2 gap-3.5 text-xs">
+                  <div>
+                    <label htmlFor="pgj-bank-input" className="block font-bold mb-1">
+                      Nama Bank *
+                    </label>
+                    <input
+                      id="pgj-bank-input"
+                      type="text"
+                      list="pgj-portal-bank-presets"
+                      required
+                      value={bankName}
+                      onChange={(e) => setBankName(e.target.value)}
+                      placeholder="BSI / BCA / Mandiri / BRI..."
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 font-semibold text-sm"
+                    />
+                    <datalist id="pgj-portal-bank-presets">
+                      {BANK_PRESETS.map((b) => (
+                        <option key={b.bankCode} value={b.bankName} />
+                      ))}
+                    </datalist>
+                  </div>
+                  <div>
+                    <label htmlFor="pgj-rek-input" className="block font-bold mb-1">
+                      Nomor Rekening Aktif *
+                    </label>
+                    <input
+                      id="pgj-rek-input"
+                      type="text"
+                      required
+                      value={bankAccountNumber}
+                      onChange={(e) => setBankAccountNumber(e.target.value)}
+                      placeholder="Masukkan no. rekening"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 font-mono font-bold text-sm"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label htmlFor="pgj-an-input" className="block font-bold mb-1">
+                      Atas Nama Pemilik Rekening *
+                    </label>
+                    <input
+                      id="pgj-an-input"
+                      type="text"
+                      required
+                      value={bankAccountHolder}
+                      onChange={(e) => setBankAccountHolder(e.target.value)}
+                      placeholder="Nama pemilik rekening"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 font-semibold text-sm"
+                    />
+                  </div>
+                  <div className="sm:col-span-2 flex justify-end pt-1">
+                    <button
+                      type="submit"
+                      disabled={savingBank}
+                      className="w-full sm:w-auto min-h-[42px] px-5 py-2.5 rounded-xl theme-primary-bg hover:opacity-95 text-white font-bold text-xs"
+                    >
+                      {savingBank ? "Menyimpan…" : "Simpan Rekening Aktif"}
                     </button>
                   </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "akun" && (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl p-5 sm:p-7 border border-stone-200 dark:border-slate-800 max-w-2xl">
+              <div className="pb-4 mb-5 border-b border-stone-200 dark:border-slate-800">
+                <span className="text-[11px] font-bold uppercase tracking-wider theme-primary-text">
+                  Identitas &amp; Keamanan Akun
+                </span>
+                <h2 className="font-heading font-bold text-lg sm:text-xl text-slate-900 dark:text-white mt-0.5">
+                  Pengaturan Email Pribadi, WhatsApp &amp; Password
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  Perbarui email login ke email pribadi Anda, nomor WhatsApp aktif, atau password akun.
+                </p>
+              </div>
+
+              <form onSubmit={handleAccountSubmit} className="space-y-4 text-sm">
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="p-acc-email" className="block text-xs font-bold mb-1">
+                      Email Pribadi Baru (Opsional)
+                    </label>
+                    <input
+                      id="p-acc-email"
+                      type="email"
+                      autoComplete="email"
+                      value={accEmail}
+                      onChange={(e) => setAccEmail(e.target.value)}
+                      placeholder="ustadz@gmail.com"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="p-acc-wa" className="block text-xs font-bold mb-1">
+                      No. WhatsApp Baru (Opsional)
+                    </label>
+                    <input
+                      id="p-acc-wa"
+                      type="tel"
+                      value={accWa}
+                      onChange={(e) => setAccWa(e.target.value)}
+                      placeholder="0852-xxxx-xxxx"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
+                    />
+                  </div>
                 </div>
-              );
-            })
+
+                <div>
+                  <label htmlFor="p-acc-oldpw" className="block text-xs font-bold mb-1">
+                    Password Saat Ini (Wajib jika ubah email atau password)
+                  </label>
+                  <PasswordInput
+                    id="p-acc-oldpw"
+                    autoComplete="current-password"
+                    value={accOldPw}
+                    onChange={(e) => setAccOldPw(e.target.value)}
+                    placeholder="Masukkan password saat ini"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
+                  />
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="p-acc-newpw" className="block text-xs font-bold mb-1">
+                      Password Baru (Opsional, min. 5 karakter)
+                    </label>
+                    <PasswordInput
+                      id="p-acc-newpw"
+                      minLength={5}
+                      maxLength={72}
+                      autoComplete="new-password"
+                      value={accNewPw}
+                      onChange={(e) => setAccNewPw(e.target.value)}
+                      placeholder="Kosongkan jika tidak ganti"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="p-acc-confirmpw" className="block text-xs font-bold mb-1">
+                      Ulangi Password Baru
+                    </label>
+                    <PasswordInput
+                      id="p-acc-confirmpw"
+                      minLength={5}
+                      maxLength={72}
+                      autoComplete="new-password"
+                      value={accConfirmPw}
+                      onChange={(e) => setAccConfirmPw(e.target.value)}
+                      placeholder="Ulangi password baru"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-2">
+                  <button
+                    type="submit"
+                    disabled={savingAcc}
+                    className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl theme-primary-bg hover:opacity-95 text-white text-xs font-bold transition"
+                  >
+                    {savingAcc ? "Menyimpan…" : "Simpan Perubahan Akun"}
+                  </button>
+                </div>
+              </form>
+            </div>
           )}
         </div>
       </div>
+
+      {/* Android-Native Bottom Navigation Bar (4 Direct Tabs, Zero Pop-up) */}
+      <nav
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-stone-200 dark:border-slate-800 px-2 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom,0px))] flex items-center justify-around gap-1"
+        aria-label="Navigasi Portal Pengajar Mobile"
+      >
+        {navigation.map(({ id, shortLabel, icon: Icon, badge }) => {
+          const active = activeTab === id;
+          return (
+            <motion.button
+              key={id}
+              type="button"
+              whileTap={{ scale: 0.95 }}
+              aria-current={active ? "page" : undefined}
+              onClick={() => switchTab(id)}
+              className={`relative flex-1 flex flex-col items-center justify-center gap-1 min-h-[52px] rounded-xl text-[11px] font-bold transition-colors ${
+                active
+                  ? "theme-primary-text"
+                  : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              }`}
+            >
+              {active && (
+                <motion.span
+                  layoutId="pengajar-bottom-pill"
+                  transition={{ type: "spring", stiffness: 440, damping: 34 }}
+                  className="absolute inset-0 rounded-xl theme-soft-badge border -z-10"
+                />
+              )}
+              <span className="relative">
+                <Icon className="w-5 h-5" aria-hidden="true" />
+                {badge !== undefined && (
+                  <span className="absolute -top-1.5 -right-2.5 px-1.5 py-0.2 rounded-full text-[9px] font-extrabold theme-primary-bg text-white tabular-nums">
+                    {badge}
+                  </span>
+                )}
+              </span>
+              <span>{shortLabel}</span>
+            </motion.button>
+          );
+        })}
+      </nav>
 
       {/* Jadwal Disepakati Modal */}
       <PortalModal
@@ -649,7 +1217,8 @@ export function PengajarPortal({
       >
         <form onSubmit={handleSaveSchedule} className="space-y-4 text-sm">
           <p className="text-xs text-slate-600 dark:text-slate-300">
-            Atur hari dan jam belajar yang telah disepakati bersama santri. Sistem akan mengirim pengingat otomatis WhatsApp pada hari tersebut.
+            Atur hari dan jam belajar yang telah disepakati bersama santri. Sistem akan mengirim
+            pengingat otomatis WhatsApp pada hari tersebut.
           </p>
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
@@ -706,7 +1275,10 @@ export function PengajarPortal({
               })}
             </div>
             <p className="text-[11px] text-slate-500 mt-1.5">
-              Preview: <strong>{formatWeekdaysLabel(schedDays) || "-"}, {schedTime} WIB ({schedFreq}x/minggu)</strong>
+              Preview:{" "}
+              <strong>
+                {formatWeekdaysLabel(schedDays) || "-"}, {schedTime} WIB ({schedFreq}x/minggu)
+              </strong>
             </p>
           </div>
 
@@ -878,7 +1450,7 @@ export function PengajarPortal({
                     required
                     value={ind0}
                     onChange={(e) => setInd0(Number(e.target.value))}
-                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-stone-300 dark:border-slate-700 font-bold"
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-stone-300 dark:border-slate-700 font-bold tabular-nums"
                   />
                 </div>
                 <div>
@@ -893,7 +1465,7 @@ export function PengajarPortal({
                     required
                     value={ind1}
                     onChange={(e) => setInd1(Number(e.target.value))}
-                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-stone-300 dark:border-slate-700 font-bold"
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-stone-300 dark:border-slate-700 font-bold tabular-nums"
                   />
                 </div>
                 <div>
@@ -908,7 +1480,7 @@ export function PengajarPortal({
                     required
                     value={ind2}
                     onChange={(e) => setInd2(Number(e.target.value))}
-                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-stone-300 dark:border-slate-700 font-bold"
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-stone-300 dark:border-slate-700 font-bold tabular-nums"
                   />
                 </div>
               </div>
@@ -963,7 +1535,7 @@ export function PengajarPortal({
             </p>
             <p>
               <strong>Total Diterima:</strong>{" "}
-              <span className="font-bold theme-primary-text">
+              <span className="font-bold theme-primary-text tabular-nums">
                 {money(teacher.salary.totalSalary)}
               </span>{" "}
               ({teacher.salary.binaanCount} santri × {money(teacher.salary.ratePerStudent)})

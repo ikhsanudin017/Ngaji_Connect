@@ -2954,7 +2954,7 @@ html.dark .password-toggle:hover {
   font-weight: 600;
 }
 
-/* Section 2: Program belajar — clean 3-column structured cards on white */
+/* Section 2: Program belajar â€” clean 3-column structured cards on white */
 .program-section {
   display: block;
   border-top: 0;
@@ -3076,7 +3076,7 @@ html.dark .password-toggle:hover {
   transform: translateX(4px);
 }
 
-/* Section 3: Mulai dalam tiga langkah — Ice-blue surface with crisp white step cards */
+/* Section 3: Mulai dalam tiga langkah â€” Ice-blue surface with crisp white step cards */
 .learning-section {
   position: relative;
   overflow: hidden;
@@ -3766,4 +3766,338 @@ html.dark :is(.admin-filters input,.admin-filters select,.admin-form input:not([
   .no-print {
     display: none !important;
   }
+}
+
+/* Fix: cegah navigasi admin dobel di mobile */
+@media (max-width: 1023px) {
+  .admin-navigation {
+    display: none !important;
+  }
+}
+
+/* Fix: sembunyikan footer global di dalam Dashboard Admin */
+.portal-root:has(.admin-portal, .santri-portal, .pengajar-portal) .portal-footer {
+  display: none !important;
+}
+
+/* Fix: scrollable bottom dock & compact 1-row navbar di mobile */
+@media (max-width: 1023px) {
+  .admin-bottom-nav {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    justify-content: flex-start !important;
+    gap: 0.25rem !important;
+    padding: 0.35rem 0.5rem calc(0.35rem + env(safe-area-inset-bottom, 0px)) !important;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .admin-bottom-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .admin-bottom-nav > button {
+    flex: 1 0 74px !important;
+    min-width: 74px !important;
+    padding: 0.45rem 0.35rem !important;
+    font-size: 11px !important;
+    white-space: nowrap !important;
+    border-radius: 0.75rem !important;
+  }
+}
+
+@media (max-width: 639px) {
+  .portal-header-row {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 0.5rem !important;
+    min-height: 58px !important;
+    padding-top: 0.45rem !important;
+    padding-bottom: 0.45rem !important;
+  }
+  .portal-header-row > a {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+  .portal-header-actions {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 0.35rem !important;
+    width: auto !important;
+    flex-shrink: 0 !important;
+  }
+  .portal-header-actions > a,
+  .portal-header-actions > button {
+    min-height: 36px !important;
+    padding: 0.35rem 0.65rem !important;
+    font-size: 12px !important;
+    border-radius: 0.65rem !important;
+    width: auto !important;
+  }
+  .portal-header-actions > .portal-mode-button {
+    position: static !important;
+    inset: auto !important;
+    top: auto !important;
+    right: auto !important;
+    transform: none !important;
+    width: 36px !important;
+    height: 36px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+}
+
+/* Fix: compact low-profile footer di semua halaman publik */
+.portal-footer {
+  background: var(--nc-primary) !important;
+  color: #ecfdf5 !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+.portal-footer a,
+.portal-footer button {
+  min-height: unset !important;
+  min-width: unset !important;
+}
+
+
+/* =====================================================================
+   REFINED EYE-COMFORT DARK MODE SYSTEM (ALL PAGES & PORTALS)
+   ===================================================================== */
+html.dark {
+  color-scheme: dark;
+
+  /* Portal Theme Tokens — Calm Layered Midnight Slate (Zero Pitch-Black Glare) */
+  --nc-bg: #0B1120;
+  --nc-surface: #131C2E;
+  --nc-surface-alt: #19243B;
+  --nc-soft-badge: rgba(16, 185, 129, 0.14);
+  --nc-soft-text: #6EE7B7;
+  --nc-border: rgba(148, 163, 184, 0.16);
+  --nc-text: #F1F5F9;
+  --nc-muted: #94A3B8;
+  --nc-pattern-stroke: rgba(148, 163, 184, 0.06);
+
+  /* Global & Auth / Form Tokens */
+  --bg: #0B1120;
+  --surface: #131C2E;
+  --paper: #0B1120;
+  --nav-bg: #0F172A;
+  --ink: #F1F5F9;
+  --ink-deep: #F8FAFC;
+  --muted: #94A3B8;
+  --subtle: #64748B;
+  --line: rgba(148, 163, 184, 0.16);
+  --line-strong: rgba(148, 163, 184, 0.26);
+  --control-line: #2B3952;
+  --accent-soft: #172338;
+  --success: #6EE7B7;
+  --success-bg: rgba(6, 78, 59, 0.35);
+  --warning: #FCD34D;
+  --warning-bg: rgba(120, 53, 15, 0.35);
+  --danger: #FDA4AF;
+  --danger-bg: rgba(136, 19, 55, 0.35);
+  --shadow-soft-xl: 0 22px 44px -16px rgba(2, 6, 23, 0.65);
+}
+
+/* Base Canvas & Typography Comfort */
+html.dark body,
+html.dark .portal-root {
+  background-color: #0B1120 !important;
+  color: #F1F5F9 !important;
+}
+
+html.dark .portal-root p {
+  color: #CBD5E1;
+}
+
+/* Hero & Atmospheric Surfaces */
+html.dark .portal-root .hero-gradient {
+  background:
+    radial-gradient(circle at 82% 14%, rgba(245, 158, 11, 0.08), transparent 45%),
+    radial-gradient(circle at 14% 86%, rgba(16, 185, 129, 0.10), transparent 50%),
+    #0B1120 !important;
+}
+
+html.dark .islamic-pattern {
+  background-color: #0B1120 !important;
+  background-image: radial-gradient(circle at 1px 1px, rgba(148, 163, 184, 0.07) 1.25px, transparent 0) !important;
+}
+
+/* Sticky Header & Modals */
+html.dark .portal-root > header {
+  background-color: rgba(15, 23, 42, 0.88) !important;
+  border-bottom-color: rgba(148, 163, 184, 0.15) !important;
+}
+
+html.dark [role="dialog"],
+html.dark .dialog-content {
+  background-color: #131C2E !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
+  color: #F1F5F9 !important;
+  box-shadow: 0 25px 60px -15px rgba(2, 6, 23, 0.85) !important;
+}
+
+/* Harmonize Warm Light Surfaces & Soft Tinted Cards in Dark Mode */
+html.dark .bg-sandWarm,
+html.dark .bg-sandWarm\/50,
+html.dark .bg-sandWarm\/60,
+html.dark .bg-sandWarm\/65,
+html.dark .bg-sandWarm\/75,
+html.dark .bg-sandWarm\/95,
+html.dark .bg-sandCard\/55 {
+  background-color: #162033 !important;
+}
+
+html.dark .bg-goldSoft,
+html.dark .bg-goldSoft\/60,
+html.dark .bg-goldSoft\/75,
+html.dark .bg-goldSoft\/80 {
+  background-color: rgba(120, 53, 15, 0.28) !important;
+  border-color: rgba(245, 158, 11, 0.28) !important;
+}
+
+/* Normalize Borders & Dividers so No Bright White Lines Appear */
+html.dark .portal-root :is(.border-t, .border-b, .border, .divide-y > :not([hidden]) ~ :not([hidden])) {
+  border-color: rgba(148, 163, 184, 0.16) !important;
+}
+
+/* Form Inputs, Selects & Focus States */
+html.dark .portal-root input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html.dark .portal-root select,
+html.dark .portal-root textarea,
+html.dark [role="dialog"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html.dark [role="dialog"] select,
+html.dark [role="dialog"] textarea,
+html.dark :is(.admin-filters input, .admin-filters select, .admin-form input:not([type="checkbox"]), .admin-form textarea) {
+  background-color: #19243B !important;
+  border-color: #2D3C56 !important;
+  color: #F1F5F9 !important;
+}
+
+html.dark .portal-root input:focus,
+html.dark .portal-root select:focus,
+html.dark .portal-root textarea:focus,
+html.dark [role="dialog"] input:focus,
+html.dark [role="dialog"] select:focus,
+html.dark [role="dialog"] textarea:focus {
+  border-color: var(--nc-accent-bright) !important;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.16) !important;
+  outline: none !important;
+}
+
+html.dark .portal-root input::placeholder,
+html.dark .portal-root textarea::placeholder {
+  color: #64748B !important;
+}
+
+/* Admin Workspace, Cards, Buttons & Tables */
+html.dark .admin-section,
+html.dark .admin-filters {
+  background-color: #131C2E !important;
+  border-color: rgba(148, 163, 184, 0.16) !important;
+}
+
+html.dark .admin-command-actions button:not(.theme-primary-bg),
+html.dark .admin-button:not(.theme-primary-bg) {
+  background-color: #19243B !important;
+  border-color: #2D3C56 !important;
+  color: #E2E8F0 !important;
+}
+
+html.dark .admin-command-actions button:not(.theme-primary-bg):hover,
+html.dark .admin-button:not(.theme-primary-bg):hover {
+  background-color: #22304D !important;
+  border-color: #3E5275 !important;
+  color: #FFFFFF !important;
+}
+
+html.dark .admin-metrics {
+  border-color: rgba(148, 163, 184, 0.16) !important;
+}
+
+html.dark .admin-metrics > div {
+  border-color: rgba(148, 163, 184, 0.16) !important;
+}
+
+html.dark .admin-metrics dt,
+html.dark .admin-metrics p,
+html.dark .admin-summary dt {
+  color: #94A3B8 !important;
+}
+
+html.dark .admin-navigation button {
+  color: #94A3B8 !important;
+}
+
+html.dark .admin-navigation button:hover {
+  background-color: rgba(30, 41, 59, 0.75) !important;
+  color: #F1F5F9 !important;
+}
+
+html.dark .admin-navigation button[aria-current="page"] {
+  background-color: rgba(16, 185, 129, 0.16) !important;
+  color: #6EE7B7 !important;
+}
+
+html.dark .admin-nav-indicator {
+  background-color: #34D399 !important;
+}
+
+html.dark .admin-ledger thead {
+  background-color: #19243B !important;
+  color: #CBD5E1 !important;
+}
+
+html.dark .admin-ledger tbody tr:hover {
+  background-color: rgba(30, 41, 59, 0.55) !important;
+}
+
+html.dark .admin-bottom-nav {
+  background-color: rgba(15, 23, 42, 0.94) !important;
+  backdrop-filter: blur(12px);
+  border-top-color: rgba(148, 163, 184, 0.16) !important;
+}
+
+html.dark .admin-bottom-nav > button {
+  color: #94A3B8 !important;
+}
+
+html.dark .admin-bottom-nav > button[aria-current="page"] {
+  background-color: rgba(16, 185, 129, 0.16) !important;
+  color: #6EE7B7 !important;
+}
+
+@media (max-width: 767px) {
+  html.dark .admin-responsive-table tbody {
+    background-color: #0B1120 !important;
+  }
+  html.dark .admin-responsive-table tbody tr {
+    background-color: #131C2E !important;
+    border-color: rgba(148, 163, 184, 0.18) !important;
+  }
+  html.dark .admin-responsive-table td::before {
+    color: #94A3B8 !important;
+  }
+}
+
+/* Custom Sleek Dark Scrollbar */
+html.dark ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+html.dark ::-webkit-scrollbar-track {
+  background: #0B1120;
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background: #26334D;
+  border-radius: 999px;
+}
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #384B70;
 }
