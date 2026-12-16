@@ -54,12 +54,12 @@ export function buildAccountShareMessage({
   mustChangePassword?: boolean;
 }) {
   const lines = [
-    "*Assalamu’alaikum Warahmatullahi Wabarakatuh* 🌙",
+    "*Assalamu’alaikum Warahmatullahi Wabarakatuh* ✨",
     "",
     `Ahlan wa sahlan, *${name}*.`,
     `Alhamdulillah, akun *${roleLabel} NgajiConnect* Anda telah aktif dan siap digunakan untuk mengakses jadwal mengaji, catatan perkembangan, dan layanan lembaga.`,
     "",
-    "🔐 *Detail Akses Masuk Portal*",
+    "✨ *Detail Akses Masuk Portal*",
     `• Link Masuk : ${loginUrl}`,
     `• Username   : *${username}*`,
   ];
@@ -68,22 +68,22 @@ export function buildAccountShareMessage({
     lines.push("");
     if (mustChangePassword) {
       lines.push(
-        "📌 *Catatan:* Demi keamanan, Anda akan diminta mengganti password saat pertama kali masuk.",
+        "❖ *Catatan:* Demi keamanan, Anda akan diminta mengganti password saat pertama kali masuk.",
       );
     } else {
       lines.push(
-        "📌 *Catatan:* Anda dapat langsung masuk ke dashboard menggunakan username dan password di atas. Jika ingin mengganti password kapan saja, silakan buka menu *Profil Saya*.",
+        "❖ *Catatan:* Anda dapat langsung masuk ke dashboard menggunakan username dan password di atas. Jika ingin mengganti password kapan saja, silakan buka menu *Profil Saya*.",
       );
     }
   } else {
     lines.push("");
     lines.push(
-      "📌 *Catatan:* Silakan masuk menggunakan password Anda yang aktif. Jika lupa password, silakan hubungi pengelola lembaga untuk bantuan pengaturan ulang.",
+      "❖ *Catatan:* Silakan masuk menggunakan password Anda yang aktif. Jika lupa password, silakan hubungi pengelola lembaga untuk bantuan pengaturan ulang.",
     );
   }
   lines.push("");
   lines.push(
-    "_Semoga Allah Subhanahu wa Ta’ala senantiasa memudahkan langkah kita dalam mempelajari dan mencintai Al-Qur’an._ 🤲",
+    "_Semoga Allah Subhanahu wa Ta’ala senantiasa memudahkan langkah kita dalam mempelajari dan mencintai Al-Qur’an._ ✨",
   );
   lines.push("");
   lines.push("*Wassalamu’alaikum Warahmatullahi Wabarakatuh*");

@@ -4101,3 +4101,42 @@ html.dark ::-webkit-scrollbar-thumb {
 html.dark ::-webkit-scrollbar-thumb:hover {
   background: #384B70;
 }
+
+
+/* =====================================================================
+   UNIFIED DESKTOP WORKSPACE POLISH (MIN-WIDTH: 1024PX ONLY)
+   ===================================================================== */
+@media (min-width: 1024px) {
+  /* Selaraskan lebar sidebar & ritme header Admin dengan Santri dan Pengajar */
+  .admin-command {
+    padding-bottom: 20px;
+    margin-bottom: 24px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+  }
+  .admin-metrics {
+    padding-block: 20px;
+    margin-bottom: 28px;
+  }
+  .admin-workspace {
+    grid-template-columns: 216px minmax(0, 1fr) !important;
+    gap: 28px !important;
+  }
+  .admin-navigation button {
+    white-space: nowrap;
+    padding: 11px 14px;
+    border-radius: 12px;
+  }
+  .admin-students th:last-child,
+  .admin-students td:last-child {
+    padding-right: 20px;
+  }
+}
+
+/* Fix: sejajarkan vertikal seluruh tombol & link aksi di tabel Admin */
+.admin-portal td :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  gap: 0.25rem;
+}

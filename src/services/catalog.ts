@@ -607,7 +607,6 @@ export async function removeRelation(actor: Actor, key: string, id: string) {
   });
 }
 
-
 // One transaction: a new login, its profile and explicitly selected relationships.
 export async function registerProfile(actor: Actor, key: string, input: unknown) {
   if (actor.role !== "SUPER_ADMIN") fail(403, "Akses admin diperlukan");
@@ -673,7 +672,6 @@ export async function registerProfile(actor: Actor, key: string, input: unknown)
     return { id: profile.id, user_id: user.id };
   });
 }
-
 
 // Removal deliberately preserves historical records and their foreign keys.
 export async function removeRecord(actor: Actor, key: string, id: string) {

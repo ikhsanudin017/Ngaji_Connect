@@ -607,8 +607,8 @@ export function AdminPortal({
                             </span>
                           )}
                         </td>
-                        <td className="py-4 px-4 text-right space-x-1 whitespace-nowrap">
-                          <button type="button" className="text-xs font-semibold px-3 py-2 theme-primary-text" onClick={()=>setFeeStudent(s)}>Iuran khusus</button>
+                        <td className="py-4 px-4 text-right whitespace-nowrap"><div className="inline-flex items-center justify-end gap-1.5">
+                          <button type="button" className="px-2.5 py-1.5 rounded-lg border border-stone-200 dark:border-slate-700 bg-stone-50 dark:bg-slate-800/70 hover:bg-stone-100 dark:hover:bg-slate-800 text-xs font-semibold theme-primary-text transition" onClick={()=>setFeeStudent(s)}>Iuran khusus</button>
                           <button
                             type="button"
                             onClick={() => openEditSantri(s)}
@@ -622,8 +622,7 @@ export function AdminPortal({
                             className="px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-600 text-rose-700 dark:text-rose-200 hover:text-white text-xs font-bold transition"
                           >
                             Hapus
-                          </button>
-                        </td>
+                          </button></div></td>
                       </tr>
                     );
                   })
@@ -760,7 +759,7 @@ export function AdminPortal({
                               <span className="text-xs text-slate-400">Belum diunggah</span>
                             )}
                           </td>
-                          <td className="py-4 px-4 text-right space-x-1 whitespace-nowrap">
+                          <td className="py-4 px-4 text-right whitespace-nowrap"><div className="inline-flex items-center justify-end gap-1.5">
                             {item.statusLabel !== "Lunas" ? (
                               <>
                                 <a
@@ -837,7 +836,7 @@ export function AdminPortal({
                                 Hapus
                               </button>
                             )}
-                          </td>
+                          </div></td>
                         </tr>
                       );
                     })
@@ -1282,7 +1281,7 @@ export function AdminPortal({
                   onClick={onToggleDark}
                   className="px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-stone-300 dark:border-slate-700 text-xs font-bold flex items-center gap-2 self-start"
                 >
-                  <span>🌙 / ☀️ Ganti Mode Terang / Gelap</span>
+                  <span>✨ / ☀️ Ganti Mode Terang / Gelap</span>
                 </button>
               )}
             </div>

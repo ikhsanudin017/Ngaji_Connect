@@ -199,7 +199,6 @@ export async function markOverdue(db: Executor) {
   );
 }
 
-
 // A financial record can be corrected only before it has been processed.
 export async function editInvoice(actor: Actor, id: string, input: unknown) {
   requireFinance(actor);

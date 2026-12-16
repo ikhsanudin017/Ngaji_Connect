@@ -616,8 +616,8 @@ function formatBankListLines(bsi: PortalBankInfo, banks?: PortalBankInfo[]) {
   const list = banks && banks.length > 0 ? banks : [bsi];
   return list.flatMap((bank, idx) => [
     `${list.length > 1 ? `${idx + 1}. ` : ""}*${bank.bankName}* (Kode ${bank.bankCode})`,
-    `   • No. Rek : *${bank.accountNumber}*`,
-    `   • a.n.    : *${bank.accountHolder}*`,
+    `\n  No. Rek : *${bank.accountNumber}*`,
+    `\n  a.n. : *${bank.accountHolder}*`,
   ]);
 }
 
@@ -649,19 +649,19 @@ export function buildPersonalBsiReminderMessage({
       ? `${guardianName} (Wali ${studentName})`
       : studentName;
   return [
-    "*Assalamu’alaikum Warahmatullahi Wabarakatuh* 🌙",
-    `Yth. *${penerima}*`,
+    "*Assalamu’alaikum Warahmatullahi Wabarakatuh* ✨",
+    `Yth. *${(() => { const _s = String(penerima || "").trim(); const _open = " " + String.fromCharCode(40); const _close = String.fromCharCode(41); const _idx = _s.indexOf(_open); if (_idx > 0 && _s.endsWith(_close)) { const _a = _s.slice(0, _idx).trim(); const _b = _s.slice(_idx + 2, -1).trim(); if (_a.toLowerCase() === _b.toLowerCase()) return _a; } return _s; })()}*`,
     "",
-    `Pengingat iuran bulan *${periodLabel}* dari *${brandName}* untuk ngaji privat bulanan:`,
-    `• Nama Santri : *${studentName}*`,
-    `• Program     : ${programName} (${mode})`,
-    `• Nominal     : *${money(amount)}*`,
-    `• Status Saat Ini: ${statusLabel}`,
+    `pengingat iuran ngaji privat bulan *${periodLabel}* dari *${brandName}*:\n\n❖ *Rincian Tagihan*`,
+    `\n▸ Nama Santri : *${studentName}*`,
+    `\n▸ Program : ${programName} (${mode})`,
+    `\n▸ Nominal : *${money(amount)}*`,
+    `\n▸ Status : ${statusLabel}`,
     "",
-    "Silakan transfer ke salah satu rekening resmi lembaga:",
+    "\n\n❖ *Rekening Resmi Lembaga*\n",
     ...formatBankListLines(bsi, banks),
     "",
-    "Setelah transfer, mohon unggah foto Bukti TF di portal santri Anda. _Jazakumullahu khairan katsiran._ 🤲",
+    "\n\n✅ Setelah melakukan transfer, mohon unggah foto *Bukti Transfer* melalui Portal Santri agar segera diverifikasi Bendahara.",
     "*Wassalamu’alaikum Warahmatullahi Wabarakatuh*",
   ].join("\n");
 }
@@ -699,18 +699,18 @@ export function buildGroupBsiReminderMessage({
       : `Alhamdulillah, seluruh tagihan ${genderLabel === "Semua" ? "santri" : `santri ${genderLabel}`} bulan ini sudah lunas/terkonfirmasi.`;
 
   return [
-    "*Assalamu’alaikum Warahmatullahi Wabarakatuh* 🌙",
+    "*Assalamu’alaikum Warahmatullahi Wabarakatuh* ✨",
     `Bapak/Ibu Wali & Peserta *${labelKelompok} — ${brandName}*,`,
     "",
     `Memasuki periode *${periodLabel}*, kami informasikan pengingat pembayaran iuran bulanan ngaji privat:`,
     "",
-    "🏦 Rekening Resmi Lembaga:",
+    "✨ Rekening Resmi Lembaga:",
     ...formatBankListLines(bsi, banks),
     "",
-    `📋 Daftar Tagihan Belum Lunas / Menunggu Verifikasi (${labelKelompok}):`,
+    `❖ Daftar Tagihan Belum Lunas / Menunggu Verifikasi (${labelKelompok}):`,
     listLines,
     "",
-    "Mohon unggah bukti transfer melalui portal masing-masing agar segera diverifikasi Bendahara. _Syukron wa jazakumullahu khairan._ 🤲",
+    "Mohon unggah bukti transfer melalui portal masing-masing agar segera diverifikasi Bendahara. _Syukron wa jazakumullahu khairan._ ✨",
     "*Wassalamu’alaikum Warahmatullahi Wabarakatuh*",
   ].join("\n");
 }
@@ -747,23 +747,23 @@ export function buildRegistrationSummaryWaMessage({
   adminWa?: string;
 }) {
   return [
-    "*Assalamu’alaikum Warahmatullahi Wabarakatuh* 🌙",
+    "*Assalamu’alaikum Warahmatullahi Wabarakatuh* ✨",
     `Ahlan wa Sahlan *${name}* di *${brandName}*!`,
     "",
     "Berikut rincian data pendaftaran dan akun Portal Santri Anda:",
-    `• Nama Santri   : *${name}* (${gender})`,
-    `• Program       : *${programName}* (${learningMode})`,
+    `\n▸ Nama Santri : *${name}* (${gender})`,
+    `\n▸ Program : *${programName}* (${learningMode})`,
     `• Frekuensi     : *${meetingsPerWeek}x / minggu*`,
     `• Jadwal        : ${schedulePreference}`,
     `• Domisili      : ${domicile}`,
     `• No. WhatsApp  : ${whatsapp}`,
     "",
-    "🔐 *Akses Login Portal Santri*",
+    "✨ *Akses Login Portal Santri*",
     `• Email Login : *${email}*`,
     `• Username    : *${username}*`,
     `• Password    : *${password}*`,
     "",
-    `💬 Silakan bergabung ke Grup WA Santri ${gender}:`,
+    `✨ Silakan bergabung ke Grup WA Santri ${gender}:`,
     waGroupUrl,
     "",
     `Info & bantuan pengelola: ${adminWa}`,
@@ -805,7 +805,7 @@ export function buildPengajarRegistrationSummaryWaMessage({
   adminWa?: string;
 }) {
   return [
-    "*Assalamu’alaikum Warahmatullahi Wabarakatuh* 🌙",
+    "*Assalamu’alaikum Warahmatullahi Wabarakatuh* ✨",
     `Ahlan wa Sahlan *${name}* (${gender === "Putra" ? "Ustadz" : "Ustadzah"}) di *${brandName}*!`,
     "",
     "Berikut rincian pendaftaran & akun Portal Pengajar Anda:",
@@ -814,13 +814,13 @@ export function buildPengajarRegistrationSummaryWaMessage({
     `• No. WhatsApp  : ${whatsapp}`,
     `• Rekening Gaji : ${bankName} — ${bankAccountNumber} (a.n. ${bankAccountHolder})`,
     "",
-    "🔐 *Akses Login Portal Pengajar*",
+    "✨ *Akses Login Portal Pengajar*",
     `• Email Login : *${email}*`,
     `• Username    : *${username}*`,
     `• Password    : *${password}*`,
     "",
-    `💬 Grup WA Pengajar ${gender}: ${waGroupPengajar}`,
-    `💬 Grup WA Santri ${gender}  : ${waGroupSantri}`,
+    `✨ Grup WA Pengajar ${gender}: ${waGroupPengajar}`,
+    `✨ Grup WA Santri ${gender}  : ${waGroupSantri}`,
     "",
     `Kontak pengelola resmi: ${adminWa}`,
     "*Wassalamu’alaikum Warahmatullahi Wabarakatuh*",
@@ -857,12 +857,12 @@ export function buildScheduleReminderWaMessage({
   const isOnline = learningMode === "Online";
   const partnerTitle = recipientRole === "SANTRI" ? "Pembimbing" : "Santri";
   return [
-    "*Assalamu’alaikum Warahmatullahi Wabarakatuh* 🌙",
-    `Yth. *${recipientName}*,`,
+    "*Assalamu’alaikum Warahmatullahi Wabarakatuh* ✨",
+    `Yth. *${(() => { const _s = String(recipientName || "").trim(); const _open = " " + String.fromCharCode(40); const _close = String.fromCharCode(41); const _idx = _s.indexOf(_open); if (_idx > 0 && _s.endsWith(_close)) { const _a = _s.slice(0, _idx).trim(); const _b = _s.slice(_idx + 2, -1).trim(); if (_a.toLowerCase() === _b.toLowerCase()) return _a; } return _s; })()}*,`,
     "",
     `Pengingat jadwal ngaji privat *${brandName}* yang telah disepakati:`,
     `• Hari / Waktu : *${dayLabel}, pukul ${timeLabel} WIB*`,
-    `• Program      : ${programName} (${meetingsPerWeek}x / minggu)`,
+    `\n▸ Program : ${programName} (${meetingsPerWeek}x / minggu)`,
     `• ${partnerTitle.padEnd(12, " ")} : *${partnerName}*`,
     `• Metode       : ${learningMode}`,
     isOnline && learningLink
@@ -870,7 +870,7 @@ export function buildScheduleReminderWaMessage({
       : `• Lokasi       : ${domicile || "Sesuai kesepakatan tatap muka"}`,
     "",
     `Mohon hadir tepat waktu. Bila berhalangan, silakan konfirmasi kepada ${partnerTitle.toLowerCase()} atau Pengelola (${adminWa}).`,
-    "_Barakallahu fiikum._ 🤲",
+    "_Barakallahu fiikum._ ✨",
     "*Wassalamu’alaikum Warahmatullahi Wabarakatuh*",
   ].join("\n");
 }

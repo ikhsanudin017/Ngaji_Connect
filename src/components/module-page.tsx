@@ -1225,7 +1225,7 @@ export function ModulePage({
               <a
                 target="_blank"
                 rel="noreferrer"
-                href={`https://wa.me/?text=${encodeURIComponent(`*Assalamu’alaikum Warahmatullahi Wabarakatuh* 🌙\n\nAlhamdulillah, Rapor Belajar *NgajiConnect* telah tersedia dan dapat diakses melalui portal:\n${typeof window !== "undefined" ? window.location.origin : ""}/dashboard/rapor\n\n_Semoga menjadi penyemangat dalam terus belajar dan mencintai Al-Qur’an._ 🤲`)}`}
+                href={`https://wa.me/?text=${encodeURIComponent(`*Assalamu’alaikum Warahmatullahi Wabarakatuh* ✨\n\nAlhamdulillah, Rapor Belajar *NgajiConnect* telah tersedia dan dapat diakses melalui portal:\n${typeof window !== "undefined" ? window.location.origin : ""}/dashboard/rapor\n\n_Semoga menjadi penyemangat dalam terus belajar dan mencintai Al-Qur’an._ ✨`)}`}
               >
                 Bagikan
               </a>

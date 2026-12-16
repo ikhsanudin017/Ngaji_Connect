@@ -207,7 +207,7 @@ export function SantriPortal({
             {santri.name}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Program: <strong>{santri.programName}</strong> ({santri.meetingsPerWeek ?? 2}x/minggu) • Pembimbing:{" "}
+            Program: <strong>{santri.programName}</strong> ({santri.meetingsPerWeek ?? 2}x/minggu)\n▸ Pembimbing:{" "}
             <strong>{santri.teacherName || "Menunggu Penempatan"}</strong>
           </p>
         </div>
@@ -391,146 +391,152 @@ export function SantriPortal({
   );
 
   const iuranCard = (
-    <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl p-5 sm:p-6 border border-stone-200 dark:border-slate-800 no-print">
-      <div className="flex items-center justify-between gap-2 mb-2">
-        <span className="text-xs font-bold uppercase tracking-wider theme-accent-text">
-          Iuran Bulanan
-        </span>
-        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold theme-soft-badge border">
-          {banks.length} Rekening Resmi
-        </span>
-      </div>
-      <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white mb-3">
-        Pilihan Rekening Transfer Lembaga
-      </h3>
-
-      <div className="space-y-2.5 mb-5">
-        {banks.map((bank, idx) => (
-          <div
-            key={bank.id || `${bank.bankCode}-${idx}`}
-            className="p-3.5 rounded-2xl bg-sandWarm dark:bg-slate-800/80 border border-stone-200 dark:border-slate-700 text-xs space-y-1"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-bold text-slate-900 dark:text-white">
-                {bank.bankName} (Kode {bank.bankCode})
-              </span>
-              {bank.isPrimary && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold theme-soft-badge border">
-                  Utama
-                </span>
-              )}
-            </div>
-            <div className="flex justify-between items-center gap-2 pt-0.5">
-              <span className="font-mono font-extrabold text-sm theme-primary-text tabular-nums">
-                {bank.accountNumber}
-              </span>
-              <button
-                type="button"
-                onClick={() =>
-                  copyTextWithToast(
-                    bank.accountNumber,
-                    `No. Rekening ${bank.bankName} (${bank.accountNumber}) disalin!`,
-                  )
-                }
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-700 text-[11px] font-bold theme-primary-text hover:opacity-90"
-              >
-                <Copy className="w-3 h-3" aria-hidden="true" />
-                <span>Salin</span>
-              </button>
-            </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-              a.n.{" "}
-              <strong className="text-slate-700 dark:text-slate-200">
-                {bank.accountHolder}
-              </strong>
-            </div>
+    <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl p-5 sm:p-6 lg:p-7 border border-stone-200 dark:border-slate-800 no-print">
+      <div className="lg:grid lg:grid-cols-12 lg:gap-7 lg:items-start">
+        <div className="lg:col-span-5">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="text-xs font-bold uppercase tracking-wider theme-accent-text">
+              Iuran Bulanan
+            </span>
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold theme-soft-badge border">
+              {banks.length} Rekening Resmi
+            </span>
           </div>
-        ))}
-      </div>
+          <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white mb-3">
+            Pilihan Rekening Transfer Lembaga
+          </h3>
 
-      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-3">
-        Daftar Tagihan Bulanan ({santri.invoices.length})
-      </h4>
-      <div className="space-y-3">
-        {santri.invoices.length === 0 ? (
-          <p className="text-xs text-slate-500 text-center py-4">
-            Belum ada tagihan bulanan tercatat.
-          </p>
-        ) : (
-          santri.invoices.map((bill) => {
-            let badgeClass =
-              "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200";
-            if (bill.statusLabel === "Lunas") {
-              badgeClass =
-                "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200";
-            } else if (bill.statusLabel === "Menunggu Verifikasi") {
-              badgeClass =
-                "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200";
-            }
-
-            return (
+          <div className="space-y-2.5 mb-5 lg:mb-0">
+            {banks.map((bank, idx) => (
               <div
-                key={bill.id}
-                className="p-4 rounded-2xl border border-stone-200 dark:border-slate-700 bg-stone-50/70 dark:bg-slate-800/60"
+                key={bank.id || `${bank.bankCode}-${idx}`}
+                className="p-3.5 rounded-2xl bg-sandWarm dark:bg-slate-800/80 border border-stone-200 dark:border-slate-700 text-xs space-y-1"
               >
-                <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <span className="font-heading font-bold text-sm text-slate-900 dark:text-white">
-                    {bill.periodLabel}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    {bank.bankName} (Kode {bank.bankCode})
                   </span>
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${badgeClass}`}
-                  >
-                    {bill.statusLabel}
-                  </span>
+                  {bank.isPrimary && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold theme-soft-badge border">
+                      Utama
+                    </span>
+                  )}
                 </div>
-                <p className="font-heading font-extrabold text-base theme-primary-text tabular-nums mb-1">
-                  {money(bill.amount)}
-                </p>
-                {bill.bankName && (
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-1.5">
-                    Tujuan: <strong>{bill.bankName}</strong>
-                  </p>
-                )}
-                {bill.adminNote && (
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300 mb-2">
-                    Catatan Bendahara: {bill.adminNote}
-                  </p>
-                )}
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {bill.statusLabel !== "Lunas" && (
-                    <button
-                      type="button"
-                      onClick={() => openUploadModal(bill)}
-                      className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl theme-primary-bg hover:opacity-95 text-white text-xs font-bold transition"
-                    >
-                      <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>
-                        {bill.proofFileName ? "Upload Ulang Bukti TF" : "Upload Bukti TF"}
-                      </span>
-                    </button>
-                  )}
-                  {bill.proofDataUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setPreviewInvoice(bill)}
-                      className="min-h-[40px] px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-stone-300 dark:border-slate-700 text-xs font-semibold"
-                    >
-                      Lihat Bukti TF
-                    </button>
-                  )}
+                <div className="flex justify-between items-center gap-2 pt-0.5">
+                  <span className="font-mono font-extrabold text-sm theme-primary-text tabular-nums">
+                    {bank.accountNumber}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyTextWithToast(
+                        bank.accountNumber,
+                        `No. Rekening ${bank.bankName} (${bank.accountNumber}) disalin!`,
+                      )
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-700 text-[11px] font-bold theme-primary-text hover:opacity-90"
+                  >
+                    <Copy className="w-3 h-3" aria-hidden="true" />
+                    <span>Salin</span>
+                  </button>
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  a.n.{" "}
+                  <strong className="text-slate-700 dark:text-slate-200">
+                    {bank.accountHolder}
+                  </strong>
                 </div>
               </div>
-            );
-          })
-        )}
+            ))}
+          </div>
+        </div>
+
+        <div className="lg:col-span-7 lg:border-l lg:border-stone-200 dark:lg:border-slate-800 lg:pl-7">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-3">
+            Daftar Tagihan Bulanan ({santri.invoices.length})
+          </h4>
+          <div className="space-y-3">
+            {santri.invoices.length === 0 ? (
+              <p className="text-xs text-slate-500 text-center py-6">
+                Belum ada tagihan bulanan tercatat.
+              </p>
+            ) : (
+              santri.invoices.map((bill) => {
+                let badgeClass =
+                  "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200";
+                if (bill.statusLabel === "Lunas") {
+                  badgeClass =
+                    "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200";
+                } else if (bill.statusLabel === "Menunggu Verifikasi") {
+                  badgeClass =
+                    "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200";
+                }
+
+                return (
+                  <div
+                    key={bill.id}
+                    className="p-4 rounded-2xl border border-stone-200 dark:border-slate-700 bg-stone-50/70 dark:bg-slate-800/60"
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <span className="font-heading font-bold text-sm text-slate-900 dark:text-white">
+                        {bill.periodLabel}
+                      </span>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${badgeClass}`}
+                      >
+                        {bill.statusLabel}
+                      </span>
+                    </div>
+                    <p className="font-heading font-extrabold text-base theme-primary-text tabular-nums mb-1">
+                      {money(bill.amount)}
+                    </p>
+                    {bill.bankName && (
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-1.5">
+                        Tujuan: <strong>{bill.bankName}</strong>
+                      </p>
+                    )}
+                    {bill.adminNote && (
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300 mb-2">
+                        Catatan Bendahara: {bill.adminNote}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {bill.statusLabel !== "Lunas" && (
+                        <button
+                          type="button"
+                          onClick={() => openUploadModal(bill)}
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl theme-primary-bg hover:opacity-95 text-white text-xs font-bold transition"
+                        >
+                          <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>
+                            {bill.proofFileName ? "Upload Ulang Bukti TF" : "Upload Bukti TF"}
+                          </span>
+                        </button>
+                      )}
+                      {bill.proofDataUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewInvoice(bill)}
+                          className="min-h-[40px] px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-stone-300 dark:border-slate-700 text-xs font-semibold"
+                        >
+                          Lihat Bukti TF
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
 
   return (
     <div className="santri-portal max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-24 lg:py-8">
-      {/* Compact Operational Header */}
-      <header className="theme-primary-bg text-white rounded-2xl sm:rounded-3xl p-5 sm:p-7 mb-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 no-print">
+      {/* Mobile Header (< lg) — Tidak Diubah */}
+      <header className="lg:hidden theme-primary-bg text-white rounded-2xl p-5 mb-5 flex flex-col gap-4 no-print">
         <div className="min-w-0">
           <div className="inline-flex flex-wrap items-center gap-2 bg-white/15 px-3 py-1 rounded-full text-xs font-semibold text-amber-200 mb-2">
             <span>
@@ -538,26 +544,25 @@ export function SantriPortal({
               {santri.meetingsPerWeek ?? 2}x/minggu)
             </span>
           </div>
-          <h1 className="font-heading font-extrabold text-xl sm:text-3xl tracking-tight">
+          <h1 className="font-heading font-extrabold text-xl tracking-tight">
             Ahlan wa Sahlan, {santri.name}
           </h1>
-          <p className="text-xs sm:text-sm text-white/90 mt-1">
+          <p className="text-xs text-white/90 mt-1">
             Pembimbing: <strong>{santri.teacherName || "Menunggu Penempatan"}</strong>
             {santri.schedulePreference ? (
               <>
-                {" "}
-                • Jadwal: <strong>{santri.schedulePreference}</strong>
+                {" "}\n▸ Jadwal: <strong>{santri.schedulePreference}</strong>
               </>
             ) : null}
           </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full lg:w-auto shrink-0">
+        <div className="grid grid-cols-2 gap-2 w-full shrink-0">
           <a
             href={santri.waGroupUrl}
             target="_blank"
             rel="noreferrer"
-            className={`col-span-2 sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2.5 rounded-xl ${
+            className={`col-span-2 inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2.5 rounded-xl ${
               isPutra ? "bg-sky-600 hover:bg-sky-500" : "bg-pink-600 hover:bg-pink-500"
             } text-white font-heading font-bold text-xs transition`}
           >
@@ -567,7 +572,7 @@ export function SantriPortal({
           <a
             href="/api/portal/export-rapor?format=pdf"
             download
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-heading font-bold text-xs transition"
+            className="w-full inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-heading font-bold text-xs transition"
           >
             <FileText className="w-4 h-4" aria-hidden="true" />
             <span>Rapor PDF</span>
@@ -575,7 +580,7 @@ export function SantriPortal({
           <a
             href="/api/portal/export-rapor?format=xlsx"
             download
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 font-heading font-bold text-xs transition"
+            className="w-full inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 font-heading font-bold text-xs transition"
           >
             <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
             <span>Rapor Excel</span>
@@ -583,13 +588,70 @@ export function SantriPortal({
         </div>
       </header>
 
-      {/* 4-Metric Ledger Strip */}
-      <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 no-print">
+      {/* Desktop Executive Command Header (lg+) */}
+      <header className="hidden lg:flex items-center justify-between gap-6 pb-5 mb-6 no-print">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold theme-primary-text">
+            Santri {santri.gender} • {santri.programName} • {santri.learningMode} (
+            {santri.meetingsPerWeek ?? 2}x/minggu)
+          </p>
+          <h1 className="font-heading font-extrabold text-2xl text-slate-900 dark:text-white tracking-tight mt-1">
+            Ahlan wa Sahlan, {santri.name}
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Pembimbing:{" "}
+            <strong className="text-slate-700 dark:text-slate-200">
+              {santri.teacherName || "Menunggu Penempatan"}
+            </strong>
+            {santri.schedulePreference ? (
+              <>
+                {" "}\n▸ Jadwal:{" "}
+                <strong className="text-slate-700 dark:text-slate-200">
+                  {santri.schedulePreference}
+                </strong>
+              </>
+            ) : null}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5 shrink-0">
+          <a
+            href={santri.waGroupUrl}
+            target="_blank"
+            rel="noreferrer"
+            className={`inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl ${
+              isPutra ? "bg-sky-600 hover:bg-sky-500" : "bg-pink-600 hover:bg-pink-500"
+            } text-white font-heading font-bold text-xs transition`}
+          >
+            <MessageCircle className="w-4 h-4" aria-hidden="true" />
+            <span>Grup WA {santri.gender}</span>
+          </a>
+          <a
+            href="/api/portal/export-rapor?format=pdf"
+            download
+            className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl bg-white dark:bg-slate-900 hover:bg-stone-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 border border-stone-300 dark:border-slate-700 font-heading font-bold text-xs transition"
+          >
+            <FileText className="w-4 h-4 theme-accent-text" aria-hidden="true" />
+            <span>Rapor PDF</span>
+          </a>
+          <a
+            href="/api/portal/export-rapor?format=xlsx"
+            download
+            className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl theme-primary-bg hover:opacity-95 text-white font-heading font-bold text-xs transition"
+          >
+            <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
+            <span>Rapor Excel</span>
+          </a>
+        </div>
+      </header>
+
+      {/* Mobile 2x2 Metric Cards (< lg) — Tidak Diubah */}
+      <dl className="lg:hidden grid grid-cols-2 gap-3 mb-6 no-print">
         <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-stone-200 dark:border-slate-800">
           <dt className="text-xs font-semibold text-slate-500 dark:text-slate-400">
             Nilai Akhir Rapor
           </dt>
-          <dd className="font-heading font-extrabold text-xl sm:text-2xl theme-primary-text tabular-nums mt-1">
+          <dd className="font-heading font-extrabold text-xl theme-primary-text tabular-nums mt-1">
             {autoEval.hasSessions ? `${autoEval.skorAkhir}/100` : "Belum ada"}
           </dd>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
@@ -601,7 +663,7 @@ export function SantriPortal({
           <dt className="text-xs font-semibold text-slate-500 dark:text-slate-400">
             Kehadiran Belajar
           </dt>
-          <dd className="font-heading font-extrabold text-xl sm:text-2xl text-slate-900 dark:text-white tabular-nums mt-1">
+          <dd className="font-heading font-extrabold text-xl text-slate-900 dark:text-white tabular-nums mt-1">
             {autoEval.totalHadir}/{autoEval.totalSesi}
           </dd>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
@@ -613,7 +675,7 @@ export function SantriPortal({
           <dt className="text-xs font-semibold text-slate-500 dark:text-slate-400">
             Status Iuran
           </dt>
-          <dd className="font-heading font-extrabold text-lg sm:text-xl text-slate-900 dark:text-white tabular-nums mt-1 truncate">
+          <dd className="font-heading font-extrabold text-lg text-slate-900 dark:text-white tabular-nums mt-1 truncate">
             {latestInvoice ? money(latestInvoice.amount) : "—"}
           </dd>
           <p className="text-[11px] font-semibold theme-accent-text mt-0.5 truncate">
@@ -625,7 +687,7 @@ export function SantriPortal({
           <dt className="text-xs font-semibold text-slate-500 dark:text-slate-400">
             Jadwal Belajar
           </dt>
-          <dd className="font-heading font-extrabold text-lg sm:text-xl text-slate-900 dark:text-white mt-1">
+          <dd className="font-heading font-extrabold text-lg text-slate-900 dark:text-white mt-1">
             {santri.meetingsPerWeek ?? 2}x / Minggu
           </dd>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
@@ -634,8 +696,51 @@ export function SantriPortal({
         </div>
       </dl>
 
+      {/* Desktop Unified 4-Column KPI Ledger (lg+) */}
+      <dl className="hidden lg:grid lg:grid-cols-4 border-y border-stone-200 dark:border-slate-800 divide-x divide-stone-200 dark:divide-slate-800 py-5 mb-7 no-print">
+        <div className="pr-5">
+          <dt className="text-xs text-slate-500 dark:text-slate-400">Nilai Akhir Rapor</dt>
+          <dd className="font-heading font-extrabold text-2xl theme-primary-text tabular-nums my-1 tracking-tight">
+            {autoEval.hasSessions ? `${autoEval.skorAkhir}/100` : "Belum ada"}
+          </dd>
+          <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+            {autoEval.hasSessions ? autoEval.predikat.label : "Menunggu sesi pertama"}
+          </p>
+        </div>
+
+        <div className="px-5">
+          <dt className="text-xs text-slate-500 dark:text-slate-400">Kehadiran Belajar</dt>
+          <dd className="font-heading font-extrabold text-2xl text-slate-900 dark:text-white tabular-nums my-1 tracking-tight">
+            {autoEval.totalHadir}/{autoEval.totalSesi}
+          </dd>
+          <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+            {autoEval.hasSessions ? `${attendancePct}% kehadiran` : "0 sesi tercatat"}
+          </p>
+        </div>
+
+        <div className="px-5">
+          <dt className="text-xs text-slate-500 dark:text-slate-400">Status Iuran</dt>
+          <dd className="font-heading font-extrabold text-2xl text-slate-900 dark:text-white tabular-nums my-1 tracking-tight truncate">
+            {latestInvoice ? money(latestInvoice.amount) : "—"}
+          </dd>
+          <p className="text-xs font-semibold theme-accent-text truncate">
+            {latestInvoice ? latestInvoice.statusLabel : "Belum ada tagihan"}
+          </p>
+        </div>
+
+        <div className="pl-5">
+          <dt className="text-xs text-slate-500 dark:text-slate-400">Jadwal Belajar</dt>
+          <dd className="font-heading font-extrabold text-2xl text-slate-900 dark:text-white my-1 tracking-tight">
+            {santri.meetingsPerWeek ?? 2}x / Minggu
+          </dd>
+          <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+            {santri.schedulePreference || "Jadwal fleksibel"}
+          </p>
+        </div>
+      </dl>
+
       {/* Workspace Grid: Desktop Sticky Sidebar + Main Panel */}
-      <div className="lg:grid lg:grid-cols-[210px_minmax(0,1fr)] lg:gap-6 items-start">
+      <div className="lg:grid lg:grid-cols-[216px_minmax(0,1fr)] lg:gap-7 items-start">
         {/* Desktop Left Sidebar Rail */}
         <nav
           className="hidden lg:grid gap-1.5 sticky top-24 bg-white dark:bg-slate-900 p-2.5 rounded-2xl border border-stone-200 dark:border-slate-800 no-print"
@@ -774,10 +879,212 @@ export function SantriPortal({
                 </div>
               </div>
 
-              {/* Desktop Split Overview (lg+): Rapor + Iuran side-by-side */}
-              <div className="hidden lg:grid lg:grid-cols-12 gap-6 items-start">
-                <div className="lg:col-span-7">{raporCard}</div>
-                <div className="lg:col-span-5">{iuranCard}</div>
+              {/* Desktop Executive Overview (lg+) */}
+              <div className="hidden lg:block space-y-6">
+                <div className="grid grid-cols-2 gap-6 items-stretch">
+                  <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-stone-200 dark:border-slate-800 flex flex-col justify-between gap-5">
+                    <div>
+                      <div className="flex items-start justify-between gap-3 pb-4 border-b border-stone-200 dark:border-slate-800">
+                        <div>
+                          <span className="text-[11px] font-bold uppercase tracking-wider theme-primary-text">
+                            Ringkasan Rapor Otomatis
+                          </span>
+                          <h2 className="font-heading font-bold text-lg text-slate-900 dark:text-white mt-0.5">
+                            {autoEval.hasSessions
+                              ? `Skor Akhir ${autoEval.skorAkhir}/100`
+                              : "Menunggu Penilaian Pertama"}
+                          </h2>
+                        </div>
+                        <span
+                          className={`px-3 py-1 rounded-full text-xs font-extrabold border shrink-0 ${autoEval.predikat.badgeClass}`}
+                        >
+                          {autoEval.predikat.label}
+                        </span>
+                      </div>
+
+                      {autoEval.hasSessions ? (
+                        <div className="mt-4 space-y-3">
+                          {autoEval.indikatorLabels.map((label, idx) => {
+                            const val = autoEval.rataIndikator[idx] || 0;
+                            return (
+                              <div key={label}>
+                                <div className="flex items-center justify-between text-xs font-semibold mb-1">
+                                  <span className="text-slate-700 dark:text-slate-200">{label}</span>
+                                  <span className="theme-primary-text font-bold tabular-nums">
+                                    {val}/100
+                                  </span>
+                                </div>
+                                <div className="w-full h-2 rounded-full bg-stone-100 dark:bg-slate-800 overflow-hidden">
+                                  <div
+                                    className="h-full rounded-full theme-primary-bg"
+                                    style={{ width: `${val}%` }}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
+                          <div className="pt-2 text-xs text-slate-600 dark:text-slate-300">
+                            Materi terakhir:{" "}
+                            <strong className="text-slate-900 dark:text-white">
+                              {autoEval.materiTerakhir}
+                            </strong>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-4 leading-relaxed">
+                          Begitu pengajar mencatat evaluasi pertemuan pertama, skor indikator dan
+                          grafik perkembangan bacaan Anda akan tampil otomatis di sini.
+                        </p>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => switchTab("rapor")}
+                      className="w-full min-h-[42px] px-4 py-2.5 rounded-xl theme-soft-badge border text-xs font-bold hover:opacity-90 transition"
+                    >
+                      Buka Detail Rapor &amp; Riwayat Lengkap →
+                    </button>
+                  </div>
+
+                  <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-stone-200 dark:border-slate-800 flex flex-col justify-between gap-5">
+                    <div>
+                      <div className="flex items-start justify-between gap-3 pb-4 border-b border-stone-200 dark:border-slate-800">
+                        <div>
+                          <span className="text-[11px] font-bold uppercase tracking-wider theme-accent-text">
+                            Administrasi Iuran Bulanan
+                          </span>
+                          <h2 className="font-heading font-bold text-lg text-slate-900 dark:text-white mt-0.5">
+                            {latestInvoice
+                              ? `${latestInvoice.periodLabel} • ${money(latestInvoice.amount)}`
+                              : "Status Tagihan Iuran"}
+                          </h2>
+                        </div>
+                        {latestInvoice && (
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${
+                              latestInvoice.statusLabel === "Lunas"
+                                ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"
+                                : latestInvoice.statusLabel === "Menunggu Verifikasi"
+                                  ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+                                  : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200"
+                            }`}
+                          >
+                            {latestInvoice.statusLabel}
+                          </span>
+                        )}
+                      </div>
+
+                      {banks[0] && (
+                        <div className="mt-4 p-3.5 rounded-2xl bg-sandWarm dark:bg-slate-800/80 border border-stone-200 dark:border-slate-700 text-xs space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-slate-900 dark:text-white">
+                              {banks[0].bankName} (Kode {banks[0].bankCode})
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold theme-soft-badge border">
+                              Rekening Utama
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 pt-0.5">
+                            <span className="font-mono font-extrabold text-sm theme-primary-text tabular-nums">
+                              {banks[0].accountNumber}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                copyTextWithToast(
+                                  banks[0].accountNumber,
+                                  `No. Rekening ${banks[0].bankName} disalin!`,
+                                )
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-700 text-[11px] font-bold theme-primary-text"
+                            >
+                              <Copy className="w-3 h-3" aria-hidden="true" />
+                              <span>Salin</span>
+                            </button>
+                          </div>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            a.n.{" "}
+                            <strong className="text-slate-700 dark:text-slate-200">
+                              {banks[0].accountHolder}
+                            </strong>
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2.5">
+                      {latestInvoice && latestInvoice.statusLabel !== "Lunas" && (
+                        <button
+                          type="button"
+                          onClick={() => openUploadModal(latestInvoice)}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2.5 rounded-xl theme-primary-bg hover:opacity-95 text-white text-xs font-bold transition"
+                        >
+                          <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Upload Bukti TF</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => switchTab("iuran")}
+                        className="flex-1 min-h-[42px] px-4 py-2.5 rounded-xl bg-stone-100 dark:bg-slate-800 hover:bg-stone-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold transition"
+                      >
+                        Semua Rekening &amp; Tagihan →
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {santri.evaluations.length > 0 && (
+                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-stone-200 dark:border-slate-800 overflow-hidden">
+                    <div className="px-6 py-4 border-b border-stone-200 dark:border-slate-800 flex items-center justify-between">
+                      <div>
+                        <h3 className="font-heading font-bold text-base text-slate-900 dark:text-white">
+                          Evaluasi Pertemuan Terakhir
+                        </h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          Menampilkan {Math.min(3, santri.evaluations.length)} dari{" "}
+                          {santri.evaluations.length} pertemuan tercatat.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => switchTab("rapor")}
+                        className="text-xs font-bold theme-primary-text hover:underline"
+                      >
+                        Lihat Semua ({santri.evaluations.length}) →
+                      </button>
+                    </div>
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-sandWarm dark:bg-slate-800/70 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 border-b border-stone-200 dark:border-slate-800">
+                          <th className="py-3 px-6">Tanggal</th>
+                          <th className="py-3 px-4">Materi</th>
+                          <th className="py-3 px-4">Catatan Pembimbing</th>
+                          <th className="py-3 px-6 text-right">Skor</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-stone-200 dark:divide-slate-800">
+                        {santri.evaluations.slice(0, 3).map((r) => (
+                          <tr key={r.id}>
+                            <td className="py-3 px-6 font-mono whitespace-nowrap">
+                              {r.sessionDate}
+                            </td>
+                            <td className="py-3 px-4 font-semibold text-slate-900 dark:text-white">
+                              {r.material}
+                            </td>
+                            <td className="py-3 px-4 text-slate-600 dark:text-slate-300">
+                              {r.notes}
+                            </td>
+                            <td className="py-3 px-6 text-right font-heading font-extrabold theme-primary-text tabular-nums">
+                              {r.averageScore}/100
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             </>
           )}

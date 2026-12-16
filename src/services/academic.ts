@@ -707,7 +707,6 @@ export async function publishReport(actor: Actor, input: unknown) {
   });
 }
 
-
 export async function resetAttendance(actor: Actor, id: string) {
   requireTeaching(actor);
   const row = (await getDb().execute(sql`select session_id,student_id from attendance_records where id=${uuid.parse(id)}`)).rows[0];
