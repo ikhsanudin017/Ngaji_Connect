@@ -15,6 +15,7 @@ import { money } from "@/lib/domain";
 import { api } from "@/lib/client";
 import {
   formatWeekdaysLabel,
+  isAllowedMapsUrl,
   normalizeWaDigits,
   type PublicPortalData,
   type UiGender,
@@ -82,6 +83,8 @@ export function SantriAutoRegisterCard({
   const [onlinePlatform, setOnlinePlatform] = useState("Google Meet");
   const [whatsapp, setWhatsapp] = useState("");
   const [domicile, setDomicile] = useState("");
+  const [homeAddress, setHomeAddress] = useState("");
+  const [mapsUrl, setMapsUrl] = useState("");
   const [meetingsPerWeek, setMeetingsPerWeek] = useState<number>(2);
   const [scheduleDays, setScheduleDays] = useState<number[]>([1, 4]);
   const [scheduleTime, setScheduleTime] = useState("16:00");
@@ -113,6 +116,11 @@ export function SantriAutoRegisterCard({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (effectiveLearningMode === "Offline" && mapsUrl.trim() && !isAllowedMapsUrl(mapsUrl.trim())) {
+      setError("Gunakan tautan Google Maps dari menu Bagikan (https://).");
+      document.getElementById("pub-maps-url")?.focus();
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -126,6 +134,8 @@ export function SantriAutoRegisterCard({
         onlinePlatform: effectiveLearningMode === "Online" ? onlinePlatform : "",
         whatsapp: whatsapp.trim(),
         domicile: domicile.trim(),
+        homeAddress: effectiveLearningMode === "Offline" ? homeAddress.trim() : "",
+        mapsUrl: effectiveLearningMode === "Offline" ? mapsUrl.trim() : "",
         meetingsPerWeek,
         scheduleDays,
         scheduleTime: scheduleTime || "16:00",
@@ -151,18 +161,11 @@ export function SantriAutoRegisterCard({
 
   return (
     <>
-      <div className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-stone-200 dark:border-slate-800 shadow-soft-xl overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-stone-200 dark:border-slate-800 overflow-hidden">
         {/* Clean Card Header Banner */}
-        <div className="theme-primary-bg text-white px-5 py-4 sm:px-8 sm:py-5 text-center">
-          <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-amber-200 block mb-0.5">
-            Langkah Cepat 1 Menit
-          </span>
-          <h2 className="font-heading font-extrabold text-base sm:text-lg tracking-tight">
-            Formulir Data &amp; Jadwal Santri
-          </h2>
-          <p className="text-xs text-white/85 mt-0.5 max-w-md mx-auto">
-            Isi data singkat di bawah ini untuk mengaktifkan akun portal santri.
-          </p>
+        <div className="px-5 py-5 sm:px-8 sm:py-6 border-b border-stone-200 dark:border-slate-800">
+          <h2 className="font-heading font-bold text-lg sm:text-xl text-slate-900 dark:text-white">Formulir pendaftaran santri</h2>
+          <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">Isi data santri, pilih cara belajar, lalu tentukan jadwal yang diinginkan.</p>
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 sm:p-8 space-y-6">
@@ -249,7 +252,7 @@ export function SantriAutoRegisterCard({
                   htmlFor="pub-domisili"
                   className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5"
                 >
-                  Domisili / Alamat Singkat *
+                  Kota / Kecamatan Domisili *
                 </label>
                 <input
                   id="pub-domisili"
@@ -257,7 +260,7 @@ export function SantriAutoRegisterCard({
                   required
                   value={domicile}
                   onChange={(e) => setDomicile(e.target.value)}
-                  placeholder="Contoh: Sleman, Yogyakarta / Klaten"
+                  placeholder="Contoh: Sleman, Yogyakarta"
                   className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-sandWarm dark:bg-slate-800 border border-stone-300 dark:border-slate-700 text-sm"
                 />
               </div>
@@ -342,6 +345,44 @@ export function SantriAutoRegisterCard({
               </div>
             )}
 
+            {effectiveLearningMode === "Offline" && (
+              <div className="rounded-xl border border-sky-200 dark:border-sky-900 bg-sky-50/50 dark:bg-slate-800/50 p-4 sm:p-5 space-y-4">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Lokasi belajar tatap muka</h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">Alamat ini membantu ustadz atau ustadzah menemukan rumah Anda.</p>
+                </div>
+                <div>
+                  <label htmlFor="pub-alamat-rumah" className="block text-sm font-semibold text-slate-800 dark:text-slate-100 mb-1.5">Alamat rumah lengkap *</label>
+                  <textarea
+                    id="pub-alamat-rumah"
+                    autoComplete="street-address"
+                    required
+                    minLength={10}
+                    maxLength={500}
+                    rows={3}
+                    value={homeAddress}
+                    onChange={(e) => setHomeAddress(e.target.value)}
+                    placeholder="Jalan, nomor rumah, RT/RW, kelurahan, kecamatan, kota/kabupaten"
+                    className="w-full px-3.5 py-3 rounded-xl bg-white dark:bg-slate-900 border border-stone-300 dark:border-slate-700 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="pub-maps-url" className="block text-sm font-semibold text-slate-800 dark:text-slate-100 mb-1.5">Tautan Google Maps <span className="font-normal text-slate-500">(opsional)</span></label>
+                  <input
+                    id="pub-maps-url"
+                    type="url"
+                    maxLength={1000}
+                    value={mapsUrl}
+                    onChange={(e) => setMapsUrl(e.target.value)}
+                    placeholder="https://maps.app.goo.gl/..."
+                    aria-describedby="pub-maps-help"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-stone-300 dark:border-slate-700 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  />
+                  <p id="pub-maps-help" className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">Buka titik rumah di Google Maps, pilih Bagikan, lalu salin tautannya. Jika kosong, alamat tertulis tetap bisa dibuka di Maps.</p>
+                </div>
+              </div>
+            )}
+
             <div className="p-4 rounded-2xl bg-sandWarm dark:bg-slate-800/70 border border-stone-200 dark:border-slate-700 space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-1">
                 <span className="text-xs font-bold theme-primary-text">
@@ -421,7 +462,7 @@ export function SantriAutoRegisterCard({
                         key={w.value}
                         type="button"
                         onClick={() => toggleWeekday(w.value)}
-                        className={`min-h-[38px] px-2 py-1.5 rounded-xl text-xs font-bold border transition text-center ${
+                        className={`min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-bold border transition text-center ${
                           active
                             ? "theme-primary-bg text-white border-transparent shadow-2xs"
                             : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-stone-300 dark:border-slate-700 hover:border-stone-400"

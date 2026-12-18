@@ -21,7 +21,7 @@ import {
 import { toast } from "sonner";
 import { jakartaDate, money } from "@/lib/domain";
 import { api } from "@/lib/client";
-import { BANK_PRESETS, formatWeekdaysLabel, WEEKDAY_OPTIONS } from "@/lib/portal";
+import { BANK_PRESETS, formatWeekdaysLabel, studentMapsHref, WEEKDAY_OPTIONS } from "@/lib/portal";
 import { PasswordInput } from "../ui/password-input";
 import { copyTextWithToast, type PortalDashboardPayload } from "./portal-helpers";
 import { PortalModal } from "./portal-modal";
@@ -602,6 +602,14 @@ export function PengajarPortal({
                             </p>
                           </div>
 
+                          {s.learningMode === "Offline" && (s.homeAddress || s.domicile) && (
+                            <div className="border-l-2 border-sky-400 pl-3 text-sm text-slate-700 dark:text-slate-200">
+                              <span className="block font-semibold">Alamat belajar</span>
+                              <span className="block whitespace-pre-wrap break-words">{s.homeAddress || s.domicile}</span>
+                              <a href={studentMapsHref(s.mapsUrl, s.homeAddress || s.domicile)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 min-h-[44px] text-blue-700 dark:text-blue-300 font-semibold underline">Buka di Google Maps <ExternalLink className="size-3.5" aria-hidden="true" /></a>
+                            </div>
+                          )}
+
                           <div className="p-3 rounded-xl bg-sandWarm dark:bg-slate-800/70 border border-stone-200 dark:border-slate-700 text-xs flex items-center justify-between">
                             <div>
                               <span className="text-slate-500 dark:text-slate-400 block">
@@ -726,6 +734,13 @@ export function PengajarPortal({
                                 <span className="text-xs text-slate-500 dark:text-slate-400 block">
                                   {s.schedulePreference || "Jadwal fleksibel"}
                                 </span>
+                                {s.learningMode === "Offline" && (s.homeAddress || s.domicile) && (
+                                  <div className="mt-2 text-xs text-slate-700 dark:text-slate-200 max-w-72">
+                                    <span className="block font-semibold">Alamat belajar</span>
+                                    <span className="block whitespace-pre-wrap break-words">{s.homeAddress || s.domicile}</span>
+                                    <a href={studentMapsHref(s.mapsUrl, s.homeAddress || s.domicile)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 min-h-[44px] text-blue-700 dark:text-blue-300 font-semibold underline">Buka di Google Maps <ExternalLink className="size-3.5" aria-hidden="true" /></a>
+                                  </div>
+                                )}
                                 {s.learningMode === "Online" && s.learningLink && (
                                   <div className="flex items-center gap-2 mt-1.5">
                                     <a

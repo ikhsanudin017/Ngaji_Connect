@@ -100,6 +100,8 @@ export type AdminStudentRow = {
   scheduleDays: number[];
   scheduleTime: string;
   domicile: string;
+  homeAddress: string;
+  mapsUrl: string;
   programId: string;
   programName: string;
   programDefaultFee: number;
@@ -330,6 +332,8 @@ export type PortalDashboardPayload = {
       scheduleDays: number[];
       scheduleTime: string;
       domicile: string;
+      homeAddress: string;
+      mapsUrl: string;
       programId: string;
       programName: string;
       indicators: string[];

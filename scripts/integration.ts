@@ -35,6 +35,7 @@ import {
 import { dashboardData } from "../src/services/dashboard";
 import { type Actor, type Role, jakartaDate } from "../src/lib/domain";
 import { AppError } from "../src/lib/errors";
+import { registerSantriPublic } from "../src/services/portal";
 
 const pass = randomBytes(20).toString("base64url"),
   dbPass = randomBytes(20).toString("hex"),
@@ -93,6 +94,19 @@ async function main() {
   await migrate(drizzle(pool), { migrationsFolder: "./drizzle" });
   console.log("PASS migrations on isolated PostgreSQL");
   passed++;
+  await test("offline registration requires a home address and safe Maps link", async () => {
+    const base = {
+      name: "Santri Uji Alamat",
+      gender: "Putra",
+      learningMode: "Offline",
+      programId: "program-uji",
+      whatsapp: "081234567890",
+      domicile: "Sleman",
+      schedulePreference: "Senin, 16:00 WIB",
+    };
+    await denied(() => registerSantriPublic(base, "address-test"), 400);
+    await denied(() => registerSantriPublic({ ...base, homeAddress: "Jl. Kenanga 10, Sleman", mapsUrl: "https://maps.example.com/lokasi" }, "maps-test"), 400);
+  });
   await test("admin bootstrap creates audit and prevents a second bootstrap", async () => {
     const env = {
       ...process.env,
@@ -780,6 +794,10 @@ async function main() {
   if (process.argv.includes("--e2e")) {
     const env = {
       ...process.env,
+      FONNTE_TOKEN: "",
+      WHATSAPP_GATEWAY_URL: "",
+      WHATSAPP_GATEWAY_TOKEN: "",
+      WHATSAPP_ENABLED: "false",
       E2E_PASSWORD: pass,
       E2E_IDS: JSON.stringify(ids),
     };
@@ -813,6 +831,8 @@ async function main() {
           "test",
           ...(process.argv.includes("--visual-only")
             ? ["tests/e2e/visual.spec.ts"]
+            : process.argv.includes("--registration-only")
+              ? ["tests/e2e/registration-address.spec.ts"]
             : process.argv.includes("--mobile-only")
               ? ["tests/e2e/mobile-devices.spec.ts"]
               : []),

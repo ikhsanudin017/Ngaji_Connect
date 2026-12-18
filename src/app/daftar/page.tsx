@@ -19,7 +19,7 @@ export default async function RegistrationPage({
   const initialProgramId = portalData.programs.find((p) => p.id === params.program)?.id;
   return (
     <PortalShell settings={portalData.settings} actor={actor}>
-      <section className="py-8 sm:py-12 islamic-pattern min-h-[75vh]">
+      <section className="py-8 sm:py-12 min-h-[75vh] bg-slate-50/60 dark:bg-slate-950">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
         <div className="text-center mb-6 sm:mb-7">
           <Link
@@ -29,13 +29,13 @@ export default async function RegistrationPage({
             <span>← Kembali ke Beranda</span>
           </Link>
           <span className="block text-[11px] font-bold uppercase tracking-widest theme-primary-text mb-1">
-            Pendaftaran Online • Akun Otomatis
+            Pendaftaran santri
           </span>
           <h1 className="font-heading font-extrabold text-2xl sm:text-3xl text-slate-900 dark:text-white tracking-tight leading-tight">
-            Daftar &amp; Buat Akun Santri
+            Mulai belajar mengaji
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1.5 max-w-md mx-auto leading-relaxed">
-            Pilih program, metode belajar, dan jadwal pilihan. Rincian akun langsung dikirim ke WhatsApp Anda.
+            Pilih program dan jadwal. Untuk kelas tatap muka, siapkan alamat rumah agar pengajar mudah menemukan lokasi Anda.
           </p>
         </div>
 

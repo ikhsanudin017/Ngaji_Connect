@@ -578,6 +578,24 @@ export function formatWeekdaysLabel(days: number[]): string {
     .join(", ");
 }
 
+export function isAllowedMapsUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password) return false;
+    const host = url.hostname.toLowerCase();
+    if (host === "maps.app.goo.gl") return true;
+    if (host === "maps.google.com" || host === "maps.google.co.id") return true;
+    return (host === "google.com" || host === "www.google.com" || host === "google.co.id" || host === "www.google.co.id") && url.pathname.startsWith("/maps");
+  } catch {
+    return false;
+  }
+}
+
+export function studentMapsHref(mapsUrl: string, address: string): string {
+  if (mapsUrl && isAllowedMapsUrl(mapsUrl)) return mapsUrl;
+  return address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : "";
+}
+
 const MONTH_NAMES_ID = [
   "Januari",
   "Februari",
@@ -727,6 +745,8 @@ export function buildRegistrationSummaryWaMessage({
   meetingsPerWeek,
   schedulePreference,
   domicile,
+  homeAddress,
+  mapsUrl,
   whatsapp,
   waGroupUrl,
   adminWa = "+62 852-3677-4235",
@@ -742,6 +762,8 @@ export function buildRegistrationSummaryWaMessage({
   meetingsPerWeek: number;
   schedulePreference: string;
   domicile: string;
+  homeAddress?: string;
+  mapsUrl?: string;
   whatsapp: string;
   waGroupUrl: string;
   adminWa?: string;
@@ -756,6 +778,8 @@ export function buildRegistrationSummaryWaMessage({
     `• Frekuensi     : *${meetingsPerWeek}x / minggu*`,
     `• Jadwal        : ${schedulePreference}`,
     `• Domisili      : ${domicile}`,
+    ...(learningMode === "Offline" && homeAddress ? [`• Alamat belajar: ${homeAddress}`] : []),
+    ...(learningMode === "Offline" && mapsUrl ? [`• Lokasi Maps: ${mapsUrl}`] : []),
     `• No. WhatsApp  : ${whatsapp}`,
     "",
     "✨ *Akses Login Portal Santri*",
@@ -839,6 +863,8 @@ export function buildScheduleReminderWaMessage({
   timeLabel,
   learningLink,
   domicile,
+  homeAddress,
+  mapsUrl,
   adminWa = "+62 852-3677-4235",
 }: {
   brandName: string;
@@ -852,6 +878,8 @@ export function buildScheduleReminderWaMessage({
   timeLabel: string;
   learningLink?: string | null;
   domicile?: string | null;
+  homeAddress?: string | null;
+  mapsUrl?: string | null;
   adminWa?: string;
 }) {
   const isOnline = learningMode === "Online";
@@ -867,7 +895,8 @@ export function buildScheduleReminderWaMessage({
     `• Metode       : ${learningMode}`,
     isOnline && learningLink
       ? `• Link Kelas   : ${learningLink}`
-      : `• Lokasi       : ${domicile || "Sesuai kesepakatan tatap muka"}`,
+      : `• Lokasi       : ${homeAddress || domicile || "Sesuai kesepakatan tatap muka"}`,
+    ...(!isOnline && mapsUrl ? [`• Petunjuk Maps: ${mapsUrl}`] : []),
     "",
     `Mohon hadir tepat waktu. Bila berhalangan, silakan konfirmasi kepada ${partnerTitle.toLowerCase()} atau Pengelola (${adminWa}).`,
     "_Barakallahu fiikum._ ✨",

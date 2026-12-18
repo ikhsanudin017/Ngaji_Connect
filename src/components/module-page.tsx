@@ -39,6 +39,7 @@ import {
 } from "@/lib/domain";
 import { modules, labels, type Field } from "@/lib/modules";
 import { api } from "@/lib/client";
+import { studentMapsHref } from "@/lib/portal";
 import {
   generateTemporaryPassword,
   saveWelcomeDraft,
@@ -1842,6 +1843,7 @@ export function ModulePage({
                   !key.endsWith("_id") &&
                   key !== "id" &&
                   key !== "current_password" &&
+                  key !== "maps_url" &&
                   v !== null &&
                   typeof v !== "object",
               )
@@ -1856,6 +1858,9 @@ export function ModulePage({
                 </div>
               ))}
         </dl>
+        {detail && moduleKey === "santri" && String(detail.learning_mode ?? "") === "Offline" && Boolean(detail.home_address || detail.domicile) && (
+          <a href={studentMapsHref(String(detail.maps_url ?? ""), String(detail.home_address || detail.domicile))} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center text-blue-700 underline mt-3">Buka alamat di Google Maps</a>
+        )}
         {detail &&
           typeof detail.scores === "object" &&
           detail.scores !== null && (

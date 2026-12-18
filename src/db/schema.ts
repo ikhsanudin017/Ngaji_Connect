@@ -227,6 +227,8 @@ export const studentProfiles = pgTable(
     scheduleDays: jsonb("schedule_days").$type<number[]>().notNull().default([]),
     scheduleTime: varchar("schedule_time", { length: 10 }).default("16:00"),
     domicile: varchar("domicile", { length: 160 }),
+    homeAddress: text("home_address"),
+    mapsUrl: text("maps_url"),
     initialAchievement: text("initial_achievement"),
     initialScore: integer("initial_score"),
     monthlyFee: integer("monthly_fee").notNull().default(0),

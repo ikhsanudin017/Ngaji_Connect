@@ -430,15 +430,6 @@ export function PortalShell({
                 <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Hubungi Pengelola</span>
               </a>
-              {actor && (
-                <button
-                  type="button"
-                  onClick={openAccountModal}
-                  className="sm:hidden px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white/95 text-xs font-semibold border border-white/15 transition"
-                >
-                  Akun
-                </button>
-              )}
             </div>
           </div>
 

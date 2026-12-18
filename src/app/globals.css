@@ -4140,3 +4140,36 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   vertical-align: middle;
   gap: 0.25rem;
 }
+
+/* Polish: kartu metrik Admin 2x2 yang rapi & berbingkai di mobile */
+@media (max-width: 1023px) {
+  .admin-metrics {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+    padding-block: 0 !important;
+    border-block: none !important;
+    margin-bottom: 22px !important;
+  }
+  .admin-metrics > div {
+    background: #ffffff;
+    border: 1px solid #e7e5e4 !important;
+    border-radius: 16px;
+    padding: 14px 16px !important;
+  }
+  html.dark .admin-metrics > div {
+    background: #131c2e !important;
+    border-color: rgba(148, 163, 184, 0.16) !important;
+  }
+  .admin-metrics dt {
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .admin-metrics dd {
+    font-size: 20px !important;
+    margin-block: 4px 2px !important;
+  }
+  .admin-metrics p {
+    font-size: 11px !important;
+  }
+}

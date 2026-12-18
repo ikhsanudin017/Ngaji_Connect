@@ -13,6 +13,7 @@ import {
   buildPersonalBsiReminderMessage,
   LOGO_PRESETS,
   normalizeWaDigits,
+  studentMapsHref,
   THEME_PRESETS,
   type ThemeId,
   type UiGender,
@@ -78,6 +79,8 @@ export function AdminPortal({
   const [sLink, setSLink] = useState("");
   const [sWhatsapp, setSWhatsapp] = useState("");
   const [sDomicile, setSDomicile] = useState("");
+  const [sHomeAddress, setSHomeAddress] = useState("");
+  const [sMapsUrl, setSMapsUrl] = useState("");
   const [sPassword, setSPassword] = useState("");
 
   // Invoice Proof & Edit BSI Modals
@@ -212,6 +215,8 @@ export function AdminPortal({
     setSLink("");
     setSWhatsapp("");
     setSDomicile("");
+    setSHomeAddress("");
+    setSMapsUrl("");
     setSPassword("");
     setSantriModalOpen(true);
   }
@@ -229,6 +234,8 @@ export function AdminPortal({
     setSLink(s.learningLink || "");
     setSWhatsapp(s.whatsapp || "");
     setSDomicile(s.domicile || "");
+    setSHomeAddress(s.homeAddress || "");
+    setSMapsUrl(s.mapsUrl || "");
     setSPassword("");
     setSantriModalOpen(true);
   }
@@ -250,6 +257,8 @@ export function AdminPortal({
         learningLink: sMode === "Online" ? sLink.trim() : "",
         whatsapp: sWhatsapp.trim(),
         domicile: sDomicile.trim(),
+        homeAddress: sMode === "Offline" ? sHomeAddress.trim() : "",
+        mapsUrl: sMode === "Offline" ? sMapsUrl.trim() : "",
         password: sPassword.trim(),
       },
       editingSantriId ? "Data santri diperbarui!" : "Santri baru ditambahkan!",
@@ -602,9 +611,11 @@ export function AdminPortal({
                               </span>
                             )
                           ) : (
-                            <span className="text-xs text-slate-500 dark:text-slate-400">
-                              Offline ({s.domicile || "-"})
-                            </span>
+                            <div className="text-xs text-slate-600 dark:text-slate-300 max-w-60">
+                              <span className="font-semibold">Offline</span>
+                              <span className="block whitespace-normal">{s.homeAddress || s.domicile || "Alamat belum diisi"}</span>
+                              {(s.homeAddress || s.mapsUrl) && <a href={studentMapsHref(s.mapsUrl, s.homeAddress || s.domicile)} target="_blank" rel="noopener noreferrer" className="inline-block mt-1 text-blue-700 dark:text-blue-300 underline">Buka di Maps</a>}
+                            </div>
                           )}
                         </td>
                         <td className="py-4 px-4 text-right whitespace-nowrap"><div className="inline-flex items-center justify-end gap-1.5">
@@ -1194,42 +1205,79 @@ export function AdminPortal({
       {/* TAB 5: RAPOR OTOMATIS */}
       {activeTab === "rapor" && isSuperAdmin && (
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-stone-200 dark:border-slate-800 shadow-none overflow-hidden">
-          <div className="p-5 sm:p-6 border-b border-stone-200 dark:border-slate-800">
-            <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
-              Rekap Rapor Santri
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Nilai akhir dihitung otomatis dari evaluasi pertemuan pengajar.
-            </p>
+          <div className="p-5 sm:p-6 border-b border-stone-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 className="font-heading font-bold text-lg text-slate-900 dark:text-white">
+                Rekap Rapor Santri
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Nilai akhir dihitung otomatis dari evaluasi pertemuan pengajar.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
+              <a
+                href="/api/portal/export-rapor?format=pdf"
+                download
+                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-heading font-bold text-xs transition whitespace-nowrap"
+              >
+                <span>Rekap semua · PDF</span>
+              </a>
+              <a
+                href="/api/portal/export-rapor?format=xlsx"
+                download
+                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl theme-primary-bg hover:opacity-95 text-white font-heading font-bold text-xs transition whitespace-nowrap"
+              >
+                <span>Rekap semua · Excel</span>
+              </a>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2 px-5 py-4">{["pdf","xlsx"].map(format=><a key={format} className="admin-button" href={`/api/portal/export-rapor?format=${format}`}>Rekap semua · {format === "pdf" ? "PDF" : "Excel"}</a>)}</div>
+
           <div className="divide-y divide-stone-200 dark:divide-slate-800">
             {admin.students.map((s) => {
               const teacher = admin.teachers.find((t) => t.id === s.teacherId);
               return (
-                <div key={s.id} className="p-5 sm:p-6">
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                    <div>
-                      <span className="font-heading font-bold text-base text-slate-900 dark:text-white">
-                        {s.name}
-                      </span>
-                      <span className="text-xs theme-primary-text font-bold ml-2">
-                        ({s.programName})
-                      </span>
+                <div key={s.id} className="p-5 sm:p-6 space-y-4">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-heading font-bold text-base text-slate-900 dark:text-white">
+                          {s.name}
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold theme-soft-badge border">
+                          {s.programName}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        Pembimbing: <strong className="text-slate-700 dark:text-slate-200">{teacher?.name || "Belum ditempatkan"}</strong> • Total Pertemuan:{" "}
+                        <strong className="text-slate-700 dark:text-slate-200">{s.autoEval.totalSesi}x</strong>
+                      </p>
                     </div>
-                    <span className="text-xs text-slate-500 dark:text-slate-400">
-                      Pembimbing: <strong>{teacher?.name || "Belum ditempatkan"}</strong> • Total
-                      Pertemuan: <strong>{s.autoEval.totalSesi}x</strong>
-                    </span>
+
+                    <div className="grid grid-cols-2 sm:inline-flex items-center gap-2 shrink-0">
+                      <a
+                        href={`/api/portal/export-rapor?format=pdf&studentId=${encodeURIComponent(s.id)}`}
+                        download
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900/70 text-amber-950 dark:text-amber-200 border border-amber-300/80 dark:border-amber-800 text-xs font-bold transition whitespace-nowrap"
+                      >
+                        <span>Rapor PDF</span>
+                      </a>
+                      <a
+                        href={`/api/portal/export-rapor?format=xlsx&studentId=${encodeURIComponent(s.id)}`}
+                        download
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-2 rounded-xl theme-soft-badge hover:opacity-90 border text-xs font-bold transition whitespace-nowrap"
+                      >
+                        <span>Rapor Excel</span>
+                      </a>
+                    </div>
                   </div>
-                  <div className="flex flex-wrap gap-2 mb-4">{["pdf","xlsx"].map(format=><a key={format} className="admin-button" href={`/api/portal/export-rapor?format=${format}&studentId=${encodeURIComponent(s.id)}`}>Rapor {format === "pdf" ? "PDF" : "Excel"}</a>)}</div>
+
                   {s.autoEval.hasSessions ? (
-                    <div className="grid md:grid-cols-4 gap-3 text-xs">
-                      <div className="p-3 rounded-2xl theme-soft-badge border">
-                        <span className="text-xs font-bold uppercase block">
+                    <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                      <div className="p-3.5 rounded-2xl theme-soft-badge border flex flex-col justify-between">
+                        <span className="text-[11px] font-bold uppercase tracking-wide block">
                           Nilai Akhir Otomatis
                         </span>
-                        <span className="font-heading font-extrabold text-xl tabular-nums">
+                        <span className="font-heading font-extrabold text-xl tabular-nums my-1 block">
                           {s.autoEval.skorAkhir}/100
                         </span>
                         <span className="text-xs font-bold block">
@@ -1239,20 +1287,20 @@ export function AdminPortal({
                       {s.autoEval.indikatorLabels.map((lbl, idx) => (
                         <div
                           key={lbl}
-                          className="p-3 rounded-2xl bg-sandWarm dark:bg-slate-800/70 border border-stone-200 dark:border-slate-700"
+                          className="p-3.5 rounded-2xl bg-sandWarm dark:bg-slate-800/70 border border-stone-200 dark:border-slate-700 flex flex-col justify-between"
                         >
-                          <span className="text-xs font-bold text-slate-500 dark:text-slate-400 block">
+                          <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 block leading-snug">
                             {lbl}
                           </span>
-                          <span className="font-heading font-extrabold text-lg tabular-nums mt-1 block">
+                          <span className="font-heading font-extrabold text-lg text-slate-900 dark:text-white tabular-nums mt-2 block">
                             {s.autoEval.rataIndikator[idx]}/100
                           </span>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-slate-500 italic">
-                      Belum ada catatan pertemuan untuk dihitung.
+                    <p className="text-xs text-slate-400">
+                      Belum ada evaluasi sesi dari pengajar.
                     </p>
                   )}
                 </div>
@@ -1262,7 +1310,6 @@ export function AdminPortal({
         </div>
       )}
 
-      {/* TAB 6: LOGO & DESAIN TEMA */}
       {activeTab === "logo_tema" && isSuperAdmin && (
         <div className="space-y-6">
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 border border-stone-200 dark:border-slate-800 shadow-none">
@@ -1941,6 +1988,19 @@ export function AdminPortal({
               />
             </div>
           </div>
+
+          {sMode === "Offline" && (
+            <div className="space-y-3 rounded-xl border border-sky-200 dark:border-sky-900 p-4">
+              <div>
+                <label htmlFor="admin-home-address" className="block text-sm font-semibold mb-1">Alamat rumah lengkap *</label>
+                <textarea id="admin-home-address" required minLength={10} maxLength={500} rows={3} value={sHomeAddress} onChange={(e) => setSHomeAddress(e.target.value)} placeholder="Jalan, nomor rumah, RT/RW, kelurahan, kecamatan, kota/kabupaten" className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-stone-300 dark:border-slate-700 text-base sm:text-sm" />
+              </div>
+              <div>
+                <label htmlFor="admin-maps-url" className="block text-sm font-semibold mb-1">Tautan Google Maps (opsional)</label>
+                <input id="admin-maps-url" type="url" maxLength={1000} value={sMapsUrl} onChange={(e) => setSMapsUrl(e.target.value)} placeholder="https://maps.app.goo.gl/..." className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-stone-300 dark:border-slate-700 text-base sm:text-sm" />
+              </div>
+            </div>
+          )}
 
           {sMode === "Online" && (
             <div className="bg-sandWarm dark:bg-slate-800/80 p-3.5 rounded-2xl border border-stone-200 dark:border-slate-700 space-y-2.5">

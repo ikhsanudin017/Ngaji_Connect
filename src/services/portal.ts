@@ -30,6 +30,7 @@ import {
   generateAutoPassword,
   generateOnlineClassLink,
   getBrandDomainSlug,
+  isAllowedMapsUrl,
   LOGO_PRESETS,
   type LogoConfig,
   mapInvoiceStatusLabel,
@@ -270,6 +271,8 @@ const registerSantriSchema = z.object({
   onlinePlatform: z.string().trim().max(40).optional().default("Google Meet"),
   whatsapp: z.string().trim().min(7, "Nomor WhatsApp aktif wajib diisi").max(25),
   domicile: z.string().trim().min(2, "Domisili wajib diisi").max(160),
+  homeAddress: z.string().trim().max(500).optional().default(""),
+  mapsUrl: z.string().trim().max(1000).optional().default(""),
   meetingsPerWeek: z.coerce.number().int().min(1).max(7).optional().default(2),
   scheduleDays: z.array(z.coerce.number().int().min(1).max(7)).optional().default([]),
   scheduleTime: z.string().trim().max(10).optional().default(""),
@@ -281,6 +284,8 @@ const registerSantriSchema = z.object({
 export async function registerSantriPublic(input: unknown, ip: string) {
   const data = registerSantriSchema.parse(input);
   if (data.website) fail(400, "Permintaan tidak valid");
+  if (data.learningMode === "Offline" && data.homeAddress.length < 10) fail(400, "Alamat rumah lengkap wajib diisi untuk belajar offline (minimal 10 karakter)");
+  if (data.mapsUrl && !isAllowedMapsUrl(data.mapsUrl)) fail(400, "Gunakan tautan berbagi Google Maps yang aman (https://)");
   await rateLimit(`pub-reg-santri:${ip}`, 25, 15);
 
   const phone = normalizePhone(data.whatsapp);
@@ -288,6 +293,8 @@ export async function registerSantriPublic(input: unknown, ip: string) {
   const program =
     publicData.programs.find((p) => p.id === data.programId) ?? publicData.programs[0];
   if (!program) fail(400, "Program belum tersedia");
+  const allowedMethods = program.learningMethods.length > 0 ? program.learningMethods : ["Online", "Offline"];
+  if (!allowedMethods.includes(data.learningMode)) fail(400, "Metode belajar tidak tersedia untuk program ini");
 
   const chosenPassword = data.customPassword?.trim()
     ? passwordSchema.parse(data.customPassword.trim())
@@ -348,14 +355,14 @@ export async function registerSantriPublic(input: unknown, ip: string) {
               user_id, student_code, gender, guardian_name, whatsapp, start_date,
               level, program_id, age_category, learning_mode, online_platform,
               learning_link, schedule_preference, meetings_per_week, schedule_days,
-              schedule_time, domicile, monthly_fee, custom_fee_enabled, status
+              schedule_time, domicile, home_address, maps_url, monthly_fee, custom_fee_enabled, status
             )
             values (
               ${userId}, ${studentCode}, ${dbGender}, ${guardianName}, ${phone}, ${today}::date,
               ${program.name}, ${program.id}, ${data.ageCategory}, ${data.learningMode},
               ${data.learningMode === "Online" ? data.onlinePlatform || "Google Meet" : null},
               '', ${data.schedulePreference}, ${meetingsPerWeek}, ${JSON.stringify(scheduleDays)}::jsonb,
-              ${scheduleTime}, ${data.domicile}, ${program.monthlyFee}, false, 'AKTIF'
+              ${scheduleTime}, ${data.domicile}, ${data.learningMode === "Offline" ? data.homeAddress : null}, ${data.learningMode === "Offline" ? data.mapsUrl || null : null}, ${program.monthlyFee}, false, 'AKTIF'
             )
             returning id`,
       )
@@ -398,6 +405,8 @@ export async function registerSantriPublic(input: unknown, ip: string) {
     meetingsPerWeek,
     schedulePreference: data.schedulePreference,
     domicile: data.domicile,
+    homeAddress: data.learningMode === "Offline" ? data.homeAddress : "",
+    mapsUrl: data.learningMode === "Offline" ? data.mapsUrl : "",
     whatsapp: phone,
     waGroupUrl,
     adminWa: publicData.settings.whatsapp || DEFAULT_ADMIN_WA,
@@ -641,7 +650,7 @@ export async function runDailyScheduleReminders(
       sql`select sp.id as student_id, su.name as student_name,
                  coalesce(sp.whatsapp, su.whatsapp) as student_wa,
                  sp.program_id, sp.level, sp.learning_mode, sp.learning_link,
-                 sp.domicile, sp.meetings_per_week, sp.schedule_days,
+                 sp.domicile, sp.home_address, sp.maps_url, sp.meetings_per_week, sp.schedule_days,
                  sp.schedule_time, sp.schedule_preference,
                  tp.id as teacher_id, tu.name as teacher_name, tu.whatsapp as teacher_wa
           from teacher_students ts
@@ -708,6 +717,8 @@ export async function runDailyScheduleReminders(
       timeLabel,
       learningLink: row.learning_link ? String(row.learning_link) : null,
       domicile: row.domicile ? String(row.domicile) : null,
+      homeAddress: row.home_address ? String(row.home_address) : null,
+      mapsUrl: row.maps_url ? String(row.maps_url) : null,
       adminWa,
     });
 
@@ -723,6 +734,8 @@ export async function runDailyScheduleReminders(
       timeLabel,
       learningLink: row.learning_link ? String(row.learning_link) : null,
       domicile: row.domicile ? String(row.domicile) : null,
+      homeAddress: row.home_address ? String(row.home_address) : null,
+      mapsUrl: row.maps_url ? String(row.maps_url) : null,
       adminWa,
     });
 
@@ -840,7 +853,7 @@ export async function getPortalDashboardData(actor: Actor) {
         sql`select sp.id, sp.user_id, sp.student_code, sp.gender, sp.guardian_name, sp.whatsapp,
                    sp.level, sp.program_id, sp.age_category, sp.learning_mode, sp.online_platform,
                    sp.learning_link, sp.schedule_preference, sp.meetings_per_week,
-                   sp.schedule_days, sp.schedule_time, sp.domicile,
+                   sp.schedule_days, sp.schedule_time, sp.domicile, sp.home_address, sp.maps_url,
                    sp.initial_achievement, sp.initial_score, sp.monthly_fee,
                    sp.custom_fee_enabled, sp.admin_fee_note, sp.status,
                    u.name, u.username, u.email, u.password_encrypted,
@@ -956,6 +969,8 @@ export async function getPortalDashboardData(actor: Actor) {
         scheduleDays,
         scheduleTime,
         domicile: String(s.domicile ?? ""),
+        homeAddress: String(s.home_address ?? ""),
+        mapsUrl: String(s.maps_url ?? ""),
         programId: prog?.id ?? "",
         programName: prog?.name ?? String(s.level),
         programDefaultFee: prog?.monthlyFee ?? 150000,
@@ -1192,6 +1207,8 @@ export async function getPortalDashboardData(actor: Actor) {
           timeLabel: s.scheduleTime,
           learningLink: s.learningLink,
           domicile: s.domicile,
+          homeAddress: s.homeAddress,
+          mapsUrl: s.mapsUrl,
           adminWa,
         });
         const teacherMsg = buildScheduleReminderWaMessage({
@@ -1206,6 +1223,8 @@ export async function getPortalDashboardData(actor: Actor) {
           timeLabel: s.scheduleTime,
           learningLink: s.learningLink,
           domicile: s.domicile,
+          homeAddress: s.homeAddress,
+          mapsUrl: s.mapsUrl,
           adminWa,
         });
         const sDigits = normalizeWaDigits(s.whatsapp);
@@ -1309,7 +1328,7 @@ export async function getPortalDashboardData(actor: Actor) {
         sql`select sp.id, sp.student_code, sp.gender, sp.program_id, sp.learning_mode,
                    sp.online_platform, sp.learning_link, sp.schedule_preference,
                    sp.meetings_per_week, sp.schedule_days, sp.schedule_time,
-                   sp.domicile, sp.initial_achievement, sp.initial_score, u.name
+                   sp.domicile, sp.home_address, sp.maps_url, sp.initial_achievement, sp.initial_score, u.name
             from teacher_students ts
             join student_profiles sp on sp.id = ts.student_id
             join users u on u.id = sp.user_id
@@ -1371,6 +1390,8 @@ export async function getPortalDashboardData(actor: Actor) {
         scheduleDays,
         scheduleTime,
         domicile: String(s.domicile ?? ""),
+        homeAddress: String(s.home_address ?? ""),
+        mapsUrl: String(s.maps_url ?? ""),
         programId: prog?.id ?? "",
         programName: prog?.name ?? "",
         indicators: prog?.indicators ?? [...DEFAULT_PORTAL_PROGRAMS[0].indicators],
@@ -2372,6 +2393,8 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
         learningLink: z.string().trim().max(500).optional().default(""),
         whatsapp: z.string().trim().max(25).optional().default(""),
         domicile: z.string().trim().max(160).optional().default(""),
+        homeAddress: z.string().trim().max(500).optional().default(""),
+        mapsUrl: z.string().trim().max(1000).optional().default(""),
         monthlyFee: z.coerce.number().int().min(0).optional(),
         customFeeEnabled: z.boolean().optional(),
         adminFeeNote: z.string().trim().max(500).optional(),
@@ -2384,6 +2407,8 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
     const publicData = await getPublicPortalData();
     const prog = publicData.programs.find((p) => p.id === data.programId) ?? publicData.programs[0];
     if (!prog) fail(400, "Program tidak ditemukan");
+    if (data.learningMode === "Offline" && data.homeAddress.length < 10) fail(400, "Alamat rumah lengkap wajib diisi untuk belajar offline (minimal 10 karakter)");
+    if (data.mapsUrl && !isAllowedMapsUrl(data.mapsUrl)) fail(400, "Gunakan tautan berbagi Google Maps yang aman (https://)");
     const newPassword = data.password.trim()
       ? passwordSchema.parse(data.password.trim())
       : "";
@@ -2497,6 +2522,8 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
                   schedule_time=${scheduleTime},
                   whatsapp=coalesce(${phone}, whatsapp),
                   domicile=coalesce(nullif(${data.domicile}, ''), domicile),
+                  home_address=${data.learningMode === "Offline" ? data.homeAddress : null},
+                  maps_url=${data.learningMode === "Offline" ? data.mapsUrl || null : null},
                   updated_at=now()
               where id=${data.id}`,
         );
@@ -2544,7 +2571,7 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
                   user_id, student_code, gender, guardian_name, whatsapp, start_date,
                   level, program_id, age_category, learning_mode, online_platform,
                   learning_link, schedule_preference, meetings_per_week, schedule_days,
-                  schedule_time, domicile, monthly_fee, custom_fee_enabled, admin_fee_note, status
+                  schedule_time, domicile, home_address, maps_url, monthly_fee, custom_fee_enabled, admin_fee_note, status
                 )
                 values (
                   ${uid}, ${studentCode}, ${dbGender}, ${`Wali ${data.name}`}, ${phone}, ${today}::date,
@@ -2552,7 +2579,7 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
                   ${data.learningMode === "Online" ? data.onlinePlatform || "Google Meet" : null},
                   ${finalLink}, ${data.schedulePreference}, ${meetingsPerWeek},
                   ${JSON.stringify(scheduleDays)}::jsonb, ${scheduleTime},
-                  ${data.domicile || "Indonesia"}, ${finalFee}, ${customEnabled},
+                  ${data.domicile || "Indonesia"}, ${data.learningMode === "Offline" ? data.homeAddress : null}, ${data.learningMode === "Offline" ? data.mapsUrl || null : null}, ${finalFee}, ${customEnabled},
                   ${data.adminFeeNote || null}, 'AKTIF'
                 )
                 returning id`,
@@ -2588,6 +2615,8 @@ export async function performPortalAction(actor: Actor, rawInput: unknown) {
         meetingsPerWeek,
         schedulePreference: data.schedulePreference,
         domicile: data.domicile || "Indonesia",
+        homeAddress: data.learningMode === "Offline" ? data.homeAddress : "",
+        mapsUrl: data.learningMode === "Offline" ? data.mapsUrl : "",
         whatsapp: phone,
         waGroupUrl:
           uiGender === "Putra"

@@ -165,7 +165,7 @@ export function queryModule(
       actor.role === "BENDAHARA"
         ? sql`r.id,r.student_code,u.name,r.status,r.created_at`
         : actor.role === "PENGAJAR"
-          ? sql`r.id,r.student_code,r.nickname,r.gender,r.start_date,r.end_date,r.level,r.status,r.notes,r.created_at,u.name`
+          ? sql`r.id,r.student_code,r.nickname,r.gender,r.start_date,r.end_date,r.level,r.status,r.notes,r.created_at,r.learning_mode,r.domicile,r.home_address,r.maps_url,u.name`
           : sql`r.*,u.name,u.username,u.must_change_password`;
     where = studentScope(actor, sql`r.id`);
   }
